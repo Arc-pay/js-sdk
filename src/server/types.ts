@@ -283,21 +283,51 @@ export interface CardBrowserInfo {
   window_size?: "01" | "02" | "03" | "04" | "05";
 }
 
+/** Cardholder billing address for card payment methods whose provider needs it. */
+export interface CardBillingAddress {
+  /** Street and house. */
+  line1: string;
+  city: string;
+  /** State or region. */
+  state?: string;
+  post_code: string;
+  /** ISO 3166-1 alpha-2 country code, upper case. */
+  country: string;
+}
+
+/**
+ * Card execution: `bank_card`, or a card payment method of a payment provider (for example
+ * `card_direct_az`). Tokenize the card with a card-entry ticket and pass `card_token_id`; never
+ * `wallet_interaction`. A provider card method usually answers `pending` with `redirect_url`.
+ */
 export interface CardExecutePaymentRequest {
-  payment_method: "bank_card";
+  /** `bank_card` or a provider card method returned by `listAvailablePaymentMethods()`. */
+  payment_method: PaymentMethod;
   card_token_id: string;
   payment_mode: "h2h";
   browser_info?: CardBrowserInfo;
   /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
   payer_country?: string;
+  /**
+   * Cardholder full name, for a provider card method that requires it (a missing value is refused
+   * with `payment_missing_buyer_field`). Not accepted for other methods.
+   */
+  customer_name?: string;
+  /** Buyer phone in international format; overrides the payment's `customer_phone`. Provider card methods only. */
+  customer_phone?: string;
+  /** Cardholder billing address, for a provider card method that requires it. */
+  billing?: CardBillingAddress;
+  wallet_interaction?: never;
 }
 
+/** Wallet or APM execution (`sbp`, `sberpay`, provider-catalog methods such as `airtel_gh`). */
 export interface WalletExecutePaymentRequest {
   payment_method: Exclude<PaymentMethod, "bank_card">;
   payment_mode: "h2h";
   wallet_interaction: WalletInteraction;
   /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
   payer_country?: string;
+  card_token_id?: never;
 }
 
 export type ExecutePaymentRequest = CardExecutePaymentRequest | WalletExecutePaymentRequest;
@@ -395,10 +425,39 @@ export interface AvailablePaymentMethod {
   unavailable_reason?: string;
   icon_url?: string;
   supported_currencies?: Currency[];
+  /**
+   * Payer countries (ISO 3166-1 alpha-2, upper case, sorted) served by the country-restricted
+   * routes of this pair. Read it together with `any_country`.
+   */
   supported_countries?: string[];
+  /**
+   * `true` when a route of this pair has no payer-country restriction. `false` with a non-empty
+   * `supported_countries` means only those countries are served. Both absent: coverage unknown.
+   */
+  any_country?: boolean;
+  /** What the payer enters for a method the payer approves on their own device. */
+  payer_input?: PayerInput;
   min_amount?: number;
   max_amount?: number;
   sandbox_requirements?: string;
+}
+
+export interface PayerInputField {
+  /** The collected value is keyed by this name. */
+  name: string;
+  type: "phone" | "text";
+  required: boolean;
+  label?: string;
+  pattern?: string;
+  min_length?: number;
+  max_length?: number;
+  example?: string;
+}
+
+/** Inputs to collect from the payer before execution. The constraints are advisory. */
+export interface PayerInput {
+  customer_action: "direct";
+  fields: PayerInputField[];
 }
 
 export interface CreateLinkRequest {
@@ -541,6 +600,13 @@ export interface ListPaymentsQuery {
 
 export interface ListAvailablePaymentMethodsQuery {
   environment: "live" | "sandbox";
+  /** Only methods for this currency (upper-case ISO 4217); one that cannot be routed now comes back with `is_active: false`. */
+  currency?: Currency;
+  /**
+   * Payer country, ISO 3166-1 alpha-2 in upper case (for example `GH`). Only methods with a route that
+   * serves it are returned, by the same rule as a payment created with this `payer_country`.
+   */
+  payer_country?: string;
 }
 
 export type SubscriptionStatus =

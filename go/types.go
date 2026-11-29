@@ -273,6 +273,19 @@ type ExecutePaymentRequest interface {
 	executePaymentRequest()
 }
 
+// CardBillingAddress is the cardholder billing address for card payment methods whose provider needs it.
+type CardBillingAddress struct {
+	Line1    string `json:"line1"`
+	City     string `json:"city"`
+	State    string `json:"state,omitempty"`
+	PostCode string `json:"post_code"`
+	// Country is an upper-case ISO 3166-1 alpha-2 code.
+	Country string `json:"country"`
+}
+
+// CardExecutePaymentRequest executes bank_card or a card payment method of a payment
+// provider (for example card_direct_az) with a card token. It never carries
+// wallet_interaction; a provider card method usually answers pending with RedirectURL.
 type CardExecutePaymentRequest struct {
 	PaymentMethod PaymentMethod   `json:"payment_method"`
 	CardTokenID   string          `json:"card_token_id"`
@@ -281,6 +294,12 @@ type CardExecutePaymentRequest struct {
 	BrowserInfo *CardBrowserInfo `json:"browser_info,omitempty"`
 	// PayerCountry replaces the payment's own payer country (upper-case ISO alpha-2).
 	PayerCountry string `json:"payer_country,omitempty"`
+	// CustomerName is the cardholder name, for a provider card method that requires it.
+	CustomerName string `json:"customer_name,omitempty"`
+	// CustomerPhone overrides the payment's customer phone; provider card methods only.
+	CustomerPhone string `json:"customer_phone,omitempty"`
+	// Billing is the cardholder address, for a provider card method that requires it.
+	Billing *CardBillingAddress `json:"billing,omitempty"`
 }
 
 func (CardExecutePaymentRequest) executePaymentRequest() {}
@@ -372,9 +391,13 @@ type AvailablePaymentMethod struct {
 	IconURL             string          `json:"icon_url,omitempty"`
 	SupportedCurrencies []Currency      `json:"supported_currencies,omitempty"`
 	SupportedCountries  []string        `json:"supported_countries,omitempty"`
-	MinAmount           *int64          `json:"min_amount,omitempty"`
-	MaxAmount           *int64          `json:"max_amount,omitempty"`
-	SandboxRequirements string          `json:"sandbox_requirements,omitempty"`
+	// AnyCountry is true when a route of the pair has no payer-country restriction.
+	// Nil together with empty SupportedCountries means the coverage is unknown.
+	AnyCountry          *bool       `json:"any_country,omitempty"`
+	PayerInput          *PayerInput `json:"payer_input,omitempty"`
+	MinAmount           *int64      `json:"min_amount,omitempty"`
+	MaxAmount           *int64      `json:"max_amount,omitempty"`
+	SandboxRequirements string      `json:"sandbox_requirements,omitempty"`
 }
 
 type CreateLinkRequest struct {
@@ -503,4 +526,26 @@ type ListPaymentsQuery struct {
 
 type ListAvailablePaymentMethodsQuery struct {
 	Environment string
+	// Currency limits the list to methods for this upper-case ISO 4217 currency.
+	Currency Currency
+	// PayerCountry limits the list to methods with a route serving this upper-case
+	// ISO 3166-1 alpha-2 payer country.
+	PayerCountry string
+}
+
+// PayerInput lists what the payer enters for a method approved on the payer's own device.
+type PayerInput struct {
+	CustomerAction string            `json:"customer_action"`
+	Fields         []PayerInputField `json:"fields"`
+}
+
+type PayerInputField struct {
+	Name      string `json:"name"`
+	Type      string `json:"type"`
+	Required  bool   `json:"required"`
+	Label     string `json:"label,omitempty"`
+	Pattern   string `json:"pattern,omitempty"`
+	MinLength *int   `json:"min_length,omitempty"`
+	MaxLength *int   `json:"max_length,omitempty"`
+	Example   string `json:"example,omitempty"`
 }

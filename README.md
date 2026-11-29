@@ -547,6 +547,44 @@ If `status` is `failed`, use `decline_code` and `decline_message` for the buyer
 or support flow; for example `sbp_merchant_not_found` means the terminal is not
 configured for SBP at the acquiring bank.
 
+## Provider methods: discovery, card and wallet execution
+
+Ask discovery for the payer's country and currency, then execute the method in
+the shape of its class. `supported_countries` and `any_country` say which payer
+countries a method serves; `payer_input` lists the fields to collect for a
+method the payer approves on their own device.
+
+```ts
+const methods = await client.listAvailablePaymentMethods({
+  environment: "sandbox",
+  currency: "AZN",
+  payer_country: "AZ",
+});
+
+// A card method of a payment provider (for example card_direct_az) is executed
+// like bank_card: a card token from card-entry, buyer data, no wallet_interaction.
+const result = await client.executePayment(
+  payment.id,
+  {
+    payment_method: "card_direct_az",
+    payment_mode: "h2h",
+    card_token_id: cardTokenId,
+    payer_country: "AZ",
+    customer_name: "Aysel Mammadova",
+    customer_phone: "+994501234567",
+    billing: { line1: "Nizami 10", city: "Baku", post_code: "AZ1000", country: "AZ" },
+  },
+  { idempotencyKey: newIdempotencyKey() },
+);
+if (result.status === "pending" && result.redirect_url) {
+  // Send the buyer's browser there; read the payment status afterwards.
+}
+```
+
+Wallet and APM methods (`sbp`, `airtel_gh`, ...) keep `wallet_interaction`
+(`WalletExecutePaymentRequest`). `payer_country` is optional on `createPayment`
+and `executePayment`; an execute value replaces the payment's own.
+
 The server client accepts an optional `apiBase` only for local or isolated test
 environments. Production integrations should use the default
 `https://api.arcpay.space/v1`; sandbox/live is selected by the key prefix.

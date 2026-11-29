@@ -405,6 +405,75 @@ func TestExecutePaymentDecodesTypedWalletAction(t *testing.T) {
 	}
 }
 
+func TestExecutePaymentSendsProviderCardMethodWithCardData(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if body["payment_method"] != "card_direct_az" || body["card_token_id"] != "tok_1" || body["payer_country"] != "AZ" {
+			t.Fatalf("unexpected body %#v", body)
+		}
+		if _, ok := body["wallet_interaction"]; ok {
+			t.Fatalf("wallet_interaction must not be sent: %#v", body)
+		}
+		if billing, _ := body["billing"].(map[string]any); billing["country"] != "AZ" || body["customer_name"] != "Aysel Mammadova" {
+			t.Fatalf("buyer fields missing: %#v", body)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"payment_id":"pay_az","status":"pending","redirect_url":"https://provider.example/3ds","wallet_action":{"provider":"card_direct_az","action":"redirect","url":"https://provider.example/3ds"}}`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123", APIBase: server.URL + "/v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := client.ExecutePayment(context.Background(), "pay_az", CardExecutePaymentRequest{
+		PaymentMethod: "card_direct_az",
+		CardTokenID:   "tok_1",
+		PaymentMode:   H2H,
+		PayerCountry:  "AZ",
+		CustomerName:  "Aysel Mammadova",
+		CustomerPhone: "+994501234567",
+		Billing:       &CardBillingAddress{Line1: "Nizami 10", City: "Baku", PostCode: "AZ1000", Country: "AZ"},
+	}, IdempotencyOptions{IdempotencyKey: testIdempotencyKey})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.RedirectURL != "https://provider.example/3ds" || result.WalletAction == nil || result.WalletAction.URL != result.RedirectURL {
+		t.Fatalf("unexpected result %#v", result)
+	}
+}
+
+func TestListAvailablePaymentMethodsSendsCurrencyAndPayerCountry(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if r.URL.Path != "/v1/payment-methods/available" || q.Get("environment") != "sandbox" || q.Get("currency") != "GHS" || q.Get("payer_country") != "GH" {
+			t.Fatalf("unexpected request %s", r.URL.String())
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[{"method":"airtel_gh","payment_mode":"h2h","display_name":"Airtel","is_active":true,"supported_currencies":["GHS"],"supported_countries":["GH"],"any_country":false,"payer_input":{"customer_action":"direct","fields":[{"name":"phone","type":"phone","required":true}]}}]`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123", APIBase: server.URL + "/v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	methods, err := client.ListAvailablePaymentMethods(context.Background(), ListAvailablePaymentMethodsQuery{
+		Environment:  "sandbox",
+		Currency:     "GHS",
+		PayerCountry: "GH",
+	}, RequestOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(methods) != 1 || methods[0].AnyCountry == nil || *methods[0].AnyCountry || methods[0].PayerInput == nil || methods[0].PayerInput.Fields[0].Name != "phone" {
+		t.Fatalf("unexpected methods %#v", methods)
+	}
+}
+
 func TestChargeSavedCardSendsFiscalBuyerContactAndItemCode(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/payments/saved-card" {

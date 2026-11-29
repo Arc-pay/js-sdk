@@ -59,6 +59,18 @@ export type {
   SubscriptionUpdatedEventData,
   UpdateSubscriptionTermsRequest,
 } from "./client";
+export type {
+  CardBillingAddress,
+  CardBrowserInfo,
+  CardExecutePaymentRequest,
+  PayerInput,
+  PayerInputField,
+  WalletAction,
+  WalletExecutePaymentRequest,
+  WalletInteraction,
+  WalletInteractionAction,
+  WalletInteractionSurface,
+} from "./types";
 export {
   buildThreeDSAutoSubmitHtml,
   buildThreeDSBrowserForm,
