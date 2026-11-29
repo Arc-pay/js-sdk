@@ -19,6 +19,13 @@ const interaction: WalletInteraction = {
   provider: "airtel_gh",
   surface: "merchant_web",
   action: "phone_push",
+  payment_method_data: { phone_number: "+233000000000" },
+};
+const needsInput: Pick<AvailablePaymentMethod, "payer_input"> = {
+  payer_input: { customer_action: "direct", fields: [{ name: "phone_number", type: "phone", required: true }] },
+};
+const cardMethod: Pick<AvailablePaymentMethod, "card_entry"> = {
+  card_entry: { required_buyer_fields: ["customer_email", "billing.line1"] },
 };
 const wallet: ExecutePaymentRequest = {
   payment_method: "airtel_gh",
@@ -37,4 +44,4 @@ const numeric: PaymentMethod = 7;
 // @ts-expect-error KnownPaymentMethod stays closed to the built-in methods.
 const notKnown: KnownPaymentMethod = "pix";
 
-void [fromKnown, pix, airtel, available, action, wallet, card, numeric, notKnown];
+void [needsInput, cardMethod, fromKnown, pix, airtel, available, action, wallet, card, numeric, notKnown];

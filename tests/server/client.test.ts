@@ -1281,6 +1281,7 @@ describe("server ArcPayClient", () => {
           surface: "merchant_web",
           action: "phone_push",
           phone: "+233200000000",
+          payment_method_data: { phone_number: "+233200000000" },
         },
       },
       { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
@@ -1288,7 +1289,10 @@ describe("server ArcPayClient", () => {
 
     expect(result.wallet_action?.provider).toBe("airtel_gh");
     const [, init] = fetchMock.mock.calls[0]!;
-    expect(JSON.parse(init.body as string)).toMatchObject({ payment_method: "airtel_gh" });
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      payment_method: "airtel_gh",
+      wallet_interaction: { payment_method_data: { phone_number: "+233200000000" } },
+    });
   });
 
   it("still requires wallet_interaction.provider to match an unknown payment_method", async () => {
@@ -1309,6 +1313,114 @@ describe("server ArcPayClient", () => {
       ),
     ).rejects.toMatchObject({ code: "invalid_request" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("executes a provider card method such as card_direct_az with card data, not wallet_interaction", async () => {
+    fetchMock.mockResolvedValue(
+      ok({
+        payment_id: "pay_az_1",
+        status: "pending",
+        redirect_url: "https://provider.example/3ds/abc",
+        wallet_action: {
+          provider: "card_direct_az",
+          action: "redirect",
+          url: "https://provider.example/3ds/abc",
+        },
+      }),
+    );
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    const result = await client.executePayment(
+      "pay_az_1",
+      {
+        payment_method: "card_direct_az",
+        payment_mode: "h2h",
+        card_token_id: "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a40",
+        payer_country: "AZ",
+        customer_name: "Aysel Mammadova",
+        customer_phone: "+994501234567",
+        billing: { line1: "Nizami 10", city: "Baku", post_code: "AZ1000", country: "AZ" },
+      },
+      { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
+    );
+
+    expect(result.redirect_url).toBe("https://provider.example/3ds/abc");
+    const [, init] = fetchMock.mock.calls[0]!;
+    const sent = JSON.parse(init.body as string);
+    expect(sent).toMatchObject({
+      payment_method: "card_direct_az",
+      card_token_id: "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a40",
+      payer_country: "AZ",
+      billing: { country: "AZ" },
+    });
+    expect(sent).not.toHaveProperty("wallet_interaction");
+  });
+
+  it("asks a non-card method without card_token_id for wallet_interaction", async () => {
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    await expect(
+      client.executePayment(
+        "pay_gh_1",
+        { payment_method: "airtel_gh", payment_mode: "h2h" } as never,
+        { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
+      ),
+    ).rejects.toMatchObject({ code: "invalid_request" });
+    await expect(
+      client.executePayment(
+        "pay_az_1",
+        { payment_method: "card_direct_az", payment_mode: "h2h", card_token_id: "" },
+        { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
+      ),
+    ).rejects.toMatchObject({ code: "missing_card_token_id" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("serializes currency and payer_country on payment method discovery", async () => {
+    fetchMock.mockImplementation(async () =>
+      ok([
+        {
+          method: "airtel_gh",
+          payment_mode: "h2h",
+          display_name: "Airtel Money",
+          is_active: true,
+          supported_currencies: ["GHS"],
+          supported_countries: ["GH"],
+          any_country: false,
+          payer_input: {
+            customer_action: "direct",
+            fields: [{ name: "phone", type: "phone", required: true }],
+          },
+        },
+      ]),
+    );
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    const methods = await client.listAvailablePaymentMethods({
+      environment: "sandbox",
+      currency: "GHS",
+      payer_country: "GH",
+    });
+    await client.listAvailablePaymentMethods({ environment: "live" });
+
+    const first = new URL(fetchMock.mock.calls[0]![0] as string);
+    expect(first.pathname).toMatch(/\/payment-methods\/available$/);
+    expect(first.searchParams.get("environment")).toBe("sandbox");
+    expect(first.searchParams.get("currency")).toBe("GHS");
+    expect(first.searchParams.get("payer_country")).toBe("GH");
+    const second = new URL(fetchMock.mock.calls[1]![0] as string);
+    expect([...second.searchParams.keys()]).toEqual(["environment"]);
+    expect(methods[0]).toMatchObject({ any_country: false, supported_countries: ["GH"] });
+    expect(methods[0]?.payer_input?.fields[0]?.name).toBe("phone");
   });
 
   it("rejects executePayment requests without explicit h2h payment_mode", async () => {

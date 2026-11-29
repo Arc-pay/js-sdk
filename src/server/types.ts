@@ -93,6 +93,15 @@ export type TerminalPaymentStatus =
   | "declined"
   | "failed";
 
+export interface PaymentPendingAction {
+  /** `redirect`, `phone_push` or a wallet action name; unknown values can appear later. */
+  type: string;
+  /** Secret payer link of a `redirect` action: give it to the payer only, never log it. */
+  redirect_url?: string;
+  provider?: string;
+  hint?: string;
+}
+
 export interface Payment {
   id: string;
   amount: number;
@@ -115,10 +124,17 @@ export interface Payment {
   decline_code?: string;
   card_mask?: string;
   card_scheme?: string;
+  /** Payer country (ISO 3166-1 alpha-2, upper case) as sent by the merchant or chosen by the payer. Absent when unknown. */
+  payer_country?: string;
   redirect_url?: string;
   payment_mode?: PaymentFlowMode;
   capture_mode?: CaptureMode;
   preparation_error?: PaymentPreparationError;
+  /**
+   * The payer step still open for a pending payment (payer link or phone prompt); recovers the
+   * payer link when the execute response was lost. Absent once the payment is final or canceled.
+   */
+  pending_action?: PaymentPendingAction;
   /** Present on the cancel response and single-payment reads, not on lists. */
   cancellation?: PaymentCancellation;
   /**
@@ -168,6 +184,11 @@ export interface CreatePaymentRequest {
   callback_url?: string;
   customer_email?: string;
   customer_phone?: string;
+  /**
+   * Payer country, ISO 3166-1 alpha-2 in upper case (for example `GH`). Send it when
+   * known: country-restricted payment methods are routed only for an allowed country.
+   */
+  payer_country?: string;
   merchant_inn?: string;
   metadata?: Record<string, string>;
   fiscal_items?: FiscalItem[];
@@ -240,6 +261,15 @@ export interface WalletInteraction {
   back_url?: string;
   app_deep_link?: string;
   phone?: string;
+  /**
+   * The payer's input for a method that takes it, for example
+   * `{ phone_number: "+233000000000" }` for mobile money. The fields a method needs
+   * are listed in `payer_input` of `listAvailablePaymentMethods()`. Use with
+   * `action: "phone_push"`: the payer approves the payment on their phone, the
+   * response is `pending` with a `phone_push` `wallet_action` and no URL, and the
+   * final status comes by webhook or `getPayment()`. Personal data: do not log it.
+   */
+  payment_method_data?: Record<string, string>;
 }
 
 export interface WalletAction {
@@ -276,17 +306,51 @@ export interface CardBrowserInfo {
   window_size?: "01" | "02" | "03" | "04" | "05";
 }
 
+/** Cardholder billing address for card payment methods whose provider needs it. */
+export interface CardBillingAddress {
+  /** Street and house. */
+  line1: string;
+  city: string;
+  /** State or region. */
+  state?: string;
+  post_code: string;
+  /** ISO 3166-1 alpha-2 country code, upper case. */
+  country: string;
+}
+
+/**
+ * Card execution: `bank_card`, or a card payment method of a payment provider (for example
+ * `card_direct_az`). Tokenize the card with a card-entry ticket and pass `card_token_id`; never
+ * `wallet_interaction`. A provider card method usually answers `pending` with `redirect_url`.
+ */
 export interface CardExecutePaymentRequest {
-  payment_method: "bank_card";
+  /** `bank_card` or a provider card method returned by `listAvailablePaymentMethods()`. */
+  payment_method: PaymentMethod;
   card_token_id: string;
   payment_mode: "h2h";
   browser_info?: CardBrowserInfo;
+  /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
+  payer_country?: string;
+  /**
+   * Cardholder full name, for a provider card method that requires it (a missing value is refused
+   * with `payment_missing_buyer_field`). Not accepted for other methods.
+   */
+  customer_name?: string;
+  /** Buyer phone in international format; overrides the payment's `customer_phone`. Provider card methods only. */
+  customer_phone?: string;
+  /** Cardholder billing address, for a provider card method that requires it. */
+  billing?: CardBillingAddress;
+  wallet_interaction?: never;
 }
 
+/** Wallet or APM execution (`sbp`, `sberpay`, provider-catalog methods such as `airtel_gh`). */
 export interface WalletExecutePaymentRequest {
   payment_method: Exclude<PaymentMethod, "bank_card">;
   payment_mode: "h2h";
   wallet_interaction: WalletInteraction;
+  /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
+  payer_country?: string;
+  card_token_id?: never;
 }
 
 export type ExecutePaymentRequest = CardExecutePaymentRequest | WalletExecutePaymentRequest;
@@ -298,6 +362,12 @@ export interface ExecutePaymentResponse {
   payment_mode?: PaymentFlowMode;
   liability_shifted?: boolean;
   card_token_id?: string;
+  /**
+   * Provider-hosted page to send the buyer's browser to (a provider-page method executed with
+   * `wallet_interaction.action: "redirect"`). Same address as `wallet_action.url`; use it as
+   * returned and only for this payment. A visit to it is not proof of payment.
+   */
+  redirect_url?: string;
   wallet_action?: WalletAction;
   next_action?: PaymentNextAction;
   decline_code?: string;
@@ -370,6 +440,16 @@ export type WaitForPaymentTerminalResult =
       reason: "timeout";
     };
 
+export interface AmountLimit {
+  currency: Currency;
+  /** Smallest accepted amount; absent when there is no minimum. */
+  min_amount?: number;
+  /** Largest accepted amount; absent when there is no maximum. */
+  max_amount?: number;
+  /** The amount must be a multiple of this step; absent when there is none. */
+  amount_step?: number;
+}
+
 export interface AvailablePaymentMethod {
   method: PaymentMethod;
   payment_mode: PaymentFlowMode;
@@ -377,11 +457,88 @@ export interface AvailablePaymentMethod {
   is_active: boolean;
   unavailable_reason?: string;
   icon_url?: string;
+  /**
+   * Currencies this pair can be paid in right now (sorted). Computed from the routes that can run
+   * at this moment, not a merchant setting; `[]` when `is_active` is `false`. A payment in a
+   * currency outside the list is refused with `currency_not_allowed`. It is the payment currency:
+   * there is no conversion and no currency pair. Absent only on an older API.
+   */
   supported_currencies?: Currency[];
+  /**
+   * Payer countries (ISO 3166-1 alpha-2, upper case, sorted) served by the country-restricted
+   * routes of this pair. Read it together with `any_country`.
+   */
   supported_countries?: string[];
+  /**
+   * `true` when a route of this pair has no payer-country restriction. `false` with a non-empty
+   * `supported_countries` means only those countries are served. Both absent: coverage unknown.
+   */
+  any_country?: boolean;
+  /** What the payer enters for a method the payer approves on their own device. */
+  payer_input?: PayerInput;
+  /**
+   * Amount limits per currency in minor units; `[]` for a method without published limits. An
+   * amount outside them is refused with `payment_not_routable` at create, checkout-session create
+   * and execute. Absent on an older API version.
+   */
+  amount_limits?: AmountLimit[];
+  /** @deprecated Never populated; use `amount_limits`. */
   min_amount?: number;
+  /** @deprecated Never populated; use `amount_limits`. */
   max_amount?: number;
   sandbox_requirements?: string;
+  /** Present for a card method paid through Hosted Fields (token + buyer fields). */
+  card_entry?: CardEntry;
+}
+
+export type CardEntryBuyerField =
+  | "customer_email"
+  | "customer_name"
+  | "customer_phone"
+  | "billing.line1"
+  | "billing.city"
+  | "billing.post_code"
+  | "billing.country";
+
+export interface CardEntry {
+  /** Buyer data the method needs; a missing one is refused with `payment_missing_buyer_field`. */
+  required_buyer_fields: CardEntryBuyerField[];
+}
+
+export interface PayerInputField {
+  /** The key to send in `wallet_interaction.payment_method_data`. */
+  name: string;
+  type: "phone" | "text";
+  required: boolean;
+  label?: string;
+  pattern?: string;
+  min_length?: number;
+  max_length?: number;
+  example?: string;
+}
+
+export interface PayerInput {
+  /** `direct`: the payer enters the fields on your page and approves on their device. */
+  customer_action: "direct";
+  fields: PayerInputField[];
+}
+
+export interface PayerInputField {
+  /** The collected value is keyed by this name. */
+  name: string;
+  type: "phone" | "text";
+  required: boolean;
+  label?: string;
+  pattern?: string;
+  min_length?: number;
+  max_length?: number;
+  example?: string;
+}
+
+/** Inputs to collect from the payer before execution. The constraints are advisory. */
+export interface PayerInput {
+  customer_action: "direct";
+  fields: PayerInputField[];
 }
 
 export interface CreateLinkRequest {
@@ -524,6 +681,13 @@ export interface ListPaymentsQuery {
 
 export interface ListAvailablePaymentMethodsQuery {
   environment: "live" | "sandbox";
+  /** Only methods for this currency (upper-case ISO 4217); one that cannot be routed now comes back with `is_active: false`. */
+  currency?: Currency;
+  /**
+   * Payer country, ISO 3166-1 alpha-2 in upper case (for example `GH`). Only methods with a route that
+   * serves it are returned, by the same rule as a payment created with this `payer_country`.
+   */
+  payer_country?: string;
 }
 
 export type SubscriptionStatus =

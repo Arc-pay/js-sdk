@@ -12,6 +12,8 @@ paths = [
   '''(?:^|/)(?:tests|src)/.*\.test\.ts$''',
   '''^go/client_test\.go$''',
   '''^README\.md$''',
+  # Type-level tests use synthetic UUID fixtures (for example card_token_id).
+  '''^tests/types/.*\.ts$''',
 ]
 regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
 
