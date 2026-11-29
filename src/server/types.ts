@@ -451,6 +451,22 @@ export interface AvailablePaymentMethod {
   sandbox_requirements?: string;
   /** What the payer enters for this method; present only when it takes input. */
   payer_input?: PayerInput;
+  /** Present for a card method paid through Hosted Fields (token + buyer fields). */
+  card_entry?: CardEntry;
+}
+
+export type CardEntryBuyerField =
+  | "customer_email"
+  | "customer_name"
+  | "customer_phone"
+  | "billing.line1"
+  | "billing.city"
+  | "billing.post_code"
+  | "billing.country";
+
+export interface CardEntry {
+  /** Buyer data the method needs; a missing one is refused with `payment_missing_buyer_field`. */
+  required_buyer_fields: CardEntryBuyerField[];
 }
 
 export interface PayerInputField {

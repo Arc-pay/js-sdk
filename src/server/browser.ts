@@ -50,6 +50,8 @@ export type {
   WalletInteractionAction,
   WalletInteractionSurface,
   WalletInteraction,
+  CardEntry,
+  CardEntryBuyerField,
   PayerInput,
   PayerInputField,
   WalletAction,

@@ -462,6 +462,10 @@ payment, then execute it with `wallet_interaction`. Render the returned
 
 `PaymentMethod` is an open string: `KnownPaymentMethod` lists the nine built-in codes for autocomplete, and provider-catalog codes such as `pix` or `airtel_gh` are accepted too. New codes can appear without an API version change, so tolerate unknown values in responses and webhooks, and send only a method returned by `listAvailablePaymentMethods()`.
 
+### Card methods of a provider (Hosted Fields)
+
+When `listAvailablePaymentMethods()` returns `card_entry` for a method (for example `card_direct_az`), pay it like `bank_card`: tokenize the card with Hosted Fields, then call `executePayment()` with `card_token_id` and the buyer fields listed in `card_entry.required_buyer_fields` (`customer_name`, `customer_phone`, `billing`; `customer_email` goes on the payment). Never send `wallet_interaction`. The result is `captured`, `declined` or `pending` with `redirect_url` for 3-D Secure. Missing token: `missing_card_token_id`; missing buyer field: `payment_missing_buyer_field`.
+
 ### Methods the payer completes on their phone (mobile money)
 
 When `listAvailablePaymentMethods()` returns `payer_input` for a method, collect those fields on your page and send them in `wallet_interaction.payment_method_data` with `action: "phone_push"`. The response is `pending` with a `phone_push` `wallet_action` and no URL: ask the payer to approve the payment on their phone, then wait for the webhook (or poll `getPayment()`); a payment can stay `pending` for a few minutes.
