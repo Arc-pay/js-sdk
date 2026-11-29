@@ -93,6 +93,15 @@ export type TerminalPaymentStatus =
   | "declined"
   | "failed";
 
+export interface PaymentPendingAction {
+  /** `redirect`, `phone_push` or a wallet action name; unknown values can appear later. */
+  type: string;
+  /** Secret payer link of a `redirect` action: give it to the payer only, never log it. */
+  redirect_url?: string;
+  provider?: string;
+  hint?: string;
+}
+
 export interface Payment {
   id: string;
   amount: number;
@@ -121,6 +130,11 @@ export interface Payment {
   payment_mode?: PaymentFlowMode;
   capture_mode?: CaptureMode;
   preparation_error?: PaymentPreparationError;
+  /**
+   * The payer step still open for a pending payment (payer link or phone prompt); recovers the
+   * payer link when the execute response was lost. Absent once the payment is final or canceled.
+   */
+  pending_action?: PaymentPendingAction;
   /** Present on the cancel response and single-payment reads, not on lists. */
   cancellation?: PaymentCancellation;
   /**
@@ -426,6 +440,16 @@ export type WaitForPaymentTerminalResult =
       reason: "timeout";
     };
 
+export interface AmountLimit {
+  currency: Currency;
+  /** Smallest accepted amount; absent when there is no minimum. */
+  min_amount?: number;
+  /** Largest accepted amount; absent when there is no maximum. */
+  max_amount?: number;
+  /** The amount must be a multiple of this step; absent when there is none. */
+  amount_step?: number;
+}
+
 export interface AvailablePaymentMethod {
   method: PaymentMethod;
   payment_mode: PaymentFlowMode;
@@ -446,11 +470,17 @@ export interface AvailablePaymentMethod {
   any_country?: boolean;
   /** What the payer enters for a method the payer approves on their own device. */
   payer_input?: PayerInput;
+  /**
+   * Amount limits per currency in minor units; `[]` for a method without published limits. An
+   * amount outside them is refused with `payment_not_routable` at create, checkout-session create
+   * and execute. Absent on an older API version.
+   */
+  amount_limits?: AmountLimit[];
+  /** @deprecated Never populated; use `amount_limits`. */
   min_amount?: number;
+  /** @deprecated Never populated; use `amount_limits`. */
   max_amount?: number;
   sandbox_requirements?: string;
-  /** What the payer enters for this method; present only when it takes input. */
-  payer_input?: PayerInput;
   /** Present for a card method paid through Hosted Fields (token + buyer fields). */
   card_entry?: CardEntry;
 }
