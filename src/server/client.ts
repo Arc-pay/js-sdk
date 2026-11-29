@@ -260,13 +260,18 @@ const normalizeExecutePaymentRequest = (body: ExecutePaymentRequest): ExecutePay
       retryable: false,
     });
   }
-  // PaymentMethod is an open string, so the request union does not narrow on it.
-  const isCard = body.payment_method === "bank_card";
-  if (isCard && !(body as CardExecutePaymentRequest).card_token_id) {
+  // PaymentMethod is an open string, so the request union does not narrow on it. A provider card
+  // method (for example card_direct_az) is executed like bank_card: card_token_id, no wallet_interaction.
+  const card = body as CardExecutePaymentRequest;
+  const wallet = body as WalletExecutePaymentRequest;
+  const isCard =
+    body.payment_method === "bank_card" ||
+    (wallet.wallet_interaction === undefined && card.card_token_id !== undefined);
+  if (isCard && !card.card_token_id) {
     throw new ArcPayError({
       type: "validation_error",
       code: "missing_card_token_id",
-      message: "card_token_id is required for bank_card executePayment",
+      message: "card_token_id is required for card executePayment",
       retryable: false,
     });
   }
@@ -279,12 +284,12 @@ const normalizeExecutePaymentRequest = (body: ExecutePaymentRequest): ExecutePay
     });
   }
   if (!isCard) {
-    const wallet = body as WalletExecutePaymentRequest;
     if (!wallet.wallet_interaction) {
       throw new ArcPayError({
         type: "validation_error",
         code: "invalid_request",
-        message: "wallet_interaction is required for wallet executePayment",
+        message:
+          "wallet_interaction is required for wallet executePayment; card methods take card_token_id",
         retryable: false,
       });
     }

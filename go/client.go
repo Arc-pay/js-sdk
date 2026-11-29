@@ -292,6 +292,12 @@ func (c *Client) ListAvailablePaymentMethods(ctx context.Context, query ListAvai
 	if query.Environment != "" {
 		values.Set("environment", query.Environment)
 	}
+	if query.Currency != "" {
+		values.Set("currency", string(query.Currency))
+	}
+	if query.PayerCountry != "" {
+		values.Set("payer_country", query.PayerCountry)
+	}
 	path := "/payment-methods/available"
 	if encoded := values.Encode(); encoded != "" {
 		path += "?" + encoded
@@ -330,11 +336,9 @@ func validateExecutePaymentRequest(body ExecutePaymentRequest) error {
 		if request.PaymentMethod == "" {
 			return &Error{Type: ValidationError, Code: "invalid_request", Message: "payment_method is required", Retryable: false}
 		}
-		if request.PaymentMethod != BankCard {
-			return &Error{Type: ValidationError, Code: "invalid_request", Message: "CardExecutePaymentRequest requires payment_method=bank_card", Retryable: false}
-		}
+		// bank_card and provider card methods (for example card_direct_az) share this shape.
 		if request.CardTokenID == "" {
-			return &Error{Type: ValidationError, Code: "missing_card_token_id", Message: "card_token_id is required for bank_card executePayment", Retryable: false}
+			return &Error{Type: ValidationError, Code: "missing_card_token_id", Message: "card_token_id is required for card executePayment", Retryable: false}
 		}
 		if request.PaymentMode != H2H {
 			return &Error{Type: ValidationError, Code: "invalid_payment_mode", Message: "payment_mode must be h2h for executePayment", Retryable: false}
