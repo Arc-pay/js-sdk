@@ -577,7 +577,9 @@ configured for SBP at the acquiring bank.
 Ask discovery for the payer's country and currency, then execute the method in
 the shape of its class. `supported_countries` and `any_country` say which payer
 countries a method serves; `payer_input` lists the fields to collect for a
-method the payer approves on their own device.
+method the payer approves on their own device. `supported_currencies` lists the
+currencies a method can be paid in right now (empty for an inactive method), so
+show a method for a currency only when it is in that list.
 
 ```ts
 const methods = await client.listAvailablePaymentMethods({

@@ -457,6 +457,12 @@ export interface AvailablePaymentMethod {
   is_active: boolean;
   unavailable_reason?: string;
   icon_url?: string;
+  /**
+   * Currencies this pair can be paid in right now (sorted). Computed from the routes that can run
+   * at this moment, not a merchant setting; `[]` when `is_active` is `false`. A payment in a
+   * currency outside the list is refused with `currency_not_allowed`. It is the payment currency:
+   * there is no conversion and no currency pair. Absent only on an older API.
+   */
   supported_currencies?: Currency[];
   /**
    * Payer countries (ISO 3166-1 alpha-2, upper case, sorted) served by the country-restricted
