@@ -610,6 +610,30 @@ Wallet and APM methods (`sbp`, `airtel_gh`, ...) keep `wallet_interaction`
 (`WalletExecutePaymentRequest`). `payer_country` is optional on `createPayment`
 and `executePayment`; an execute value replaces the payment's own.
 
+### Upgrading to 0.1.61
+
+`CardExecutePaymentRequest` now covers every card method, not only
+`bank_card`: `payment_method` is an open `PaymentMethod`, so
+`card_direct_az` and other provider card methods type-check with
+`card_token_id`, `customer_name`, `customer_phone` and `billing`. As a result,
+neither `'card_token_id' in request` nor `payment_method === "bank_card"`
+narrows an `ExecutePaymentRequest` to the card shape any more. Branch on
+`wallet_interaction` instead:
+
+```ts
+function describe(request: ExecutePaymentRequest) {
+  return request.wallet_interaction
+    ? request.wallet_interaction.action // WalletExecutePaymentRequest
+    : request.card_token_id; // CardExecutePaymentRequest
+}
+```
+
+Discovery (`listAvailablePaymentMethods()`) gains the `payer_country` filter
+and the `any_country`, `payer_input`, `card_entry` and `amount_limits` fields
+on each method; `min_amount` and `max_amount` are deprecated in favour of
+`amount_limits`. Payments gain an optional `payer_country` and
+`pending_action`.
+
 The server client accepts an optional `apiBase` only for local or isolated test
 environments. Production integrations should use the default
 `https://api.arcpay.space/v1`; sandbox/live is selected by the key prefix.
