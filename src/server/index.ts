@@ -63,6 +63,8 @@ export type {
   CardBillingAddress,
   CardBrowserInfo,
   CardExecutePaymentRequest,
+  AmountLimit,
+  PaymentPendingAction,
   PayerInput,
   PayerInputField,
   WalletAction,
