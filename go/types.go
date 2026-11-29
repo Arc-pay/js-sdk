@@ -383,14 +383,18 @@ type CompleteThreeDSMethodRequest struct {
 }
 
 type AvailablePaymentMethod struct {
-	Method              PaymentMethod   `json:"method"`
-	PaymentMode         PaymentFlowMode `json:"payment_mode"`
-	DisplayName         string          `json:"display_name"`
-	IsActive            bool            `json:"is_active"`
-	UnavailableReason   string          `json:"unavailable_reason,omitempty"`
-	IconURL             string          `json:"icon_url,omitempty"`
-	SupportedCurrencies []Currency      `json:"supported_currencies,omitempty"`
-	SupportedCountries  []string        `json:"supported_countries,omitempty"`
+	Method            PaymentMethod   `json:"method"`
+	PaymentMode       PaymentFlowMode `json:"payment_mode"`
+	DisplayName       string          `json:"display_name"`
+	IsActive          bool            `json:"is_active"`
+	UnavailableReason string          `json:"unavailable_reason,omitempty"`
+	IconURL           string          `json:"icon_url,omitempty"`
+	// SupportedCurrencies are the currencies the pair can be paid in right now
+	// (sorted), computed from the routes that can run at this moment. Empty when
+	// IsActive is false. A payment in another currency is refused with
+	// currency_not_allowed. It is the payment currency; there is no conversion.
+	SupportedCurrencies []Currency `json:"supported_currencies,omitempty"`
+	SupportedCountries  []string   `json:"supported_countries,omitempty"`
 	// AnyCountry is true when a route of the pair has no payer-country restriction.
 	// Nil together with empty SupportedCountries means the coverage is unknown.
 	AnyCountry          *bool       `json:"any_country,omitempty"`
