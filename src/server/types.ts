@@ -247,6 +247,15 @@ export interface WalletInteraction {
   back_url?: string;
   app_deep_link?: string;
   phone?: string;
+  /**
+   * The payer's input for a method that takes it, for example
+   * `{ phone_number: "+233000000000" }` for mobile money. The fields a method needs
+   * are listed in `payer_input` of `listAvailablePaymentMethods()`. Use with
+   * `action: "phone_push"`: the payer approves the payment on their phone, the
+   * response is `pending` with a `phone_push` `wallet_action` and no URL, and the
+   * final status comes by webhook or `getPayment()`. Personal data: do not log it.
+   */
+  payment_method_data?: Record<string, string>;
 }
 
 export interface WalletAction {
@@ -399,6 +408,26 @@ export interface AvailablePaymentMethod {
   min_amount?: number;
   max_amount?: number;
   sandbox_requirements?: string;
+  /** What the payer enters for this method; present only when it takes input. */
+  payer_input?: PayerInput;
+}
+
+export interface PayerInputField {
+  /** The key to send in `wallet_interaction.payment_method_data`. */
+  name: string;
+  type: "phone" | "text";
+  required: boolean;
+  label?: string;
+  pattern?: string;
+  min_length?: number;
+  max_length?: number;
+  example?: string;
+}
+
+export interface PayerInput {
+  /** `direct`: the payer enters the fields on your page and approves on their device. */
+  customer_action: "direct";
+  fields: PayerInputField[];
 }
 
 export interface CreateLinkRequest {

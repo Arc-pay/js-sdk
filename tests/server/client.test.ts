@@ -1281,6 +1281,7 @@ describe("server ArcPayClient", () => {
           surface: "merchant_web",
           action: "phone_push",
           phone: "+233200000000",
+          payment_method_data: { phone_number: "+233200000000" },
         },
       },
       { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
@@ -1288,7 +1289,10 @@ describe("server ArcPayClient", () => {
 
     expect(result.wallet_action?.provider).toBe("airtel_gh");
     const [, init] = fetchMock.mock.calls[0]!;
-    expect(JSON.parse(init.body as string)).toMatchObject({ payment_method: "airtel_gh" });
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      payment_method: "airtel_gh",
+      wallet_interaction: { payment_method_data: { phone_number: "+233200000000" } },
+    });
   });
 
   it("still requires wallet_interaction.provider to match an unknown payment_method", async () => {

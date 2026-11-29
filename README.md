@@ -462,6 +462,27 @@ payment, then execute it with `wallet_interaction`. Render the returned
 
 `PaymentMethod` is an open string: `KnownPaymentMethod` lists the nine built-in codes for autocomplete, and provider-catalog codes such as `pix` or `airtel_gh` are accepted too. New codes can appear without an API version change, so tolerate unknown values in responses and webhooks, and send only a method returned by `listAvailablePaymentMethods()`.
 
+### Methods the payer completes on their phone (mobile money)
+
+When `listAvailablePaymentMethods()` returns `payer_input` for a method, collect those fields on your page and send them in `wallet_interaction.payment_method_data` with `action: "phone_push"`. The response is `pending` with a `phone_push` `wallet_action` and no URL: ask the payer to approve the payment on their phone, then wait for the webhook (or poll `getPayment()`); a payment can stay `pending` for a few minutes.
+
+```ts
+const method = (await client.listAvailablePaymentMethods()).find((m) => m.method === "airtel_gh");
+// method.payer_input?.fields -> [{ name: "phone_number", type: "phone", required: true, ... }]
+const result = await client.executePayment(paymentId, {
+  payment_method: "airtel_gh",
+  payment_mode: "h2h",
+  wallet_interaction: {
+    provider: "airtel_gh",
+    surface: "merchant_web",
+    action: "phone_push",
+    payment_method_data: { phone_number: phone }, // E.164, for example +233000000000
+  },
+}, { idempotencyKey });
+```
+
+The values are personal data: do not log them. Arc Pay checks them against the method's rules and does not echo them back.
+
 ```ts
 import { createArcPayClient, newIdempotencyKey } from "@thavguard/arc-pay/server";
 
