@@ -309,6 +309,12 @@ export interface ExecutePaymentResponse {
   payment_mode?: PaymentFlowMode;
   liability_shifted?: boolean;
   card_token_id?: string;
+  /**
+   * Provider-hosted page to send the buyer's browser to (a provider-page method executed with
+   * `wallet_interaction.action: "redirect"`). Same address as `wallet_action.url`; use it as
+   * returned and only for this payment. A visit to it is not proof of payment.
+   */
+  redirect_url?: string;
   wallet_action?: WalletAction;
   next_action?: PaymentNextAction;
   decline_code?: string;

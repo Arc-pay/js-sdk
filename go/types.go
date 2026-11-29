@@ -296,16 +296,19 @@ type WalletExecutePaymentRequest struct {
 func (WalletExecutePaymentRequest) executePaymentRequest() {}
 
 type ExecutePaymentResponse struct {
-	PaymentID        string             `json:"payment_id"`
-	Status           PaymentStatus      `json:"status"`
-	AuthorizedAmount *int64             `json:"authorized_amount,omitempty"`
-	PaymentMode      PaymentFlowMode    `json:"payment_mode,omitempty"`
-	LiabilityShifted *bool              `json:"liability_shifted,omitempty"`
-	CardTokenID      string             `json:"card_token_id,omitempty"`
-	WalletAction     *WalletAction      `json:"wallet_action,omitempty"`
-	NextAction       *PaymentNextAction `json:"next_action,omitempty"`
-	DeclineCode      string             `json:"decline_code,omitempty"`
-	DeclineMessage   string             `json:"decline_message,omitempty"`
+	PaymentID        string          `json:"payment_id"`
+	Status           PaymentStatus   `json:"status"`
+	AuthorizedAmount *int64          `json:"authorized_amount,omitempty"`
+	PaymentMode      PaymentFlowMode `json:"payment_mode,omitempty"`
+	LiabilityShifted *bool           `json:"liability_shifted,omitempty"`
+	CardTokenID      string          `json:"card_token_id,omitempty"`
+	// RedirectURL is the provider-hosted page to send the buyer to (same address as
+	// WalletAction.URL). Use it as returned, for this payment only.
+	RedirectURL    string             `json:"redirect_url,omitempty"`
+	WalletAction   *WalletAction      `json:"wallet_action,omitempty"`
+	NextAction     *PaymentNextAction `json:"next_action,omitempty"`
+	DeclineCode    string             `json:"decline_code,omitempty"`
+	DeclineMessage string             `json:"decline_message,omitempty"`
 }
 
 type PaymentNextAction struct {
