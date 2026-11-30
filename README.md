@@ -830,6 +830,18 @@ The server client accepts an optional `apiBase` only for local or isolated test
 environments. Production integrations should use the default
 `https://api.arcpay.space/v1`; sandbox/live is selected by the key prefix.
 
+### Upgrading: link amounts and fiscal items
+
+`CreateLink` (TypeScript and Go) accepts `amount: 0` where the API does: the
+buyer enters the amount of a `one_time` or `reusable` link, and an `invoice`
+link takes it from `items`. A `recurring` link and an `invoice` link without
+items need a positive amount.
+
+Every field of a fiscal item is optional, `unit_price` may be zero, and
+`vat_rate` is an open string. In TypeScript, code that reads `FiscalItem` fields
+must handle `undefined`. In Go, zero-valued fiscal item fields are no longer
+sent.
+
 ## Go Server SDK
 
 The Go server SDK lives in `go/` and exposes the same server-side REST contract:
@@ -885,6 +897,46 @@ diagnostics (`Attempts`, `Elapsed`, and last `PaymentStatus`) instead of hiding
 non-terminal states behind an opaque timeout.
 Leave `MaxNetworkRetries` unset to use the SDK default, or pass
 `arcpay.RetryCount(0)` to disable transient network retries explicitly.
+
+### Go operations
+
+The Go client covers the same server operations as the TypeScript server client.
+
+| Area | Methods |
+| --- | --- |
+| Payments | `ListPayments`, `CreatePayment`, `GetPayment`, `WaitForPaymentTerminal`, `WaitForPaymentTerminalResult`, `ExecutePayment`, `CompleteThreeDSMethod`, `CapturePayment`, `VoidPayment`, `CancelPayment`, `CreateRefund`, `ChargeSavedCard` |
+| Discovery, links, checkout | `ListAvailablePaymentMethods`, `GetPaymentMethodsSummary`, `CreateLink`, `GetLink`, `CancelLink`, `CreateCheckoutSession` |
+| Saved cards | `CreateCardSetup`, `ListSavedCards`, `DeleteSavedCard` |
+| Subscriptions | `CreateSubscription`, `GetSubscription`, `ListSubscriptions`, `CancelSubscription`, `UncancelSubscription`, `PauseSubscription`, `ResumeSubscription`, `RetrySubscriptionBilling`, `CreateBillingHold`, `BindBillingHoldPayment`, `ReleaseBillingHold`, `PaySubscription`, `UpdateSubscriptionTerms`, `CancelPendingSubscriptionUpdate`, `ListSubscriptionBillingCycles` |
+| Customer transfers | `CreateCustomerTransferSession`, `CreateCustomerDisbursement`, `GetCustomerDisbursement`, `ListCustomerDisbursements`, `RefreshCustomerDisbursement`, `CancelCustomerDisbursement` |
+| Payout recipient cards | `CreateCustomerDisbursementCardEntryTicket`, `SubmitCustomerDisbursementCard`, `TokenizeCustomerDisbursementCard` (deprecated), `ListCustomerTransferCards`, `GetCustomerTransferCard`, `CreateCustomerTransferCardSetup`, `GetCustomerTransferCardSetup` |
+
+Methods that take `IdempotencyOptions` require a UUID key and are retried on
+transient errors. `CancelSubscription`, `UncancelSubscription`,
+`PauseSubscription`, `ResumeSubscription`, `DeleteSavedCard`,
+`RefreshCustomerDisbursement`, the card-entry ticket and the card calls take
+`RequestOptions` and are never retried. `CancelPayment` waits at least 60
+seconds unless `Timeout` is set.
+
+### Payout recipient card from a Go server
+
+This path puts the PAN on your server and requires the matching PCI DSS controls.
+
+```go
+ticket, err := client.CreateCustomerDisbursementCardEntryTicket(ctx,
+  arcpay.CreateCustomerDisbursementCardEntryTicketRequest{CustomerReference: "expert-42"},
+  arcpay.RequestOptions{})
+if err != nil {
+  return err
+}
+defer clear(pan) // pan is a []byte of 13-19 digits; never log it
+card, err := client.SubmitCustomerDisbursementCard(ctx, ticket, pan, arcpay.RequestOptions{})
+```
+
+`SubmitCustomerDisbursementCard` posts `{pan}` to `card_entry_url` with the
+`X-Card-Entry-Ticket` header only: no API key and no `Origin`. It requires https,
+does not follow redirects and does not retry; after a retryable error, repeat it
+with the same ticket and the same card.
 
 ## License
 

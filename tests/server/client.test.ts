@@ -959,6 +959,87 @@ describe("server ArcPayClient", () => {
     });
   });
 
+  it.each([
+    ["one_time", undefined],
+    ["reusable", undefined],
+    ["invoice", [{ name: "Item", quantity: "1", unit_price: 100 }]],
+  ] as const)("sends amount 0 of a %s link", async (linkType, items) => {
+    fetchMock.mockResolvedValue(ok({ id: "link_1" }));
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      apiBase: "https://api.example.test/v1",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    await client.createLink(
+      {
+        link_type: linkType,
+        amount: 0,
+        currency: "RUB",
+        capture_mode: "one_stage",
+        payment_methods: [{ method: "bank_card", payment_mode: "redirect" }],
+        ...(items ? { items: [...items] } : {}),
+      },
+      { idempotencyKey: IDEMPOTENCY_KEY },
+    );
+
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(init.body as string)).toMatchObject({ amount: 0 });
+  });
+
+  it.each([
+    ["recurring", 0],
+    ["invoice", 0],
+    ["one_time", -1],
+    ["reusable", 1.5],
+  ] as const)("rejects a %s link with amount %s and no items", async (linkType, amount) => {
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      apiBase: "https://api.example.test/v1",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    await expect(
+      client.createLink(
+        {
+          link_type: linkType,
+          amount,
+          currency: "RUB",
+          capture_mode: "one_stage",
+          payment_methods: [{ method: "bank_card", payment_mode: "redirect" }],
+          items: [],
+        },
+        { idempotencyKey: IDEMPOTENCY_KEY },
+      ),
+    ).rejects.toMatchObject({ code: "invalid_amount", param: "amount" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends partial fiscal items with an open VAT rate and a zero price", async () => {
+    fetchMock.mockResolvedValue(ok({ id: "pay_1" }));
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      apiBase: "https://api.example.test/v1",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+    const fiscalItems = [{ name: "Gift", unit_price: 0, vat_rate: "vat105" }, { name: "Item" }];
+
+    await client.createPayment(
+      {
+        amount: 100,
+        currency: "RUB",
+        payment_method: "bank_card",
+        external_id: "order-fiscal-partial",
+        capture_mode: "one_stage",
+        fiscal_items: fiscalItems,
+      },
+      { idempotencyKey: IDEMPOTENCY_KEY },
+    );
+
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(init.body as string).fiscal_items).toEqual(fiscalItems);
+  });
+
   it("serializes list payments query parameters", async () => {
     fetchMock.mockResolvedValue(ok({ payments: [], total: 0, page: 1, page_size: 20 }));
     const client = new ArcPayClient({

@@ -124,6 +124,23 @@ type Payment struct {
 	DeclineCode      string        `json:"decline_code,omitempty"`
 	CardMask         string        `json:"card_mask,omitempty"`
 	CardScheme       string        `json:"card_scheme,omitempty"`
+	// IssuerCountry is the card issuer country (ISO 3166-1 alpha-2); empty when unknown.
+	IssuerCountry string `json:"issuer_country,omitempty"`
+	// CardType is debit, credit or prepaid; empty when unknown.
+	CardType   string `json:"card_type,omitempty"`
+	CustomerID string `json:"customer_id,omitempty"`
+	// SaveCard is true when the payment was created to save the buyer's payment method.
+	SaveCard         bool                     `json:"save_card,omitempty"`
+	PreparationError *PaymentPreparationError `json:"preparation_error,omitempty"`
+	// NextAction is the open 3-D Secure browser action of a non-terminal payment.
+	NextAction *PaymentNextAction `json:"next_action,omitempty"`
+	// PendingAction is the payer step still open for a pending payment.
+	PendingAction *PaymentPendingAction `json:"pending_action,omitempty"`
+	// Cancellation is returned by CancelPayment and single-payment reads, not by lists.
+	Cancellation *PaymentCancellation `json:"cancellation,omitempty"`
+	// NewAttemptAllowed comes with Cancellation. Create another payment for the same
+	// order only when it is true.
+	NewAttemptAllowed *bool `json:"new_attempt_allowed,omitempty"`
 	// PayerCountry is the payer country (ISO 3166-1 alpha-2, upper case); empty when unknown.
 	PayerCountry string                    `json:"payer_country,omitempty"`
 	RedirectURL  string                    `json:"redirect_url,omitempty"`
@@ -133,6 +150,56 @@ type Payment struct {
 	UpdatedAt    string                    `json:"updated_at"`
 	Metadata     map[string]string         `json:"metadata,omitempty"`
 	Operations   []PaymentOperationSummary `json:"operations"`
+}
+
+type PaymentPreparationError struct {
+	Code       string   `json:"code"`
+	Message    string   `json:"message"`
+	Stage      string   `json:"stage"`
+	Retryable  bool     `json:"retryable"`
+	OccurredAt string   `json:"occurred_at"`
+	MinAmount  *int64   `json:"min_amount,omitempty"`
+	MaxAmount  *int64   `json:"max_amount,omitempty"`
+	Currency   Currency `json:"currency"`
+}
+
+// PaymentPendingAction recovers the payer step when the execute response was lost.
+type PaymentPendingAction struct {
+	// Type is redirect, phone_push or a wallet action name; unknown values can appear later.
+	Type string `json:"type"`
+	// RedirectURL is a secret payer link: give it to the payer only, never log it.
+	RedirectURL string `json:"redirect_url,omitempty"`
+	Provider    string `json:"provider,omitempty"`
+	Hint        string `json:"hint,omitempty"`
+}
+
+type PaymentCancellationReason string
+
+const (
+	CancelRequestedByCustomer PaymentCancellationReason = "requested_by_customer"
+	CancelAbandoned           PaymentCancellationReason = "abandoned"
+	CancelSwitchPaymentMethod PaymentCancellationReason = "switch_payment_method"
+	CancelDuplicate           PaymentCancellationReason = "duplicate"
+	CancelOther               PaymentCancellationReason = "other"
+)
+
+type CancelPaymentRequest struct {
+	Reason PaymentCancellationReason `json:"reason,omitempty"`
+}
+
+// PaymentCancellation is the merchant cancellation of a payment.
+type PaymentCancellation struct {
+	// State is pending (the payer may still be charged), succeeded or failed.
+	State  string                    `json:"state"`
+	Reason PaymentCancellationReason `json:"reason,omitempty"`
+	// Mechanism says how a succeeded cancellation was proven: local, void,
+	// bank_decline or bank_final.
+	Mechanism string `json:"mechanism,omitempty"`
+	// OutcomeCode says why a cancellation failed, for example already_paid.
+	OutcomeCode string `json:"outcome_code,omitempty"`
+	RequestedAt string `json:"requested_at"`
+	// ResolvedAt is empty while the cancellation is pending.
+	ResolvedAt string `json:"resolved_at,omitempty"`
 }
 
 type PaymentList struct {
@@ -166,17 +233,23 @@ type WaitForPaymentTerminalResult struct {
 	Reason        string
 }
 
+// FiscalVATRate is an open VAT rate code, for example no_vat, vat0, vat10, vat20,
+// vat22, vat5, vat7 or a calculated rate such as vat122. A code the routed bank
+// cannot encode leaves the receipt out.
 type FiscalVATRate string
 
+// FiscalItem is a receipt line. Every field is optional: zero values are not sent and
+// the bank decides what it needs.
 type FiscalItem struct {
-	Name          string        `json:"name"`
-	Quantity      string        `json:"quantity"`
-	UnitPrice     int64         `json:"unit_price"`
-	VATRate       FiscalVATRate `json:"vat_rate"`
-	PaymentObject string        `json:"payment_object"`
-	PaymentMethod string        `json:"payment_method"`
-	Measure       string        `json:"measure"`
-	ItemCode      string        `json:"item_code"`
+	Name     string `json:"name,omitempty"`
+	Quantity string `json:"quantity,omitempty"`
+	// UnitPrice is in minor units and must not be negative.
+	UnitPrice     int64         `json:"unit_price,omitempty"`
+	VATRate       FiscalVATRate `json:"vat_rate,omitempty"`
+	PaymentObject string        `json:"payment_object,omitempty"`
+	PaymentMethod string        `json:"payment_method,omitempty"`
+	Measure       string        `json:"measure,omitempty"`
+	ItemCode      string        `json:"item_code,omitempty"`
 }
 
 type CreatePaymentRequest struct {
@@ -186,13 +259,16 @@ type CreatePaymentRequest struct {
 	ExternalID    string        `json:"external_id"`
 	CaptureMode   CaptureMode   `json:"capture_mode"`
 	CustomerID    string        `json:"customer_id,omitempty"`
-	Description   string        `json:"description,omitempty"`
-	SuccessURL    string        `json:"success_url,omitempty"`
-	FailURL       string        `json:"fail_url,omitempty"`
-	ReturnURL     string        `json:"return_url,omitempty"`
-	CallbackURL   string        `json:"callback_url,omitempty"`
-	CustomerEmail string        `json:"customer_email,omitempty"`
-	CustomerPhone string        `json:"customer_phone,omitempty"`
+	// SaveCard saves the buyer's card or SBP mandate with this payment. It requires
+	// CustomerID and bank_card or sbp.
+	SaveCard      bool   `json:"save_card,omitempty"`
+	Description   string `json:"description,omitempty"`
+	SuccessURL    string `json:"success_url,omitempty"`
+	FailURL       string `json:"fail_url,omitempty"`
+	ReturnURL     string `json:"return_url,omitempty"`
+	CallbackURL   string `json:"callback_url,omitempty"`
+	CustomerEmail string `json:"customer_email,omitempty"`
+	CustomerPhone string `json:"customer_phone,omitempty"`
 	// PayerCountry is the payer country (ISO 3166-1 alpha-2, upper case). Send it when known:
 	// country-restricted payment methods are routed only for an allowed country.
 	PayerCountry string            `json:"payer_country,omitempty"`
@@ -424,8 +500,10 @@ type ChargeSavedCardRequest struct {
 	// RecurringFrequencyDays is required (minimum 1) when StoredCredentialReason is "recurring".
 	RecurringFrequencyDays int `json:"recurring_frequency_days,omitempty"`
 	// RecurringExpiry is an optional recurring authorization expiry date, YYYYMMDD.
-	RecurringExpiry string       `json:"recurring_expiry,omitempty"`
-	FiscalItems     []FiscalItem `json:"fiscal_items,omitempty"`
+	RecurringExpiry string `json:"recurring_expiry,omitempty"`
+	// BrowserInfo is for a charge made while the buyer is present.
+	BrowserInfo *CardBrowserInfo `json:"browser_info,omitempty"`
+	FiscalItems []FiscalItem     `json:"fiscal_items,omitempty"`
 }
 
 type CompleteThreeDSMethodRequest struct {
@@ -449,14 +527,41 @@ type AvailablePaymentMethod struct {
 	SupportedCountries  []string   `json:"supported_countries,omitempty"`
 	// AnyCountry is true when a route of the pair has no payer-country restriction.
 	// Nil together with empty SupportedCountries means the coverage is unknown.
-	AnyCountry          *bool       `json:"any_country,omitempty"`
-	PayerInput          *PayerInput `json:"payer_input,omitempty"`
-	MinAmount           *int64      `json:"min_amount,omitempty"`
-	MaxAmount           *int64      `json:"max_amount,omitempty"`
-	SandboxRequirements string      `json:"sandbox_requirements,omitempty"`
+	AnyCountry *bool `json:"any_country,omitempty"`
+	// CurrencyCoverage is the payer-country coverage per supported currency.
+	CurrencyCoverage []CurrencyCoverage `json:"currency_coverage,omitempty"`
+	PayerInput       *PayerInput        `json:"payer_input,omitempty"`
+	// CardEntry is present for a card method paid through Hosted Fields.
+	CardEntry *CardEntry `json:"card_entry,omitempty"`
+	// AmountLimits are the limits per currency; empty for a method without published limits.
+	AmountLimits []AmountLimit `json:"amount_limits,omitempty"`
+	// Deprecated: never populated; use AmountLimits.
+	MinAmount *int64 `json:"min_amount,omitempty"`
+	// Deprecated: never populated; use AmountLimits.
+	MaxAmount           *int64 `json:"max_amount,omitempty"`
+	SandboxRequirements string `json:"sandbox_requirements,omitempty"`
 	// Capabilities is what the routes behind the pair can do; nil when the API
 	// has no capability data. A discovery hint, not a guarantee.
 	Capabilities *MethodCapabilities `json:"capabilities,omitempty"`
+}
+
+// AmountLimit bounds are in minor units of Currency; nil means no such bound.
+type AmountLimit struct {
+	Currency   Currency `json:"currency"`
+	MinAmount  *int64   `json:"min_amount,omitempty"`
+	MaxAmount  *int64   `json:"max_amount,omitempty"`
+	AmountStep *int64   `json:"amount_step,omitempty"`
+}
+
+type CurrencyCoverage struct {
+	Currency           Currency `json:"currency"`
+	SupportedCountries []string `json:"supported_countries"`
+	AnyCountry         bool     `json:"any_country"`
+}
+
+type CardEntry struct {
+	// RequiredBuyerFields are the buyer data the method needs, by request field name.
+	RequiredBuyerFields []string `json:"required_buyer_fields"`
 }
 
 // MethodCapabilities mirrors the public method-capabilities schema. Every field
@@ -488,7 +593,10 @@ type MethodCapabilities struct {
 }
 
 type CreateLinkRequest struct {
-	LinkType           string              `json:"link_type"`
+	LinkType string `json:"link_type"`
+	// Amount is in minor units. Zero lets the buyer of a one_time or reusable link
+	// enter it; an invoice link takes it from Items. A recurring link and an invoice
+	// link without items need a positive amount.
 	Amount             int64               `json:"amount"`
 	Currency           Currency            `json:"currency"`
 	Description        string              `json:"description,omitempty"`
@@ -586,6 +694,9 @@ type CreateCheckoutSessionRequest struct {
 	FiscalItems        []FiscalItem        `json:"fiscal_items,omitempty"`
 	AutocompletionDate string              `json:"autocompletion_date,omitempty"`
 	Locale             string              `json:"locale,omitempty"`
+	MerchantINN        string              `json:"merchant_inn,omitempty"`
+	// PayerCountry is preselected on the hosted page (upper-case ISO 3166-1 alpha-2).
+	PayerCountry string `json:"payer_country,omitempty"`
 }
 
 type CheckoutSession struct {
@@ -666,9 +777,16 @@ type PaymentMethodsSummaryEmpty struct {
 	AvailableCountries  []string   `json:"available_countries"`
 }
 
+// PaymentMethodsSummaryFilter echoes the filters of the request.
+type PaymentMethodsSummaryFilter struct {
+	Currency     Currency `json:"currency,omitempty"`
+	PayerCountry string   `json:"payer_country,omitempty"`
+}
+
 // PaymentMethodsSummary is the answer of GET /payment-methods/summary.
 type PaymentMethodsSummary struct {
 	Environment     string                              `json:"environment"`
+	Filter          *PaymentMethodsSummaryFilter        `json:"filter,omitempty"`
 	MethodsCount    int                                 `json:"methods_count"`
 	Currencies      []PaymentMethodsSummaryCurrency     `json:"currencies"`
 	Countries       []PaymentMethodsSummaryCountryIndex `json:"countries"`
