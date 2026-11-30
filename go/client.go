@@ -20,7 +20,7 @@ import (
 const (
 	defaultAPIBase           = "https://api.arcpay.space/v1"
 	apiVersion               = "2026-05-06"
-	goSDKVersion             = "0.1.54"
+	goSDKVersion             = "0.1.61"
 	defaultTimeout           = 30 * time.Second
 	defaultMaxNetworkRetries = 1
 	defaultPollInterval      = 1500 * time.Millisecond
@@ -594,53 +594,33 @@ func retryAfterSeconds(value string) int {
 
 func appendPaymentsQuery(path string, query ListPaymentsQuery) string {
 	values := url.Values{}
-	if query.Cursor != "" {
-		values.Set("cursor", query.Cursor)
+	set := func(key, value string) {
+		if value != "" {
+			values.Set(key, value)
+		}
 	}
+	set("cursor", query.Cursor)
 	if query.PageSize > 0 {
-		values.Set("page_size", strconv.Itoa(query.PageSize))
+		set("page_size", strconv.Itoa(query.PageSize))
 	}
-	if query.DeclineCode != "" {
-		values.Set("decline_code", query.DeclineCode)
+	set("status", string(query.Status))
+	set("payment_method", string(query.PaymentMethod))
+	set("bank_code", query.BankCode)
+	set("decline_code", query.DeclineCode)
+	set("payment_flow_id", query.PaymentFlowID)
+	set("organization_id", query.OrganizationID)
+	set("currency", string(query.Currency))
+	if query.AmountMin != nil {
+		set("amount_min", strconv.FormatInt(*query.AmountMin, 10))
 	}
-	if query.Search != "" {
-		values.Set("search", query.Search)
+	if query.AmountMax != nil {
+		set("amount_max", strconv.FormatInt(*query.AmountMax, 10))
 	}
-	if query.DateFrom != "" {
-		values.Set("date_from", query.DateFrom)
-	}
-	if query.DateTo != "" {
-		values.Set("date_to", query.DateTo)
-	}
-	if query.OrganizationID != "" {
-		values.Set("organization_id", query.OrganizationID)
-	}
-	for _, status := range query.Statuses {
-		values.Add("statuses", string(status))
-	}
-	for _, method := range query.PaymentMethods {
-		values.Add("payment_methods", string(method))
-	}
-	addStringQueryValues(values, "bank_codes", query.BankCodes)
-	addStringQueryValues(values, "bank_terminal_ids", query.BankTerminalIDs)
-	addStringQueryValues(values, "payment_flow_ids", query.PaymentFlowIDs)
-	addStringQueryValues(values, "payment_ids", query.PaymentIDs)
-	addStringQueryValues(values, "bank_payment_ids", query.BankPaymentIDs)
-	addStringQueryValues(values, "currencies", query.Currencies)
-	if query.AmountMinInclusive != nil {
-		values.Set("amount_min_inclusive", strconv.FormatInt(*query.AmountMinInclusive, 10))
-	}
-	if query.AmountMaxInclusive != nil {
-		values.Set("amount_max_inclusive", strconv.FormatInt(*query.AmountMaxInclusive, 10))
-	}
+	set("search", query.Search)
+	set("date_from", query.DateFrom)
+	set("date_to", query.DateTo)
 	if encoded := values.Encode(); encoded != "" {
 		return path + "?" + encoded
 	}
 	return path
-}
-
-func addStringQueryValues(values url.Values, key string, items []string) {
-	for _, item := range items {
-		values.Add(key, item)
-	}
 }

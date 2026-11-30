@@ -968,15 +968,29 @@ describe("server ArcPayClient", () => {
     });
 
     await client.listPayments({
-      statuses: ["captured"],
-      payment_methods: ["bank_card"],
+      cursor: "11111111-1111-4111-8111-111111111111",
+      page_size: 50,
+      status: "captured",
+      payment_method: "bank_card",
+      bank_code: "sber",
+      decline_code: "do_not_honor",
+      payment_flow_id: "flow-1",
       organization_id: "org-1",
+      currency: "RUB",
+      amount_min: 0,
+      amount_max: 10000,
       search: "order-1",
+      date_from: "2026-05-01T00:00:00Z",
+      date_to: "2026-06-01T00:00:00Z",
     });
 
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe(
-      "https://api.example.test/v1/payments?statuses=captured&payment_methods=bank_card&organization_id=org-1&search=order-1",
+      "https://api.example.test/v1/payments?cursor=11111111-1111-4111-8111-111111111111" +
+        "&page_size=50&status=captured&payment_method=bank_card&bank_code=sber" +
+        "&decline_code=do_not_honor&payment_flow_id=flow-1&organization_id=org-1&currency=RUB" +
+        "&amount_min=0&amount_max=10000&search=order-1" +
+        "&date_from=2026-05-01T00%3A00%3A00Z&date_to=2026-06-01T00%3A00%3A00Z",
     );
     expect(init.method).toBe("GET");
   });

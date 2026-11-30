@@ -71,10 +71,11 @@ Client-side validation can reject a card before any request with the local
 codes `invalid_card_number`, `invalid_cvv`, `invalid_expiry` and `card_expired`
 (expiry month already past); these are raised by the SDK, not returned by the API.
 Tokenization is two requests from `https://sdk.arcpay.space`: a ticket request to the
-public API (`POST /payments/{id}/card-entry-ticket`, no card data, authenticated
-with the publishable key), then the card itself straight to the card-entry
-endpoint named in the ticket response (`X-Card-Entry-Ticket` and `Content-Type`
-headers only). Card data never reaches the public API host or the merchant page.
+public API (`POST /payments/{id}/card-entry-ticket`, no card data, with the
+publishable key in `X-Api-Key` and the `X-Arc-Pay-API-Version` header), then the
+card itself straight to the card-entry endpoint named in the ticket response
+(`X-Card-Entry-Ticket` and `Content-Type` headers only). Card data never reaches
+the public API host or the merchant page.
 
 Hosted Fields formats buyer input inside the secure iframe: card numbers are
 grouped with spaces and expiry dates are displayed as `MM/YY`. The tokenization
@@ -238,7 +239,7 @@ New element events: `loading` (mounted, waiting for the handshake), `submit` and
 `escape` (Enter/Escape inside a field). The factory emits `tokenizing`,
 `tokenized` and `tokenizeerror` through `elements.on(...)`, and
 `elements.tokenize(paymentId, idempotencyKey, { timeoutMs })` accepts
-1000-120000 ms (default 30000).
+5000-120000 ms (default 30000).
 
 Behaviour that now applies to everyone: a lone month digit 2-9 becomes `0X/`,
 Backspace can delete past the `/` and spaces, the security code length follows
@@ -761,6 +762,32 @@ Branch on `code`, never on the message. Every one is an `ArcPayError` from the s
 | 409 | `refund_not_supported` | the method cannot be refunded through the API | refund outside the API with the provider |
 | 409 | `payment_void_not_supported` | the payment is not an authorized card hold | for a pending payment use `cancelPayment` |
 | 409 | `partial_refund_not_supported`, `partial_capture_not_supported`, `payment_already_captured` | see above | |
+
+### Upgrading from 0.1.61: payment list filters
+
+**Breaking TypeScript and Go type change.** `listPayments` sent filter names the
+API does not accept. `ListPaymentsQuery` now matches `GET /payments`, with one
+value per filter:
+
+| Before | Now |
+| --- | --- |
+| `statuses` | `status` |
+| `payment_methods` | `payment_method` |
+| `bank_codes` | `bank_code` |
+| `payment_flow_ids` | `payment_flow_id` |
+| `currencies` | `currency` |
+| `amount_min_inclusive` | `amount_min` (requires `currency`) |
+| `amount_max_inclusive` | `amount_max` (requires `currency`) |
+| `bank_terminal_ids`, `payment_ids`, `bank_payment_ids` | removed; `search` takes a payment id, `external_id` or checkout session id |
+
+In Go the fields are `Status`, `PaymentMethod`, `BankCode`, `PaymentFlowID`,
+`Currency`, `AmountMin` and `AmountMax`. To filter by several values, make one
+request per value.
+
+`CreateLinkRequest.items` fields are now optional and `vat_rate` is any integer
+percent; `trial_items` is available on links. `CreatePaymentRequest` gains
+`split_execution_mode`, `split_template_id` and `split_rules`.
+`tokenizeCustomerDisbursementCard` is deprecated.
 
 ### Upgrading to 0.1.61
 
