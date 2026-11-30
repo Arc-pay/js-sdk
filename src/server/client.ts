@@ -60,6 +60,7 @@ import type {
   ListAvailablePaymentMethodsQuery,
   ListPaymentsQuery,
   Payment,
+  PaymentMethodsSummary,
   PaymentList,
   Refund,
   TerminalPaymentStatus,
@@ -97,10 +98,14 @@ export type {
   ExecutePaymentRequest,
   ExecutePaymentResponse,
   PaymentNextAction,
+  PaymentMethodsSummaryCurrency,
+  PaymentMethodsSummaryEmptyReason,
+  PaymentMethodsSummaryMethod,
   Link,
   ListAvailablePaymentMethodsQuery,
   ListPaymentsQuery,
   Payment,
+  PaymentMethodsSummary,
   PaymentFlowMode,
   PaymentList,
   PaymentMethod,
@@ -879,6 +884,19 @@ export class ArcPayClient {
     return this.request<AvailablePaymentMethod[]>(
       "GET",
       appendQuery("/payment-methods/available", query),
+      undefined,
+      opts,
+    );
+  }
+
+  /** Currencies, payer countries and methods the shop can accept; choose the payment currency with it. */
+  async getPaymentMethodsSummary(
+    query: ListAvailablePaymentMethodsQuery,
+    opts: RequestOptions = {},
+  ): Promise<PaymentMethodsSummary> {
+    return this.request<PaymentMethodsSummary>(
+      "GET",
+      appendQuery("/payment-methods/summary", query),
       undefined,
       opts,
     );
