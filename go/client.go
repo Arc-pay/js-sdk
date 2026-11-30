@@ -306,6 +306,28 @@ func (c *Client) ListAvailablePaymentMethods(ctx context.Context, query ListAvai
 	return out, err
 }
 
+// GetPaymentMethodsSummary returns the currencies, payer countries and methods the
+// shop can accept; use it to choose the payment currency.
+func (c *Client) GetPaymentMethodsSummary(ctx context.Context, query ListAvailablePaymentMethodsQuery, opts RequestOptions) (PaymentMethodsSummary, error) {
+	var out PaymentMethodsSummary
+	values := url.Values{}
+	if query.Environment != "" {
+		values.Set("environment", query.Environment)
+	}
+	if query.Currency != "" {
+		values.Set("currency", string(query.Currency))
+	}
+	if query.PayerCountry != "" {
+		values.Set("payer_country", query.PayerCountry)
+	}
+	path := "/payment-methods/summary"
+	if encoded := values.Encode(); encoded != "" {
+		path += "?" + encoded
+	}
+	err := c.request(ctx, http.MethodGet, path, nil, "", opts.Timeout, &out)
+	return out, err
+}
+
 func (c *Client) CreateLink(ctx context.Context, body CreateLinkRequest, opts IdempotencyOptions) (Link, error) {
 	var out Link
 	err := c.request(ctx, http.MethodPost, "/links", body, opts.IdempotencyKey, opts.Timeout, &out)

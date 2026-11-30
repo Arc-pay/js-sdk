@@ -576,6 +576,17 @@ const methods = await client.listAvailablePaymentMethods({
 });
 ```
 
+To choose the payment currency first, read the summary: the currencies the shop
+can accept, the payer countries and methods per currency, and
+`minor_unit_exponent` (`amount = price * 10 ** exponent`; GHS 2, XOF 0). Arc Pay
+does not convert currencies. A filter that matches nothing answers `200` with an
+`empty` block naming the reason.
+
+```ts
+const summary = await client.getPaymentMethodsSummary({ environment: "sandbox" });
+const sellable = summary.currencies.map((c) => c.currency);
+```
+
 | Discovery shows | Execute with | Answer |
 | --- | --- | --- |
 | `card_entry` (`capabilities.interaction: "card_entry"`) | Hosted Fields `card_token_id` plus the buyer fields; no `wallet_interaction` | `captured`, `declined` or `pending` with `redirect_url` (3-D Secure) |

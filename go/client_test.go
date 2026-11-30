@@ -502,6 +502,29 @@ func TestListPaymentsSendsContractQueryParameters(t *testing.T) {
 	}
 }
 
+func TestGetPaymentMethodsSummaryDecodesEmptyReason(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/payment-methods/summary" || r.URL.Query().Get("currency") != "RUB" {
+			t.Fatalf("unexpected request %s", r.URL.String())
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"environment":"sandbox","methods_count":0,"currencies":[],"countries":[],"inactive_methods":[],"empty":{"reason":"currency_not_available","message":"m","available_currencies":["GHS"],"available_countries":["GH"]}}`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123", APIBase: server.URL + "/v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary, err := client.GetPaymentMethodsSummary(context.Background(), ListAvailablePaymentMethodsQuery{Environment: "sandbox", Currency: "RUB"}, RequestOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.Empty == nil || summary.Empty.Reason != "currency_not_available" || summary.Empty.AvailableCurrencies[0] != "GHS" {
+		t.Fatalf("unexpected summary %#v", summary)
+	}
+}
+
 func TestChargeSavedCardSendsFiscalBuyerContactAndItemCode(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/payments/saved-card" {

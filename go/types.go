@@ -624,6 +624,58 @@ type ListAvailablePaymentMethodsQuery struct {
 	PayerCountry string
 }
 
+// PaymentMethodsSummaryMethod is one method/mode pair inside the summary.
+type PaymentMethodsSummaryMethod struct {
+	Method      PaymentMethod   `json:"method"`
+	PaymentMode PaymentFlowMode `json:"payment_mode"`
+	DisplayName string          `json:"display_name"`
+	IsActive    bool            `json:"is_active"`
+	Interaction string          `json:"interaction,omitempty"`
+}
+
+// PaymentMethodsSummaryCountry lists the methods of one payer country.
+type PaymentMethodsSummaryCountry struct {
+	Country string                        `json:"country"`
+	Methods []PaymentMethodsSummaryMethod `json:"methods"`
+}
+
+// PaymentMethodsSummaryCurrency is one currency the shop can accept.
+type PaymentMethodsSummaryCurrency struct {
+	Currency Currency `json:"currency"`
+	// MinorUnitExponent: amount = price * 10^exponent (GHS 2, XOF 0).
+	MinorUnitExponent *int                           `json:"minor_unit_exponent,omitempty"`
+	MethodsCount      int                            `json:"methods_count"`
+	Countries         []PaymentMethodsSummaryCountry `json:"countries"`
+	AnyCountryMethods []PaymentMethodsSummaryMethod  `json:"any_country_methods"`
+}
+
+// PaymentMethodsSummaryCountryIndex is the reverse index by payer country.
+type PaymentMethodsSummaryCountryIndex struct {
+	Country      string     `json:"country"`
+	Currencies   []Currency `json:"currencies"`
+	MethodsCount int        `json:"methods_count"`
+}
+
+// PaymentMethodsSummaryEmpty explains an answer without methods.
+type PaymentMethodsSummaryEmpty struct {
+	// Reason is no_methods_configured, currency_not_available,
+	// country_not_available or currency_country_mismatch.
+	Reason              string     `json:"reason"`
+	Message             string     `json:"message"`
+	AvailableCurrencies []Currency `json:"available_currencies"`
+	AvailableCountries  []string   `json:"available_countries"`
+}
+
+// PaymentMethodsSummary is the answer of GET /payment-methods/summary.
+type PaymentMethodsSummary struct {
+	Environment     string                              `json:"environment"`
+	MethodsCount    int                                 `json:"methods_count"`
+	Currencies      []PaymentMethodsSummaryCurrency     `json:"currencies"`
+	Countries       []PaymentMethodsSummaryCountryIndex `json:"countries"`
+	InactiveMethods []PaymentMethodsSummaryMethod       `json:"inactive_methods"`
+	Empty           *PaymentMethodsSummaryEmpty         `json:"empty,omitempty"`
+}
+
 // PayerInput lists what the payer enters for a method approved on the payer's own device.
 type PayerInput struct {
 	CustomerAction string            `json:"customer_action"`
