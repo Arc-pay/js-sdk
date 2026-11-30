@@ -735,8 +735,11 @@ export interface CreateCheckoutSessionRequest {
   external_id?: string;
   metadata?: Record<string, string>;
   fiscal_items?: FiscalItem[];
+  merchant_inn?: string;
   autocompletion_date?: string;
   locale?: Locale;
+  /** Upper-case ISO 3166-1 alpha-2 payer country (for example `GH`); the hosted page preselects it and the payer may change it. */
+  payer_country?: string;
 }
 
 export interface CheckoutSession {
