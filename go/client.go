@@ -20,12 +20,14 @@ import (
 const (
 	defaultAPIBase           = "https://api.arcpay.space/v1"
 	apiVersion               = "2026-05-06"
-	goSDKVersion             = "0.1.61"
+	goSDKVersion             = "0.2.0"
 	defaultTimeout           = 30 * time.Second
 	defaultMaxNetworkRetries = 1
 	defaultPollInterval      = 1500 * time.Millisecond
 	defaultPollTimeout       = 60 * time.Second
-	httpStatusServerError    = 500
+	// Cancel waits for the bank before answering.
+	cancelMinTimeout      = 60 * time.Second
+	httpStatusServerError = 500
 )
 
 var idempotencyKeyPattern = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
@@ -39,6 +41,10 @@ type ClientOptions struct {
 	Timeout           time.Duration
 	MaxNetworkRetries *int
 	RetryDelay        RetryDelayFunc
+	// CardEntryHosts replaces the hosts SubmitCustomerDisbursementCard may send a
+	// card to. Empty means the card host that matches APIBase: api.<domain> gives
+	// cards.<domain> (dev-api gives dev-cards). Set it only for a custom APIBase.
+	CardEntryHosts []string
 }
 
 type RequestOptions struct {
@@ -57,6 +63,7 @@ type Client struct {
 	timeout           time.Duration
 	maxNetworkRetries int
 	retryDelay        RetryDelayFunc
+	cardEntryHosts    []string
 }
 
 // RetryCount keeps optional retry configuration ergonomic for SDK callers.
@@ -105,6 +112,7 @@ func NewClient(options ClientOptions) (*Client, error) {
 		timeout:           timeout,
 		maxNetworkRetries: maxRetries,
 		retryDelay:        options.RetryDelay,
+		cardEntryHosts:    cardEntryHosts(options.CardEntryHosts, apiBase),
 	}, nil
 }
 
@@ -253,6 +261,21 @@ func (c *Client) CapturePayment(ctx context.Context, paymentID string, body Capt
 	return out, err
 }
 
+// CancelPayment cancels a payment that has not been captured. Read the result from
+// Payment.Cancellation: while its state is pending the payer may still be charged, so
+// start another payment only when NewAttemptAllowed is true. A captured payment is
+// rejected with payment_already_captured; refund it. Without opts.Timeout the call
+// waits at least 60 seconds.
+func (c *Client) CancelPayment(ctx context.Context, paymentID string, body CancelPaymentRequest, opts IdempotencyOptions) (Payment, error) {
+	var out Payment
+	timeout := opts.Timeout
+	if timeout == 0 {
+		timeout = max(c.timeout, cancelMinTimeout)
+	}
+	err := c.request(ctx, http.MethodPost, "/payments/"+url.PathEscape(paymentID)+"/cancel", body, opts.IdempotencyKey, timeout, &out)
+	return out, err
+}
+
 func (c *Client) VoidPayment(ctx context.Context, paymentID string, body VoidRequest, opts IdempotencyOptions) (Payment, error) {
 	var out Payment
 	err := c.request(ctx, http.MethodPost, "/payments/"+url.PathEscape(paymentID)+"/void", body, opts.IdempotencyKey, opts.Timeout, &out)
@@ -306,7 +329,32 @@ func (c *Client) ListAvailablePaymentMethods(ctx context.Context, query ListAvai
 	return out, err
 }
 
+// GetPaymentMethodsSummary returns the currencies, payer countries and methods the
+// shop can accept; use it to choose the payment currency.
+func (c *Client) GetPaymentMethodsSummary(ctx context.Context, query ListAvailablePaymentMethodsQuery, opts RequestOptions) (PaymentMethodsSummary, error) {
+	var out PaymentMethodsSummary
+	values := url.Values{}
+	if query.Environment != "" {
+		values.Set("environment", query.Environment)
+	}
+	if query.Currency != "" {
+		values.Set("currency", string(query.Currency))
+	}
+	if query.PayerCountry != "" {
+		values.Set("payer_country", query.PayerCountry)
+	}
+	path := "/payment-methods/summary"
+	if encoded := values.Encode(); encoded != "" {
+		path += "?" + encoded
+	}
+	err := c.request(ctx, http.MethodGet, path, nil, "", opts.Timeout, &out)
+	return out, err
+}
+
 func (c *Client) CreateLink(ctx context.Context, body CreateLinkRequest, opts IdempotencyOptions) (Link, error) {
+	if err := validateCreateLinkRequest(body); err != nil {
+		return Link{}, err
+	}
 	var out Link
 	err := c.request(ctx, http.MethodPost, "/links", body, opts.IdempotencyKey, opts.Timeout, &out)
 	return out, err
@@ -330,6 +378,21 @@ func (c *Client) CreateCheckoutSession(ctx context.Context, body CreateCheckoutS
 	return out, err
 }
 
+// validateCreateLinkRequest applies the contract's amount rules: zero lets the buyer of
+// a one_time or reusable link enter the amount and an invoice link takes it from its
+// items; a recurring link and an invoice link without items need a positive amount.
+func validateCreateLinkRequest(body CreateLinkRequest) error {
+	needsPositive := body.LinkType == "recurring" || (body.LinkType == "invoice" && len(body.Items) == 0)
+	if body.Amount < 0 || (body.Amount == 0 && needsPositive) {
+		message := "amount must be a non-negative integer in minor units"
+		if needsPositive {
+			message = "amount must be positive for a recurring link and for an invoice link without items"
+		}
+		return &Error{Type: ValidationError, Code: "invalid_amount", Message: message, Param: "amount", Retryable: false}
+	}
+	return nil
+}
+
 func validateExecutePaymentRequest(body ExecutePaymentRequest) error {
 	switch request := body.(type) {
 	case CardExecutePaymentRequest:
@@ -340,6 +403,10 @@ func validateExecutePaymentRequest(body ExecutePaymentRequest) error {
 		if request.CardTokenID == "" {
 			return &Error{Type: ValidationError, Code: "missing_card_token_id", Message: "card_token_id is required for card executePayment", Retryable: false}
 		}
+		if request.PaymentMode != H2H {
+			return &Error{Type: ValidationError, Code: "invalid_payment_mode", Message: "payment_mode must be h2h for executePayment", Retryable: false}
+		}
+	case BankCardRouteExecutePaymentRequest:
 		if request.PaymentMode != H2H {
 			return &Error{Type: ValidationError, Code: "invalid_payment_mode", Message: "payment_mode must be h2h for executePayment", Retryable: false}
 		}
@@ -362,12 +429,19 @@ func validateExecutePaymentRequest(body ExecutePaymentRequest) error {
 	return nil
 }
 
+// request sends a read or a keyed mutation: every non-GET call needs an Idempotency-Key.
 func (c *Client) request(ctx context.Context, method, path string, body any, idempotencyKey string, timeout time.Duration, out any) error {
 	if method != http.MethodGet {
 		if err := requireIdempotencyKey(idempotencyKey); err != nil {
 			return err
 		}
 	}
+	return c.send(ctx, method, path, body, idempotencyKey, timeout, out)
+}
+
+// send retries only GET requests and requests with an idempotency key; call it directly
+// only for the operations whose contract has no Idempotency-Key.
+func (c *Client) send(ctx context.Context, method, path string, body any, idempotencyKey string, timeout time.Duration, out any) error {
 	safeToRetry := method == http.MethodGet || idempotencyKey != ""
 	bodyBytes, err := encodeRequestBody(body)
 	if err != nil {
@@ -590,53 +664,33 @@ func retryAfterSeconds(value string) int {
 
 func appendPaymentsQuery(path string, query ListPaymentsQuery) string {
 	values := url.Values{}
-	if query.Cursor != "" {
-		values.Set("cursor", query.Cursor)
+	set := func(key, value string) {
+		if value != "" {
+			values.Set(key, value)
+		}
 	}
+	set("cursor", query.Cursor)
 	if query.PageSize > 0 {
-		values.Set("page_size", strconv.Itoa(query.PageSize))
+		set("page_size", strconv.Itoa(query.PageSize))
 	}
-	if query.DeclineCode != "" {
-		values.Set("decline_code", query.DeclineCode)
+	set("status", string(query.Status))
+	set("payment_method", string(query.PaymentMethod))
+	set("bank_code", query.BankCode)
+	set("decline_code", query.DeclineCode)
+	set("payment_flow_id", query.PaymentFlowID)
+	set("organization_id", query.OrganizationID)
+	set("currency", string(query.Currency))
+	if query.AmountMin != nil {
+		set("amount_min", strconv.FormatInt(*query.AmountMin, 10))
 	}
-	if query.Search != "" {
-		values.Set("search", query.Search)
+	if query.AmountMax != nil {
+		set("amount_max", strconv.FormatInt(*query.AmountMax, 10))
 	}
-	if query.DateFrom != "" {
-		values.Set("date_from", query.DateFrom)
-	}
-	if query.DateTo != "" {
-		values.Set("date_to", query.DateTo)
-	}
-	if query.OrganizationID != "" {
-		values.Set("organization_id", query.OrganizationID)
-	}
-	for _, status := range query.Statuses {
-		values.Add("statuses", string(status))
-	}
-	for _, method := range query.PaymentMethods {
-		values.Add("payment_methods", string(method))
-	}
-	addStringQueryValues(values, "bank_codes", query.BankCodes)
-	addStringQueryValues(values, "bank_terminal_ids", query.BankTerminalIDs)
-	addStringQueryValues(values, "payment_flow_ids", query.PaymentFlowIDs)
-	addStringQueryValues(values, "payment_ids", query.PaymentIDs)
-	addStringQueryValues(values, "bank_payment_ids", query.BankPaymentIDs)
-	addStringQueryValues(values, "currencies", query.Currencies)
-	if query.AmountMinInclusive != nil {
-		values.Set("amount_min_inclusive", strconv.FormatInt(*query.AmountMinInclusive, 10))
-	}
-	if query.AmountMaxInclusive != nil {
-		values.Set("amount_max_inclusive", strconv.FormatInt(*query.AmountMaxInclusive, 10))
-	}
+	set("search", query.Search)
+	set("date_from", query.DateFrom)
+	set("date_to", query.DateTo)
 	if encoded := values.Encode(); encoded != "" {
 		return path + "?" + encoded
 	}
 	return path
-}
-
-func addStringQueryValues(values url.Values, key string, items []string) {
-	for _, item := range items {
-		values.Add(key, item)
-	}
 }

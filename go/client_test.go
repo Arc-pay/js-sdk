@@ -474,6 +474,57 @@ func TestListAvailablePaymentMethodsSendsCurrencyAndPayerCountry(t *testing.T) {
 	}
 }
 
+func TestListPaymentsSendsContractQueryParameters(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		want := "amount_max=10000&amount_min=0&bank_code=sber&currency=RUB&cursor=c1&date_from=2026-05-01T00%3A00%3A00Z" +
+			"&date_to=2026-06-01T00%3A00%3A00Z&decline_code=do_not_honor&organization_id=org-1&page_size=50" +
+			"&payment_flow_id=flow-1&payment_method=bank_card&search=order-1&status=captured"
+		if r.URL.Path != "/payments" || r.URL.RawQuery != want {
+			t.Errorf("unexpected request %s?%s", r.URL.Path, r.URL.RawQuery)
+		}
+		_, _ = w.Write([]byte(`{"payments":[],"total":0,"page_size":50}`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123", APIBase: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	amountMin, amountMax := int64(0), int64(10000)
+	_, err = client.ListPayments(context.Background(), ListPaymentsQuery{
+		Cursor: "c1", PageSize: 50, Status: "captured", PaymentMethod: "bank_card", BankCode: "sber",
+		DeclineCode: "do_not_honor", PaymentFlowID: "flow-1", OrganizationID: "org-1", Currency: "RUB",
+		AmountMin: &amountMin, AmountMax: &amountMax, Search: "order-1",
+		DateFrom: "2026-05-01T00:00:00Z", DateTo: "2026-06-01T00:00:00Z",
+	}, RequestOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestGetPaymentMethodsSummaryDecodesEmptyReason(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/payment-methods/summary" || r.URL.Query().Get("currency") != "RUB" {
+			t.Fatalf("unexpected request %s", r.URL.String())
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"environment":"sandbox","methods_count":0,"currencies":[],"countries":[],"inactive_methods":[],"empty":{"reason":"currency_not_available","message":"m","available_currencies":["GHS"],"available_countries":["GH"]}}`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123", APIBase: server.URL + "/v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary, err := client.GetPaymentMethodsSummary(context.Background(), ListAvailablePaymentMethodsQuery{Environment: "sandbox", Currency: "RUB"}, RequestOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.Empty == nil || summary.Empty.Reason != "currency_not_available" || summary.Empty.AvailableCurrencies[0] != "GHS" {
+		t.Fatalf("unexpected summary %#v", summary)
+	}
+}
+
 func TestChargeSavedCardSendsFiscalBuyerContactAndItemCode(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/payments/saved-card" {
@@ -682,5 +733,70 @@ func TestWalletActionDecodesParams(t *testing.T) {
 	}
 	if action.Params["k"] != "v" {
 		t.Fatalf("params = %#v", action.Params)
+	}
+}
+
+func TestAvailablePaymentMethodDecodesCapabilities(t *testing.T) {
+	var m AvailablePaymentMethod
+	body := `{"method":"bank_card","payment_mode":"h2h","display_name":"Card","is_active":true,"capabilities":{"refund":"all","two_stage":"none","interaction":"card_entry","interactions":["card_entry","redirect"],"payer_fields":"some","required_payer_fields":["customer_name","billing.line1"],"three_ds":"redirect","return_url_policy":"required"}}`
+	if err := json.Unmarshal([]byte(body), &m); err != nil {
+		t.Fatal(err)
+	}
+	if m.Capabilities == nil || m.Capabilities.Refund != "all" || m.Capabilities.TwoStage != "none" || m.Capabilities.ReturnURLPolicy != "required" ||
+		len(m.Capabilities.Interactions) != 2 || m.Capabilities.PayerFields != "some" || len(m.Capabilities.RequiredPayerFields) != 2 {
+		t.Fatalf("unexpected capabilities %#v", m.Capabilities)
+	}
+}
+
+func TestBankCardRouteExecutePaymentRequestTokenIsOptional(t *testing.T) {
+	raw, err := json.Marshal(BankCardRouteExecutePaymentRequest{PaymentMode: H2H, CustomerName: "A B"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err = json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["payment_method"] != "bank_card" || got["payment_mode"] != "h2h" || got["customer_name"] != "A B" {
+		t.Fatalf("unexpected body %s", raw)
+	}
+	if _, ok := got["card_token_id"]; ok {
+		t.Fatalf("tokenless request must omit card_token_id: %s", raw)
+	}
+	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.ExecutePayment(context.Background(), "pay_1", BankCardRouteExecutePaymentRequest{}, IdempotencyOptions{IdempotencyKey: testIdempotencyKey})
+	var apiErr *Error
+	if !AsError(err, &apiErr) || apiErr.Code != "invalid_payment_mode" {
+		t.Fatalf("expected invalid_payment_mode, got %v", err)
+	}
+}
+
+func TestWalletInteractionCarriesPaymentMethodData(t *testing.T) {
+	body, err := json.Marshal(WalletExecutePaymentRequest{
+		PaymentMethod: PaymentMethod("airtel_gh"),
+		PaymentMode:   H2H,
+		WalletInteraction: WalletInteraction{
+			Provider:          PaymentMethod("airtel_gh"),
+			Surface:           "merchant_web",
+			Action:            "phone_push",
+			PaymentMethodData: map[string]string{"phone_number": "+233000000000"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded struct {
+		WalletInteraction struct {
+			PaymentMethodData map[string]string `json:"payment_method_data"`
+		} `json:"wallet_interaction"`
+	}
+	if err = json.Unmarshal(body, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.WalletInteraction.PaymentMethodData["phone_number"] != "+233000000000" {
+		t.Fatalf("payment_method_data missing from request: %s", body)
 	}
 }

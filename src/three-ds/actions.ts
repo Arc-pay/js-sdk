@@ -9,7 +9,7 @@ import type {
   TerminalPaymentStatus,
   WalletAction,
   WalletInteraction,
-  WalletInteractionAction,
+  WalletActionType,
 } from "../server/types";
 
 export type ThreeDSAction = PaymentNextAction;
@@ -117,7 +117,7 @@ export interface ConfirmPaymentOptions extends Omit<HandleNextActionOptions, "re
 
 export interface WalletNextAction {
   provider: Exclude<PaymentMethod, "bank_card">;
-  action: WalletInteractionAction;
+  action: WalletActionType;
   sdk?: string;
   url?: string;
   qrUrl?: string;
