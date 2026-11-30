@@ -959,6 +959,87 @@ describe("server ArcPayClient", () => {
     });
   });
 
+  it.each([
+    ["one_time", undefined],
+    ["reusable", undefined],
+    ["invoice", [{ name: "Item", quantity: "1", unit_price: 100 }]],
+  ] as const)("sends amount 0 of a %s link", async (linkType, items) => {
+    fetchMock.mockResolvedValue(ok({ id: "link_1" }));
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      apiBase: "https://api.example.test/v1",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    await client.createLink(
+      {
+        link_type: linkType,
+        amount: 0,
+        currency: "RUB",
+        capture_mode: "one_stage",
+        payment_methods: [{ method: "bank_card", payment_mode: "redirect" }],
+        ...(items ? { items: [...items] } : {}),
+      },
+      { idempotencyKey: IDEMPOTENCY_KEY },
+    );
+
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(init.body as string)).toMatchObject({ amount: 0 });
+  });
+
+  it.each([
+    ["recurring", 0],
+    ["invoice", 0],
+    ["one_time", -1],
+    ["reusable", 1.5],
+  ] as const)("rejects a %s link with amount %s and no items", async (linkType, amount) => {
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      apiBase: "https://api.example.test/v1",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    await expect(
+      client.createLink(
+        {
+          link_type: linkType,
+          amount,
+          currency: "RUB",
+          capture_mode: "one_stage",
+          payment_methods: [{ method: "bank_card", payment_mode: "redirect" }],
+          items: [],
+        },
+        { idempotencyKey: IDEMPOTENCY_KEY },
+      ),
+    ).rejects.toMatchObject({ code: "invalid_amount", param: "amount" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends partial fiscal items with an open VAT rate and a zero price", async () => {
+    fetchMock.mockResolvedValue(ok({ id: "pay_1" }));
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      apiBase: "https://api.example.test/v1",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+    const fiscalItems = [{ name: "Gift", unit_price: 0, vat_rate: "vat105" }, { name: "Item" }];
+
+    await client.createPayment(
+      {
+        amount: 100,
+        currency: "RUB",
+        payment_method: "bank_card",
+        external_id: "order-fiscal-partial",
+        capture_mode: "one_stage",
+        fiscal_items: fiscalItems,
+      },
+      { idempotencyKey: IDEMPOTENCY_KEY },
+    );
+
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(init.body as string).fiscal_items).toEqual(fiscalItems);
+  });
+
   it("serializes list payments query parameters", async () => {
     fetchMock.mockResolvedValue(ok({ payments: [], total: 0, page: 1, page_size: 20 }));
     const client = new ArcPayClient({
@@ -968,15 +1049,29 @@ describe("server ArcPayClient", () => {
     });
 
     await client.listPayments({
-      statuses: ["captured"],
-      payment_methods: ["bank_card"],
+      cursor: "11111111-1111-4111-8111-111111111111",
+      page_size: 50,
+      status: "captured",
+      payment_method: "bank_card",
+      bank_code: "sber",
+      decline_code: "do_not_honor",
+      payment_flow_id: "flow-1",
       organization_id: "org-1",
+      currency: "RUB",
+      amount_min: 0,
+      amount_max: 10000,
       search: "order-1",
+      date_from: "2026-05-01T00:00:00Z",
+      date_to: "2026-06-01T00:00:00Z",
     });
 
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe(
-      "https://api.example.test/v1/payments?statuses=captured&payment_methods=bank_card&organization_id=org-1&search=order-1",
+      "https://api.example.test/v1/payments?cursor=11111111-1111-4111-8111-111111111111" +
+        "&page_size=50&status=captured&payment_method=bank_card&bank_code=sber" +
+        "&decline_code=do_not_honor&payment_flow_id=flow-1&organization_id=org-1&currency=RUB" +
+        "&amount_min=0&amount_max=10000&search=order-1" +
+        "&date_from=2026-05-01T00%3A00%3A00Z&date_to=2026-06-01T00%3A00%3A00Z",
     );
     expect(init.method).toBe("GET");
   });
@@ -1382,6 +1477,33 @@ describe("server ArcPayClient", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("sends a tokenless bank_card execute (provider page) and still rejects an empty token", async () => {
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+    await expect(
+      client.executePayment(
+        "pay_1",
+        { payment_method: "bank_card", payment_mode: "h2h", card_token_id: "" },
+        { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
+      ),
+    ).rejects.toMatchObject({ code: "missing_card_token_id" });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValue(
+      ok({ payment_id: "pay_1", status: "pending", redirect_url: "https://pay.example/hosted" }),
+    );
+    const result = await client.executePayment(
+      "pay_1",
+      { payment_method: "bank_card", payment_mode: "h2h", customer_name: "A B" },
+      { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
+    );
+    expect(result.redirect_url).toBe("https://pay.example/hosted");
+    const [, init] = fetchMock.mock.calls[0] as [string, { body: string }];
+    expect(JSON.parse(init.body)).toEqual({ payment_method: "bank_card", payment_mode: "h2h", customer_name: "A B" });
+  });
+
   it("serializes currency and payer_country on payment method discovery", async () => {
     fetchMock.mockImplementation(async () =>
       ok([
@@ -1509,5 +1631,36 @@ describe("server ArcPayClient", () => {
     expect(url).toBe("https://api.example.test/v1/checkout/sessions");
     expect(init.method).toBe("POST");
     expect(init.headers["Idempotency-Key"]).toBe(CHECKOUT_IDEMPOTENCY_KEY);
+  });
+  it("sends payer_country and merchant_inn of a checkout session unchanged", async () => {
+    fetchMock.mockResolvedValue(
+      ok({
+        id: "11111111-1111-1111-1111-111111111111",
+        url: "https://pay.example.test/checkout/11111111-1111-1111-1111-111111111111",
+      }),
+    );
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      apiBase: "https://api.example.test/v1",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    await client.createCheckoutSession(
+      {
+        amount: 1700,
+        currency: "GHS",
+        payment_methods: [{ method: "mtn_momo_ghana", payment_mode: "h2h" }],
+        capture_mode: "one_stage",
+        payer_country: "GH",
+        merchant_inn: "7707083893",
+      },
+      { idempotencyKey: CHECKOUT_IDEMPOTENCY_KEY },
+    );
+
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      payer_country: "GH",
+      merchant_inn: "7707083893",
+    });
   });
 });

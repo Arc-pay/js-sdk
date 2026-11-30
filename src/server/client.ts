@@ -42,6 +42,7 @@ import { isIdempotencyKey } from "../core/idempotency";
 import type {
   AvailablePaymentMethod,
   CancelPaymentRequest,
+  BankCardRouteExecutePaymentRequest,
   CardExecutePaymentRequest,
   WalletExecutePaymentRequest,
   CaptureRequest,
@@ -52,6 +53,7 @@ import type {
   CreateCardSetupRequest,
   CreateLinkRequest,
   CreatePaymentRequest,
+  FiscalItem,
   CreateRefundRequest,
   ExecutePaymentRequest,
   ExecutePaymentResponse,
@@ -59,6 +61,7 @@ import type {
   ListAvailablePaymentMethodsQuery,
   ListPaymentsQuery,
   Payment,
+  PaymentMethodsSummary,
   PaymentList,
   Refund,
   TerminalPaymentStatus,
@@ -91,15 +94,21 @@ export type {
   CompleteThreeDSMethodRequest,
   CreateCheckoutSessionRequest,
   CreateLinkRequest,
+  SplitExecutionMode,
+  SplitRule,
   CreatePaymentRequest,
   CreateRefundRequest,
   ExecutePaymentRequest,
   ExecutePaymentResponse,
   PaymentNextAction,
+  PaymentMethodsSummaryCurrency,
+  PaymentMethodsSummaryEmptyReason,
+  PaymentMethodsSummaryMethod,
   Link,
   ListAvailablePaymentMethodsQuery,
   ListPaymentsQuery,
   Payment,
+  PaymentMethodsSummary,
   PaymentFlowMode,
   PaymentList,
   PaymentMethod,
@@ -127,6 +136,7 @@ export type {
   Subscription,
   SubscriptionList,
   SubscriptionPaymentMethod,
+  ReceiptItem,
   SubscriptionReceiptItem,
   SubscriptionStatus,
   BindBillingHoldPaymentRequest,
@@ -251,7 +261,9 @@ const requireIdempotencyKey = (opts: RequestOptionsWithOptionalIdempotency): str
   return opts.idempotencyKey;
 };
 
-const normalizeExecutePaymentRequest = (body: ExecutePaymentRequest): ExecutePaymentRequest => {
+type ExecutePaymentInput = ExecutePaymentRequest | BankCardRouteExecutePaymentRequest;
+
+const normalizeExecutePaymentRequest = (body: ExecutePaymentInput): ExecutePaymentInput => {
   if (!body || !body.payment_method) {
     throw new ArcPayError({
       type: "validation_error",
@@ -267,7 +279,10 @@ const normalizeExecutePaymentRequest = (body: ExecutePaymentRequest): ExecutePay
   const isCard =
     body.payment_method === "bank_card" ||
     (wallet.wallet_interaction === undefined && card.card_token_id !== undefined);
-  if (isCard && !card.card_token_id) {
+  // A bank_card route can be a provider page: an omitted token is the server's decision
+  // (`missing_card_token_id` when the resolved route needs card entry); an empty one is a bug.
+  const tokenless = body.payment_method === "bank_card" && card.card_token_id === undefined;
+  if (isCard && !tokenless && !card.card_token_id) {
     throw new ArcPayError({
       type: "validation_error",
       code: "missing_card_token_id",
@@ -331,13 +346,25 @@ const requireNonNegativeMinorUnits = (value: unknown, param: string): number => 
   return value;
 };
 
-const normalizeCreatePaymentRequest = (body: CreatePaymentRequest): CreatePaymentRequest => {
-  const amount = requirePositiveMinorUnits(body.amount, "amount");
-  const fiscalItems = body.fiscal_items?.map((item, index) => ({
-    ...item,
-    unit_price: requirePositiveMinorUnits(item.unit_price, `fiscal_items.${index}.unit_price`),
-  }));
-  return { ...body, amount, ...(fiscalItems ? { fiscal_items: fiscalItems } : {}) };
+/** Receipt lines are optional in every field; a price that is sent must be zero or more. */
+const requireItemPrices = (
+  items: readonly { unit_price?: number }[] | undefined,
+  field: string,
+): void => {
+  items?.forEach((item, index) => {
+    if (item.unit_price !== undefined) {
+      requireNonNegativeMinorUnits(item.unit_price, `${field}.${index}.unit_price`);
+    }
+  });
+};
+
+/** Body with a positive `amount` and optional fiscal items. */
+const normalizeAmountRequest = <T extends { amount: number; fiscal_items?: FiscalItem[] }>(
+  body: T,
+): T => {
+  requirePositiveMinorUnits(body.amount, "amount");
+  requireItemPrices(body.fiscal_items, "fiscal_items");
+  return body;
 };
 
 const normalizeCaptureRequest = (body: CaptureRequest): CaptureRequest => {
@@ -350,21 +377,16 @@ const normalizeCreateRefundRequest = (body: CreateRefundRequest): CreateRefundRe
   amount: requirePositiveMinorUnits(body.amount, "amount"),
 });
 
-const normalizeChargeSavedCardRequest = (body: ChargeSavedCardRequest): ChargeSavedCardRequest => {
-  const amount = requirePositiveMinorUnits(body.amount, "amount");
-  const fiscalItems = body.fiscal_items?.map((item, index) => ({
-    ...item,
-    unit_price: requirePositiveMinorUnits(item.unit_price, `fiscal_items.${index}.unit_price`),
-  }));
-  return { ...body, amount, ...(fiscalItems ? { fiscal_items: fiscalItems } : {}) };
-};
-
 const normalizeCreateLinkRequest = (body: CreateLinkRequest): CreateLinkRequest => {
-  const amount = requirePositiveMinorUnits(body.amount, "amount");
-  const items = body.items?.map((item, index) => ({
-    ...item,
-    unit_price: requirePositiveMinorUnits(item.unit_price, `items.${index}.unit_price`),
-  }));
+  // Zero lets the buyer enter the amount (one_time, reusable) or leaves it to the invoice items.
+  const needsPositive =
+    body.link_type === "recurring" || (body.link_type === "invoice" && !body.items?.length);
+  const amount = (needsPositive ? requirePositiveMinorUnits : requireNonNegativeMinorUnits)(
+    body.amount,
+    "amount",
+  );
+  requireItemPrices(body.items, "items");
+  requireItemPrices(body.trial_items, "trial_items");
   const billingConfig =
     body.billing_config?.trial_price === undefined
       ? body.billing_config
@@ -378,31 +400,8 @@ const normalizeCreateLinkRequest = (body: CreateLinkRequest): CreateLinkRequest 
   return {
     ...body,
     amount,
-    ...(items ? { items } : {}),
     ...(billingConfig ? { billing_config: billingConfig } : {}),
   };
-};
-
-const normalizeCreateCheckoutSessionRequest = (
-  body: CreateCheckoutSessionRequest,
-): CreateCheckoutSessionRequest => {
-  const amount = requirePositiveMinorUnits(body.amount, "amount");
-  const fiscalItems = body.fiscal_items?.map((item, index) => ({
-    ...item,
-    unit_price: requirePositiveMinorUnits(item.unit_price, `fiscal_items.${index}.unit_price`),
-  }));
-  return { ...body, amount, ...(fiscalItems ? { fiscal_items: fiscalItems } : {}) };
-};
-
-const requireReceiptItemPrices = (
-  items: CreateSubscriptionRequest["items"],
-  field: string,
-): void => {
-  items?.forEach((item, index) => {
-    if (item.unit_price !== undefined) {
-      requireNonNegativeMinorUnits(item.unit_price, `${field}.${index}.unit_price`);
-    }
-  });
 };
 
 const normalizeCreateSubscriptionRequest = (
@@ -412,8 +411,8 @@ const normalizeCreateSubscriptionRequest = (
   if (body.billing_trial_price !== undefined) {
     requireNonNegativeMinorUnits(body.billing_trial_price, "billing_trial_price");
   }
-  requireReceiptItemPrices(body.items, "items");
-  requireReceiptItemPrices(body.trial_items, "trial_items");
+  requireItemPrices(body.items, "items");
+  requireItemPrices(body.trial_items, "trial_items");
   return body;
 };
 
@@ -660,7 +659,7 @@ export class ArcPayClient {
     return this.request<Payment>(
       "POST",
       "/payments",
-      normalizeCreatePaymentRequest(body),
+      normalizeAmountRequest(body),
       opts,
       true,
     );
@@ -826,7 +825,7 @@ export class ArcPayClient {
     return this.request<ExecutePaymentResponse>(
       "POST",
       "/payments/saved-card",
-      normalizeChargeSavedCardRequest(body),
+      normalizeAmountRequest(body),
       opts,
       true,
     );
@@ -834,12 +833,12 @@ export class ArcPayClient {
 
   async executePayment(
     paymentId: string,
-    body: ExecutePaymentRequest,
+    body: ExecutePaymentInput,
     opts: IdempotencyOptions,
   ): Promise<ExecutePaymentResponse>;
   async executePayment(
     paymentId: string,
-    body: ExecutePaymentRequest,
+    body: ExecutePaymentInput,
     opts: RequestOptionsInput,
   ): Promise<ExecutePaymentResponse> {
     const requestBody = normalizeExecutePaymentRequest(body);
@@ -878,6 +877,19 @@ export class ArcPayClient {
     );
   }
 
+  /** Currencies, payer countries and methods the shop can accept; choose the payment currency with it. */
+  async getPaymentMethodsSummary(
+    query: ListAvailablePaymentMethodsQuery,
+    opts: RequestOptions = {},
+  ): Promise<PaymentMethodsSummary> {
+    return this.request<PaymentMethodsSummary>(
+      "GET",
+      appendQuery("/payment-methods/summary", query),
+      undefined,
+      opts,
+    );
+  }
+
   async createLink(body: CreateLinkRequest, opts: IdempotencyOptions): Promise<Link>;
   async createLink(body: CreateLinkRequest, opts: RequestOptionsInput): Promise<Link> {
     return this.request<Link>("POST", "/links", normalizeCreateLinkRequest(body), opts, true);
@@ -909,7 +921,7 @@ export class ArcPayClient {
     return this.request<CheckoutSession>(
       "POST",
       "/checkout/sessions",
-      normalizeCreateCheckoutSessionRequest(body),
+      normalizeAmountRequest(body),
       opts,
       true,
     );
@@ -933,7 +945,12 @@ export class ArcPayClient {
     return this.request("POST", "/customer-disbursements", body, opts, true);
   }
 
-  /** Tokenizes a recipient PAN through the server-only PAN boundary. */
+  /**
+   * Tokenizes a recipient PAN through the server-only PAN boundary.
+   *
+   * @deprecated Use {@link createCustomerDisbursementCardEntryTicket}, then POST `{ pan }` from your
+   * server to the returned `card_entry_url` with the ticket in the `X-Card-Entry-Ticket` header.
+   */
   async tokenizeCustomerDisbursementCard(
     body: TokenizeCustomerDisbursementCardRequest,
     opts: RequestOptions = {},

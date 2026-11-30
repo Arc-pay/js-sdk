@@ -24,7 +24,7 @@ export type KnownPaymentMethod =
 /**
  * Payment method code: 2-64 lowercase letters, digits and `_`, starting with a
  * letter. The nine built-in methods are listed in {@link KnownPaymentMethod};
- * provider catalogs add more (for example "pix" or "airtel_gh") and new codes
+ * payment providers add more (for example "pix" or "airtel_gh") and new codes
  * can appear without an API version change, so code that reads a method from a
  * response or webhook must tolerate unknown values. Send only a method returned
  * by `listAvailablePaymentMethods()` for the same key environment.
@@ -124,6 +124,12 @@ export interface Payment {
   decline_code?: string;
   card_mask?: string;
   card_scheme?: string;
+  /** Issuer country (ISO 3166-1 alpha-2) of a card payment; absent when unknown. */
+  issuer_country?: string;
+  /** Card funding type; absent when unknown. Ignore values you do not know. */
+  card_type?: "debit" | "credit" | "prepaid" | (string & {});
+  /** Browser action still open for a non-terminal payment. */
+  next_action?: PaymentNextAction;
   /** Payer country (ISO 3166-1 alpha-2, upper case) as sent by the merchant or chosen by the payer. Absent when unknown. */
   payer_country?: string;
   redirect_url?: string;
@@ -155,17 +161,44 @@ export interface PaymentList {
   page_size: number;
 }
 
-export type FiscalVatRate = "no_vat" | "vat0" | "vat10" | "vat110" | "vat120" | "vat20";
+/**
+ * VAT rate code. The listed values have autocomplete; the set is open (for example a calculated
+ * rate). A code the routed bank cannot encode leaves the receipt out.
+ */
+export type FiscalVatRate =
+  | "no_vat"
+  | "vat0"
+  | "vat5"
+  | "vat7"
+  | "vat10"
+  | "vat20"
+  | "vat22"
+  | "vat110"
+  | "vat120"
+  | "vat122"
+  | (string & {});
 
+/** Receipt line of a payment, charge or checkout session. Every field is optional: the bank decides what it needs. */
 export interface FiscalItem {
-  name: string;
-  quantity: string;
-  unit_price: number;
-  vat_rate: FiscalVatRate;
-  payment_object: string;
-  payment_method: string;
-  measure: string;
-  item_code: string;
+  name?: string;
+  quantity?: string;
+  /** Price per unit in minor units, zero or more. */
+  unit_price?: number;
+  vat_rate?: FiscalVatRate;
+  payment_object?: string;
+  payment_method?: string;
+  measure?: string;
+  item_code?: string;
+}
+
+/** `auto` (default) uses bank-native split when the terminal supports it, else platform split. */
+export type SplitExecutionMode = "auto" | "platform" | "bank_native";
+
+export interface SplitRule {
+  recipient_id: string;
+  type: "percent" | "fixed" | "remainder";
+  /** Basis points for `percent`, minor units for `fixed`, zero for `remainder`. */
+  value?: number;
 }
 
 export interface CreatePaymentRequest {
@@ -192,6 +225,11 @@ export interface CreatePaymentRequest {
   merchant_inn?: string;
   metadata?: Record<string, string>;
   fiscal_items?: FiscalItem[];
+  split_execution_mode?: SplitExecutionMode;
+  /** Reusable split template. Mutually exclusive with `split_rules`. */
+  split_template_id?: string;
+  /** One-off split rules, at most 50. Mutually exclusive with `split_template_id`. */
+  split_rules?: SplitRule[];
 }
 
 export interface CreateCardSetupRequest {
@@ -246,7 +284,7 @@ export interface Refund {
   payment_id: string;
   amount: number;
   currency: Currency;
-  status: "pending" | "completed" | "failed";
+  status: "pending" | "succeeded" | "failed";
   reason?: string;
   created_at: string;
 }
@@ -272,9 +310,16 @@ export interface WalletInteraction {
   payment_method_data?: Record<string, string>;
 }
 
+/**
+ * `action` of a returned wallet action: the interaction names plus `bank_transfer` (pay by
+ * transfer: render `params`). Open union: unknown values can appear later, render `params`/`url`
+ * if present and otherwise wait for the webhook.
+ */
+export type WalletActionType = WalletInteractionAction | "bank_transfer" | (string & {});
+
 export interface WalletAction {
   provider: PaymentMethod;
-  action: WalletInteractionAction;
+  action: WalletActionType;
   sdk?: string;
   url?: string;
   qr_url?: string;
@@ -343,7 +388,7 @@ export interface CardExecutePaymentRequest {
   wallet_interaction?: never;
 }
 
-/** Wallet or APM execution (`sbp`, `sberpay`, provider-catalog methods such as `airtel_gh`). */
+/** Wallet or APM execution (`sbp`, `sberpay`, provider methods such as `airtel_gh`). */
 export interface WalletExecutePaymentRequest {
   payment_method: Exclude<PaymentMethod, "bank_card">;
   payment_mode: "h2h";
@@ -355,9 +400,35 @@ export interface WalletExecutePaymentRequest {
 
 export type ExecutePaymentRequest = CardExecutePaymentRequest | WalletExecutePaymentRequest;
 
+/**
+ * `bank_card` execution when the route may be a provider-hosted page. `card_token_id` is optional:
+ * send it when discovery says the route is `card_entry`, omit it (no card data at all) for a
+ * provider page, which answers `pending` with `redirect_url`. The buyer fields are optional and
+ * required only when the resolved route needs them (`payment_missing_buyer_field`). A missing
+ * token on a route that needs card entry is refused with `missing_card_token_id`.
+ *
+ * Kept outside {@link ExecutePaymentRequest} so code that narrows that union on `card_token_id`
+ * keeps compiling; `executePayment()` accepts both.
+ */
+export interface BankCardRouteExecutePaymentRequest {
+  payment_method: "bank_card";
+  payment_mode: "h2h";
+  /** Only for a `card_entry` route (from a card-entry ticket); omit for a provider page. */
+  card_token_id?: string;
+  browser_info?: CardBrowserInfo;
+  /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
+  payer_country?: string;
+  customer_name?: string;
+  customer_phone?: string;
+  billing?: CardBillingAddress;
+  wallet_interaction?: never;
+}
+
 export interface ExecutePaymentResponse {
   payment_id: string;
-  status: "authorized" | "captured" | "pending" | "pending_3ds" | "failed" | "declined";
+  /** The method executed (same code as on the payment). */
+  payment_method?: PaymentMethod;
+  status: "authorized" | "captured" | "pending" | "pending_3ds" | "failed" | "declined" | "timeout";
   authorized_amount?: number;
   payment_mode?: PaymentFlowMode;
   liability_shifted?: boolean;
@@ -391,6 +462,8 @@ export interface PaymentNextAction {
 }
 
 export interface ChargeSavedCardRequest {
+  /** Buyer browser data for 3-D Secure when the buyer is present. */
+  browser_info?: CardBrowserInfo;
   amount: number;
   currency: Currency;
   card_token_id: string;
@@ -450,6 +523,74 @@ export interface AmountLimit {
   amount_step?: number;
 }
 
+/**
+ * Route support of a capability behind a method/mode pair: `all` routes, `some` routes or `none`.
+ * Open union: treat an unknown value as absent.
+ */
+export type CapabilitySupport = "all" | "some" | "none" | (string & {});
+
+/** How the payer completes the payment. Open union: treat an unknown value as absent. */
+export type MethodInteraction =
+  | "card_entry"
+  | "redirect"
+  | "payer_input"
+  | "instructions"
+  | "qr_code"
+  | (string & {});
+
+/** Buyer field a route can require. Open union: treat an unknown value as absent. */
+export type PayerFieldName =
+  | "customer_email"
+  | "customer_name"
+  | "customer_phone"
+  | "billing.line1"
+  | "billing.city"
+  | "billing.post_code"
+  | "billing.country"
+  | (string & {});
+
+/** 3-D Secure rendering for `card_entry`. Open union: treat an unknown value as absent. */
+export type MethodThreeDS = "embedded" | "redirect" | (string & {});
+
+/** Whether the payment needs a `return_url`. Open union: treat an unknown value as absent. */
+export type ReturnUrlPolicy = "required" | "optional" | "unsupported" | (string & {});
+
+/**
+ * What the routes behind a method/mode pair can do. Every field is optional and omitted when
+ * unknown (absent is not `none`). A discovery hint: the request is still validated when it is
+ * created, refunded or captured. Aggregates cover the routes matching the discovery filters.
+ */
+export interface MethodCapabilities {
+  /** Refunds of a captured payment. `none` is refused with `refund_not_supported`. */
+  refund?: CapabilitySupport;
+  /** Refund for less than the remainder. `none` is refused with `partial_refund_not_supported`. */
+  partial_refund?: CapabilitySupport;
+  /** `capture_mode` `two_stage`. `none` is refused with `payment_not_routable`, cause `two_stage_not_supported`. */
+  two_stage?: CapabilitySupport;
+  /** Capture for less than authorized. `none` is refused with `partial_capture_not_supported`. */
+  partial_capture?: CapabilitySupport;
+  /** The card can be saved during the payment. */
+  save_card?: CapabilitySupport;
+  /** A saved card can be charged later without the payer. */
+  saved_card_charge?: CapabilitySupport;
+  interaction?: MethodInteraction;
+  /**
+   * Every distinct interaction of the routes matching the discovery filters (`bank_card` can be
+   * `card_entry` on one route and `redirect` on another). Narrow `currency`/`payer_country` to get
+   * the one the payment will use. Unknown values: treat as absent.
+   */
+  interactions?: MethodInteraction[];
+  /**
+   * Whether the buyer fields in `required_payer_fields` are required: `all`, `some` or `none` of the
+   * matching routes. With `some`, send them; routes that do not need them ignore them.
+   */
+  payer_fields?: CapabilitySupport;
+  /** Buyer fields at least one matching route requires. Read together with `payer_fields`. */
+  required_payer_fields?: PayerFieldName[];
+  three_ds?: MethodThreeDS;
+  return_url_policy?: ReturnUrlPolicy;
+}
+
 export interface AvailablePaymentMethod {
   method: PaymentMethod;
   payment_mode: PaymentFlowMode;
@@ -464,6 +605,12 @@ export interface AvailablePaymentMethod {
    * there is no conversion and no currency pair. Absent only on an older API.
    */
   supported_currencies?: Currency[];
+  /** Payer-country coverage per supported currency. */
+  currency_coverage?: Array<{
+    currency: Currency;
+    supported_countries: string[];
+    any_country: boolean;
+  }>;
   /**
    * Payer countries (ISO 3166-1 alpha-2, upper case, sorted) served by the country-restricted
    * routes of this pair. Read it together with `any_country`.
@@ -489,6 +636,8 @@ export interface AvailablePaymentMethod {
   sandbox_requirements?: string;
   /** Present for a card method paid through Hosted Fields (token + buyer fields). */
   card_entry?: CardEntry;
+  /** What the routes behind this pair can do; absent when the API has no capability data. */
+  capabilities?: MethodCapabilities;
 }
 
 export type CardEntryBuyerField =
@@ -523,26 +672,26 @@ export interface PayerInput {
   fields: PayerInputField[];
 }
 
-export interface PayerInputField {
-  /** The collected value is keyed by this name. */
-  name: string;
-  type: "phone" | "text";
-  required: boolean;
-  label?: string;
-  pattern?: string;
-  min_length?: number;
-  max_length?: number;
-  example?: string;
-}
-
-/** Inputs to collect from the payer before execution. The constraints are advisory. */
-export interface PayerInput {
-  customer_action: "direct";
-  fields: PayerInputField[];
+/** Receipt line of a payment link or subscription. Every field is optional: the bank decides what it needs. */
+export interface ReceiptItem {
+  name?: string;
+  quantity?: string;
+  unit_price?: number;
+  /** VAT rate in percent. Absent means 0. */
+  vat_rate?: number;
+  payment_object?: string;
+  payment_method?: string;
+  measure?: string;
+  item_code?: string;
 }
 
 export interface CreateLinkRequest {
   link_type: "one_time" | "reusable" | "invoice" | "recurring";
+  /**
+   * Minor units. `0` lets the buyer of a `one_time` or `reusable` link enter the amount; an
+   * `invoice` link takes it from `items`. A `recurring` link and an `invoice` link without items
+   * need a positive amount.
+   */
   amount: number;
   currency: Currency;
   description?: string;
@@ -564,16 +713,13 @@ export interface CreateLinkRequest {
     method: PaymentMethod;
     payment_mode: PaymentFlowMode;
   }[];
-  items?: {
-    name: string;
-    quantity: string;
-    unit_price: number;
-    vat_rate: 0 | 10 | 20;
-    payment_object: string;
-    payment_method: string;
-    measure: string;
-    item_code: string;
-  }[];
+  /**
+   * Receipt lines. An invoice link takes its amount from them, so each of its items needs a
+   * positive `quantity` and `unit_price`.
+   */
+  items?: ReceiptItem[];
+  /** Receipt lines of the paid trial of a recurring link. */
+  trial_items?: ReceiptItem[];
   billing_config?: {
     interval_type?: "day" | "week" | "month" | "year";
     interval_count?: number;
@@ -621,6 +767,7 @@ export interface Link {
     measure?: string;
     item_code?: string;
   }[];
+  trial_items?: ReceiptItem[];
   billing_config?: {
     interval_type?: string;
     interval_count?: number;
@@ -650,8 +797,11 @@ export interface CreateCheckoutSessionRequest {
   external_id?: string;
   metadata?: Record<string, string>;
   fiscal_items?: FiscalItem[];
+  merchant_inn?: string;
   autocompletion_date?: string;
   locale?: Locale;
+  /** Upper-case ISO 3166-1 alpha-2 payer country (for example `GH`); the hosted page preselects it and the payer may change it. */
+  payer_country?: string;
 }
 
 export interface CheckoutSession {
@@ -659,24 +809,31 @@ export interface CheckoutSession {
   url: string;
 }
 
+/** Query of `GET /payments`. Every filter takes a single value. */
 export interface ListPaymentsQuery {
+  /** `next_cursor` of the previous page; omit for the first page. */
   cursor?: string;
+  /** 1-100, default 20. */
   page_size?: number;
-  statuses?: PaymentStatus[];
-  payment_methods?: PaymentMethod[];
-  bank_codes?: string[];
-  bank_terminal_ids?: string[];
-  payment_flow_ids?: string[];
-  payment_ids?: string[];
-  bank_payment_ids?: string[];
-  currencies?: string[];
+  status?: PaymentStatus;
+  payment_method?: PaymentMethod;
+  bank_code?: string;
   decline_code?: string;
-  search?: string;
-  date_from?: string;
-  date_to?: string;
+  payment_flow_id?: string;
+  /** Defaults to the organization of the API key; another one is refused with HTTP 403. */
   organization_id?: string;
-  amount_min_inclusive?: number;
-  amount_max_inclusive?: number;
+  /** ISO 4217 currency. Required when `amount_min` or `amount_max` is set. */
+  currency?: Currency;
+  /** Inclusive minimum amount in minor units. Requires `currency`. */
+  amount_min?: number;
+  /** Inclusive maximum amount in minor units. Requires `currency`. */
+  amount_max?: number;
+  /** Payment id, `external_id` or hosted checkout session id. */
+  search?: string;
+  /** Inclusive lower bound on `created_at`, RFC 3339. */
+  date_from?: string;
+  /** Exclusive upper bound on `created_at`, RFC 3339. */
+  date_to?: string;
 }
 
 export interface ListAvailablePaymentMethodsQuery {
@@ -690,23 +847,58 @@ export interface ListAvailablePaymentMethodsQuery {
   payer_country?: string;
 }
 
+export interface PaymentMethodsSummaryMethod {
+  method: PaymentMethod;
+  payment_mode: PaymentFlowMode;
+  display_name: string;
+  is_active: boolean;
+  /** How the payer completes the method; absent when unknown. Fields and limits are in `listAvailablePaymentMethods()`. */
+  interaction?: MethodInteraction;
+}
+
+export interface PaymentMethodsSummaryCurrency {
+  currency: Currency;
+  /** Decimal digits of the minor unit: `amount = price * 10 ** minor_unit_exponent` (GHS 2, XOF 0). Absent for a currency without one. */
+  minor_unit_exponent?: number;
+  methods_count: number;
+  /** Payer countries of the methods restricted to countries, sorted. */
+  countries: { country: string; methods: PaymentMethodsSummaryMethod[] }[];
+  /** Methods that do not restrict the payer country; offer them for every country. */
+  any_country_methods: PaymentMethodsSummaryMethod[];
+}
+
+export type PaymentMethodsSummaryEmptyReason =
+  | "no_methods_configured"
+  | "currency_not_available"
+  | "country_not_available"
+  | "currency_country_mismatch";
+
+/** Answer of `GET /payment-methods/summary`: what the shop can accept. */
+export interface PaymentMethodsSummary {
+  environment: "live" | "sandbox";
+  filter?: { currency?: Currency; payer_country?: string };
+  methods_count: number;
+  currencies: PaymentMethodsSummaryCurrency[];
+  /** Reverse index: what `payer_country=<country>` returns. */
+  countries: { country: string; currencies: Currency[]; methods_count: number }[];
+  /** Configured pairs that cannot be routed now; do not offer them. */
+  inactive_methods: PaymentMethodsSummaryMethod[];
+  /** Present when `methods_count` is 0: why, and what to choose instead. */
+  empty?: {
+    reason: PaymentMethodsSummaryEmptyReason;
+    message: string;
+    available_currencies: Currency[];
+    available_countries: string[];
+  };
+}
+
 export type SubscriptionStatus =
   "trial" | "active" | "past_due" | "paused" | "canceled" | "expired";
 export type SubscriptionPaymentMethod = Extract<PaymentMethod, "bank_card" | "sbp">;
 export type BillingIntervalType = "day" | "week" | "month" | "year";
 
 /** Receipt line of a subscription created without `link_id`. The bank decides what it needs. */
-export interface SubscriptionReceiptItem {
-  name?: string;
-  quantity?: string;
-  unit_price?: number;
-  /** VAT rate in percent. Absent means 0. */
-  vat_rate?: number;
-  payment_object?: string;
-  payment_method?: string;
-  measure?: string;
-  item_code?: string;
-}
+export type SubscriptionReceiptItem = ReceiptItem;
 
 export interface CreateSubscriptionRequest {
   /** Recurring payment link template. Omit for a direct subscription. */

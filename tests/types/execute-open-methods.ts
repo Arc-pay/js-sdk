@@ -1,6 +1,7 @@
 import type { ArcPayClient } from "../../src/server";
 import type {
   AvailablePaymentMethod,
+  BankCardRouteExecutePaymentRequest,
   CardExecutePaymentRequest,
   CreatePaymentRequest,
   ExecutePaymentRequest,
@@ -45,6 +46,32 @@ const sbp: WalletExecutePaymentRequest = {
   wallet_interaction: { provider: "sbp", surface: "merchant_web", action: "qr" },
 };
 
+// A bank_card route can be a provider page: no token, buyer fields optional.
+const tokenlessBankCard: BankCardRouteExecutePaymentRequest = {
+  payment_method: "bank_card",
+  payment_mode: "h2h",
+  customer_name: "Aysel Mammadova",
+  customer_phone: "+994501234567",
+  billing: { line1: "Nizami 10", city: "Baku", post_code: "AZ1000", country: "AZ" },
+};
+const bankCardWithToken: BankCardRouteExecutePaymentRequest = {
+  payment_method: "bank_card",
+  payment_mode: "h2h",
+  card_token_id: "tok_1",
+};
+type ExecuteBody = Parameters<ArcPayClient["executePayment"]>[1];
+const tokenlessAccepted: ExecuteBody = tokenlessBankCard;
+// The exported union is unchanged: card_token_id is still a string on its card variant.
+expectType<Equal<CardExecutePaymentRequest["card_token_id"], string>>();
+const noWalletOnBankCard: BankCardRouteExecutePaymentRequest = {
+  payment_method: "bank_card",
+  payment_mode: "h2h",
+  // @ts-expect-error A bank_card request never takes wallet_interaction.
+  wallet_interaction: { provider: "bank_card", surface: "merchant_web", action: "redirect" },
+};
+// @ts-expect-error The tokenless variant is bank_card only; other card methods need card_token_id.
+const tokenlessOther: BankCardRouteExecutePaymentRequest = { payment_method: "card_direct_az", payment_mode: "h2h" };
+
 // The request narrows on wallet_interaction.
 const describe = (request: ExecutePaymentRequest): string =>
   request.wallet_interaction ? request.wallet_interaction.action : request.card_token_id;
@@ -78,8 +105,30 @@ expectType<Equal<AvailablePaymentMethod["supported_countries"], string[] | undef
 
 const discovery: ListAvailablePaymentMethodsQuery = {
   environment: "sandbox",
-  currency: "AZN",
+  currency: "EUR",
   payer_country: "AZ",
+};
+
+// README "Methods the payer completes on their phone": discovery needs `environment`.
+const readmePhoneMethod = async (client: ArcPayClient, paymentId: string, phone: string) => {
+  const method = (
+    await client.listAvailablePaymentMethods({ environment: "sandbox", currency: "GHS", payer_country: "GH" })
+  ).find((m) => m.method === "airtel_gh");
+  void method?.payer_input?.fields;
+  return client.executePayment(
+    paymentId,
+    {
+      payment_method: "airtel_gh",
+      payment_mode: "h2h",
+      wallet_interaction: {
+        provider: "airtel_gh",
+        surface: "merchant_web",
+        action: "phone_push",
+        payment_method_data: { phone_number: phone },
+      },
+    },
+    { idempotencyKey: "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a41" },
+  );
 };
 type DiscoveryResult = Awaited<ReturnType<ArcPayClient["listAvailablePaymentMethods"]>>;
 expectType<Equal<DiscoveryResult, AvailablePaymentMethod[]>>();
@@ -92,8 +141,14 @@ void [
   describe,
   cardWithWallet,
   neither,
+  tokenlessBankCard,
+  bankCardWithToken,
+  tokenlessAccepted,
+  noWalletOnBankCard,
+  tokenlessOther,
   walletWithBilling,
   create,
   payment,
   discovery,
+  readmePhoneMethod,
 ];
