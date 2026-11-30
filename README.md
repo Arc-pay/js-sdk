@@ -468,33 +468,6 @@ SBP is a wallet/APM H2H flow. Keep the secret key on your backend, create the
 payment, then execute it with `wallet_interaction`. Render the returned
 `wallet_action` exactly as provided by Arc Pay.
 
-`PaymentMethod` is an open string: `KnownPaymentMethod` lists the nine built-in codes for autocomplete, and provider-catalog codes such as `pix` or `airtel_gh` are accepted too. New codes can appear without an API version change, so tolerate unknown values in responses and webhooks, and send only a method returned by `listAvailablePaymentMethods()`.
-
-### Card methods of a provider (Hosted Fields)
-
-When `listAvailablePaymentMethods()` returns `card_entry` for a method (for example `card_direct_az`), pay it like `bank_card`: tokenize the card with Hosted Fields, then call `executePayment()` with `card_token_id` and the buyer fields listed in `card_entry.required_buyer_fields` (`customer_name`, `customer_phone`, `billing`; `customer_email` goes on the payment). Never send `wallet_interaction`. The result is `captured`, `declined` or `pending` with `redirect_url` for 3-D Secure. Missing token: `missing_card_token_id`; missing buyer field: `payment_missing_buyer_field`.
-
-### Methods the payer completes on their phone (mobile money)
-
-When `listAvailablePaymentMethods()` returns `payer_input` for a method, collect those fields on your page and send them in `wallet_interaction.payment_method_data` with `action: "phone_push"`. The response is `pending` with a `phone_push` `wallet_action` and no URL: ask the payer to approve the payment on their phone, then wait for the webhook (or poll `getPayment()`); a payment can stay `pending` for a few minutes.
-
-```ts
-const method = (await client.listAvailablePaymentMethods()).find((m) => m.method === "airtel_gh");
-// method.payer_input?.fields -> [{ name: "phone_number", type: "phone", required: true, ... }]
-const result = await client.executePayment(paymentId, {
-  payment_method: "airtel_gh",
-  payment_mode: "h2h",
-  wallet_interaction: {
-    provider: "airtel_gh",
-    surface: "merchant_web",
-    action: "phone_push",
-    payment_method_data: { phone_number: phone }, // E.164, for example +233000000000
-  },
-}, { idempotencyKey });
-```
-
-The values are personal data: do not log them. Arc Pay checks them against the method's rules and does not echo them back.
-
 ```ts
 import { createArcPayClient, newIdempotencyKey } from "@thavguard/arc-pay/server";
 
@@ -582,29 +555,73 @@ configured for SBP at the acquiring bank.
 
 ## Provider methods: discovery, card and wallet execution
 
+`PaymentMethod` is an open string: `KnownPaymentMethod` lists the nine built-in codes for autocomplete, and provider methods such as `pix`, `airtel_gh` or `card_direct_az` are accepted too. New codes can appear without an API version change, so tolerate unknown values in responses and webhooks, and send only a method returned by `listAvailablePaymentMethods()`. Show a method by its `display_name`.
+
 Ask discovery for the payer's country and currency, then execute the method in
 the shape of its class. `supported_countries` and `any_country` say which payer
 countries a method serves; `payer_input` lists the fields to collect for a
 method the payer approves on their own device. `supported_currencies` lists the
 currencies a method can be paid in right now (empty for an inactive method), so
-show a method for a currency only when it is in that list.
+show a method for a currency only when it is in that list. `amount_limits` gives
+the minimum, maximum and step per currency in minor units (for example
+`{ currency: "EUR", min_amount: 50 }` is 0.50 EUR); an amount outside them is
+refused with `payment_not_routable` when the payment is created.
 
 ```ts
 const methods = await client.listAvailablePaymentMethods({
   environment: "sandbox",
-  currency: "AZN",
+  currency: "EUR",
   payer_country: "AZ",
 });
+```
 
-// A card method of a payment provider (for example card_direct_az) is executed
-// like bank_card: a card token from card-entry, buyer data, no wallet_interaction.
+| Discovery shows | Execute with | Answer |
+| --- | --- | --- |
+| `card_entry` (`capabilities.interaction: "card_entry"`) | Hosted Fields `card_token_id` plus the buyer fields; no `wallet_interaction` | `captured`, `declined` or `pending` with `redirect_url` (3-D Secure) |
+| `payer_input` (`interaction: "payer_input"`) | `wallet_interaction.action: "phone_push"` plus `payment_method_data` | `pending` with a `wallet_action` (`phone_push`, or `bank_transfer` with `params`) |
+| `interaction: "redirect"` | `wallet_interaction.action: "redirect"` | `pending` with `redirect_url` (same address as `wallet_action.url`) |
+
+Whatever the class, the execute response also carries `payment_method` (the code
+you executed), and `getPayment()` returns `pending_action` while the payer step is
+open: `{ type: "redirect", redirect_url }`, `{ type: "phone_push", hint }` or the
+wallet action name. Use it to recover the payer step when the execute response was
+lost; executing again with a new idempotency key answers `409 invalid_state`.
+`redirect_url` is a secret payer link: hand it to the payer only and never log it.
+
+### Card methods of a provider (Hosted Fields)
+
+When `listAvailablePaymentMethods()` returns `card_entry` for a method (for example `card_direct_az`, EUR, payer country `AZ`), pay it like `bank_card`: tokenize the card with Hosted Fields, then call `executePayment()` with `card_token_id` and the buyer fields listed in `card_entry.required_buyer_fields` (`customer_name`, `customer_phone`, `billing`; `customer_email` goes on the payment). Never send `wallet_interaction`. The result is `captured`, `declined` or `pending` with `redirect_url` for 3-D Secure. Missing token: `missing_card_token_id`; missing buyer field: `payment_missing_buyer_field`. Read `capabilities` first: a provider card method usually reports `refund: "none"` and `two_stage: "none"`.
+
+1. Backend: `createPayment` with `payment_method: "card_direct_az"`, `currency: "EUR"`, `payer_country: "AZ"`, `customer_email`, `capture_mode: "one_stage"` and `success_url` / `fail_url` (the method needs a return address).
+2. Browser: mount Hosted Fields with the publishable key from an allowed origin and call `elements.tokenize(paymentId, idempotencyKey)`. The ticket request is made for you (publishable key plus the page `Origin`); the card goes only to the card-entry host.
+3. Backend: `executePayment` with the token and buyer data; send the buyer's browser to `redirect_url` when the answer is `pending`.
+
+```ts
+// 1. Backend
+const payment = await client.createPayment(
+  {
+    amount: 100, // 1.00 EUR; the minimum of this method is 0.50 EUR
+    currency: "EUR",
+    payment_method: "card_direct_az",
+    payer_country: "AZ",
+    customer_email: "buyer@example.com",
+    external_id: "order-124",
+    capture_mode: "one_stage",
+    success_url: "https://merchant.example/success",
+    fail_url: "https://merchant.example/fail",
+  },
+  { idempotencyKey: newIdempotencyKey() },
+);
+
+// 2. Browser: const { cardTokenId } = await elements.tokenize(payment.id, idempotencyKey);
+
+// 3. Backend
 const result = await client.executePayment(
   payment.id,
   {
     payment_method: "card_direct_az",
     payment_mode: "h2h",
     card_token_id: cardTokenId,
-    payer_country: "AZ",
     customer_name: "Aysel Mammadova",
     customer_phone: "+994501234567",
     billing: { line1: "Nizami 10", city: "Baku", post_code: "AZ1000", country: "AZ" },
@@ -615,6 +632,29 @@ if (result.status === "pending" && result.redirect_url) {
   // Send the buyer's browser there; read the payment status afterwards.
 }
 ```
+
+### Methods the payer completes on their phone (mobile money)
+
+When `listAvailablePaymentMethods()` returns `payer_input` for a method, collect those fields on your page and send them in `wallet_interaction.payment_method_data` with `action: "phone_push"`. Most methods need only `phone_number`; some also need `customer_code` (a code the payer generates on their phone, see the field `label`). The response is `pending` with a `phone_push` `wallet_action` and no URL: ask the payer to approve the payment on their phone, then wait for the webhook (or poll `getPayment()`); a payment can stay `pending` for a few minutes.
+
+```ts
+const method = (await client.listAvailablePaymentMethods({ environment: "sandbox", currency: "GHS" })).find((m) => m.method === "airtel_gh");
+// method.payer_input?.fields -> [{ name: "phone_number", type: "phone", required: true, ... }]
+const result = await client.executePayment(paymentId, {
+  payment_method: "airtel_gh",
+  payment_mode: "h2h",
+  wallet_interaction: {
+    provider: "airtel_gh",
+    surface: "merchant_web",
+    action: "phone_push",
+    payment_method_data: { phone_number: phone }, // E.164, for example +233000000000
+  },
+}, { idempotencyKey });
+```
+
+A bank-transfer method that takes `payer_input` answers `pending` with `wallet_action.action: "bank_transfer"`. Show the values in `wallet_action.params` (for example `account_name`, `account_number`, `bank_name`, `amount`, `currency`, `expires_value` / `expires_unit`) exactly as returned: the keys are provider hints, not a stable schema, so render what is present. `WalletAction.action` is an open string for this reason.
+
+The values are personal data: do not log them. Arc Pay checks them against the method's rules and does not echo them back (`payment_method_input_invalid`).
 
 Wallet and APM methods (`sbp`, `airtel_gh`, ...) keep `wallet_interaction`
 (`WalletExecutePaymentRequest`). `payer_country` is optional on `createPayment`
@@ -702,6 +742,26 @@ entry is refused with `missing_card_token_id`; a token on a redirect-only route
 with `payment_not_routable`, cause `card_entry_not_supported`. A route that needs a
 payer country refuses a payment without one with cause `payer_country_required`.
 
+### Error codes for payment methods
+
+Branch on `code`, never on the message. Every one is an `ArcPayError` from the server client.
+
+| HTTP | `code` | When | Fix |
+| --- | --- | --- | --- |
+| 422 | `payment_method_not_available` | the method is unknown or not enabled for this key environment (also on checkout sessions) | send a method from `listAvailablePaymentMethods()` |
+| 422 | `payment_method_currency_not_supported` | checkout session: the method does not support the currency | use a currency from `supported_currencies` |
+| 422 | `invalid_request` (`currency_not_allowed` in the message) | `createPayment`: the currency is not allowed for the method | same |
+| 422 | `payment_not_routable` | no route serves the payer country, the amount is outside `amount_limits`, or a capability is missing (see causes above) | change the request; nothing was charged |
+| 422 | `payment_method_input_invalid` | `payment_method_data` is missing, malformed or has an unknown field | follow `payer_input`; the message names the field, not its value |
+| 400 | `missing_card_token_id` | card execute without `card_token_id` | tokenize with Hosted Fields first |
+| 400 | `payment_missing_buyer_field` | a buyer field the method needs is missing | send `customer_name`, `customer_phone`, `billing` (and `customer_email` at create) |
+| 422 | `reserved_metadata_key` | a `metadata` key starts with `arcpay_` | rename the key |
+| 409 | `idempotency_conflict` | the `Idempotency-Key` was used with a different request | use a new key for a new request, the same key only to replay |
+| 409 | `invalid_state` | the payment is already being executed | read `getPayment()` and its `pending_action` |
+| 409 | `refund_not_supported` | the method cannot be refunded through the API | refund outside the API with the provider |
+| 409 | `payment_void_not_supported` | the payment is not an authorized card hold | for a pending payment use `cancelPayment` |
+| 409 | `partial_refund_not_supported`, `partial_capture_not_supported`, `payment_already_captured` | see above | |
+
 ### Upgrading to 0.1.61
 
 `CardExecutePaymentRequest` now covers every card method, not only
@@ -724,7 +784,9 @@ Discovery (`listAvailablePaymentMethods()`) gains the `payer_country` filter
 and the `any_country`, `payer_input`, `card_entry` and `amount_limits` fields
 on each method; `min_amount` and `max_amount` are deprecated in favour of
 `amount_limits`. Payments gain an optional `payer_country` and
-`pending_action`.
+`pending_action`; the execute response gains `payment_method`, and
+`wallet_action.action` is an open string (a bank-transfer method answers
+`bank_transfer`).
 
 The server client accepts an optional `apiBase` only for local or isolated test
 environments. Production integrations should use the default

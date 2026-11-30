@@ -47,6 +47,7 @@ export type {
   VoidRequest,
   CreateRefundRequest,
   Refund,
+  WalletActionType,
   WalletInteractionAction,
   WalletInteractionSurface,
   WalletInteraction,
