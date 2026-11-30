@@ -141,6 +141,11 @@ export interface Payment {
    * payer link when the execute response was lost. Absent once the payment is final or canceled.
    */
   pending_action?: PaymentPendingAction;
+  /**
+   * While the payment waits for the result of its execution: when Arc Pay moves it to `timeout`
+   * if no final result arrives. Absent or `null` otherwise. Do not assume a fixed duration.
+   */
+  expires_at?: string | null;
   /** Present on the cancel response and single-payment reads, not on lists. */
   cancellation?: PaymentCancellation;
   /**
