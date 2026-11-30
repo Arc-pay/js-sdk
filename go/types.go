@@ -199,6 +199,20 @@ type CreatePaymentRequest struct {
 	MerchantINN  string            `json:"merchant_inn,omitempty"`
 	Metadata     map[string]string `json:"metadata,omitempty"`
 	FiscalItems  []FiscalItem      `json:"fiscal_items,omitempty"`
+	// SplitExecutionMode is auto (default), platform or bank_native.
+	SplitExecutionMode string `json:"split_execution_mode,omitempty"`
+	// SplitTemplateID and SplitRules are mutually exclusive.
+	SplitTemplateID string      `json:"split_template_id,omitempty"`
+	SplitRules      []SplitRule `json:"split_rules,omitempty"`
+}
+
+// SplitRule allocates part of a payment to a split recipient.
+type SplitRule struct {
+	RecipientID string `json:"recipient_id"`
+	// Type is percent, fixed or remainder.
+	Type string `json:"type"`
+	// Value is basis points for percent, minor units for fixed, zero for remainder.
+	Value int64 `json:"value,omitempty"`
 }
 
 type CreateCardSetupRequest struct {
@@ -494,6 +508,7 @@ type CreateLinkRequest struct {
 	Locale             string              `json:"locale,omitempty"`
 	PaymentMethods     []LinkPaymentMethod `json:"payment_methods"`
 	Items              []LinkItem          `json:"items,omitempty"`
+	TrialItems         []LinkItem          `json:"trial_items,omitempty"`
 	BillingConfig      *BillingConfig      `json:"billing_config,omitempty"`
 }
 
@@ -547,6 +562,7 @@ type Link struct {
 	RedirectURL        string              `json:"redirect_url,omitempty"`
 	WebhookURL         string              `json:"webhook_url,omitempty"`
 	Items              []LinkItem          `json:"items,omitempty"`
+	TrialItems         []LinkItem          `json:"trial_items,omitempty"`
 	BillingConfig      *BillingConfig      `json:"billing_config,omitempty"`
 	Metadata           map[string]string   `json:"metadata,omitempty"`
 	CaptureMode        CaptureMode         `json:"capture_mode"`
@@ -577,24 +593,26 @@ type CheckoutSession struct {
 	URL string `json:"url"`
 }
 
+// ListPaymentsQuery is the query of GET /payments. Every filter takes a single value;
+// zero values are not sent.
 type ListPaymentsQuery struct {
-	Cursor             string
-	PageSize           int
-	Statuses           []PaymentStatus
-	PaymentMethods     []PaymentMethod
-	BankCodes          []string
-	BankTerminalIDs    []string
-	PaymentFlowIDs     []string
-	PaymentIDs         []string
-	BankPaymentIDs     []string
-	Currencies         []string
-	DeclineCode        string
-	Search             string
-	DateFrom           string
-	DateTo             string
-	OrganizationID     string
-	AmountMinInclusive *int64
-	AmountMaxInclusive *int64
+	Cursor         string
+	PageSize       int
+	Status         PaymentStatus
+	PaymentMethod  PaymentMethod
+	BankCode       string
+	DeclineCode    string
+	PaymentFlowID  string
+	OrganizationID string
+	// Currency is required when AmountMin or AmountMax is set.
+	Currency Currency
+	// AmountMin and AmountMax are inclusive bounds in minor units.
+	AmountMin *int64
+	AmountMax *int64
+	Search    string
+	// DateFrom is inclusive and DateTo exclusive, RFC 3339.
+	DateFrom string
+	DateTo   string
 }
 
 type ListAvailablePaymentMethodsQuery struct {

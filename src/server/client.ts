@@ -53,6 +53,7 @@ import type {
   CreateCardSetupRequest,
   CreateLinkRequest,
   CreatePaymentRequest,
+  ReceiptItem,
   CreateRefundRequest,
   ExecutePaymentRequest,
   ExecutePaymentResponse,
@@ -93,6 +94,8 @@ export type {
   CompleteThreeDSMethodRequest,
   CreateCheckoutSessionRequest,
   CreateLinkRequest,
+  SplitExecutionMode,
+  SplitRule,
   CreatePaymentRequest,
   CreateRefundRequest,
   ExecutePaymentRequest,
@@ -133,6 +136,7 @@ export type {
   Subscription,
   SubscriptionList,
   SubscriptionPaymentMethod,
+  ReceiptItem,
   SubscriptionReceiptItem,
   SubscriptionStatus,
   BindBillingHoldPaymentRequest,
@@ -169,7 +173,7 @@ export interface RequestOptions {
 
 const DEFAULT_API_BASE = "https://api.arcpay.space/v1";
 const API_VERSION = "2026-05-06";
-const SERVER_SDK_VERSION = "0.1.54";
+const SERVER_SDK_VERSION = "0.1.61";
 const DEFAULT_TIMEOUT_MS = 30_000;
 // Cancel waits for the bank before answering.
 const CANCEL_MIN_TIMEOUT_MS = 60_000;
@@ -370,12 +374,21 @@ const normalizeChargeSavedCardRequest = (body: ChargeSavedCardRequest): ChargeSa
   return { ...body, amount, ...(fiscalItems ? { fiscal_items: fiscalItems } : {}) };
 };
 
+const requireReceiptItemPrices = (
+  items: ReceiptItem[] | undefined,
+  field: string,
+): void => {
+  items?.forEach((item, index) => {
+    if (item.unit_price !== undefined) {
+      requireNonNegativeMinorUnits(item.unit_price, `${field}.${index}.unit_price`);
+    }
+  });
+};
+
 const normalizeCreateLinkRequest = (body: CreateLinkRequest): CreateLinkRequest => {
   const amount = requirePositiveMinorUnits(body.amount, "amount");
-  const items = body.items?.map((item, index) => ({
-    ...item,
-    unit_price: requirePositiveMinorUnits(item.unit_price, `items.${index}.unit_price`),
-  }));
+  requireReceiptItemPrices(body.items, "items");
+  requireReceiptItemPrices(body.trial_items, "trial_items");
   const billingConfig =
     body.billing_config?.trial_price === undefined
       ? body.billing_config
@@ -389,7 +402,6 @@ const normalizeCreateLinkRequest = (body: CreateLinkRequest): CreateLinkRequest 
   return {
     ...body,
     amount,
-    ...(items ? { items } : {}),
     ...(billingConfig ? { billing_config: billingConfig } : {}),
   };
 };
@@ -403,17 +415,6 @@ const normalizeCreateCheckoutSessionRequest = (
     unit_price: requirePositiveMinorUnits(item.unit_price, `fiscal_items.${index}.unit_price`),
   }));
   return { ...body, amount, ...(fiscalItems ? { fiscal_items: fiscalItems } : {}) };
-};
-
-const requireReceiptItemPrices = (
-  items: CreateSubscriptionRequest["items"],
-  field: string,
-): void => {
-  items?.forEach((item, index) => {
-    if (item.unit_price !== undefined) {
-      requireNonNegativeMinorUnits(item.unit_price, `${field}.${index}.unit_price`);
-    }
-  });
 };
 
 const normalizeCreateSubscriptionRequest = (
@@ -957,7 +958,12 @@ export class ArcPayClient {
     return this.request("POST", "/customer-disbursements", body, opts, true);
   }
 
-  /** Tokenizes a recipient PAN through the server-only PAN boundary. */
+  /**
+   * Tokenizes a recipient PAN through the server-only PAN boundary.
+   *
+   * @deprecated Use {@link createCustomerDisbursementCardEntryTicket}, then POST `{ pan }` from your
+   * server to the returned `card_entry_url` with the ticket in the `X-Card-Entry-Ticket` header.
+   */
   async tokenizeCustomerDisbursementCard(
     body: TokenizeCustomerDisbursementCardRequest,
     opts: RequestOptions = {},

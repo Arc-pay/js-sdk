@@ -474,6 +474,34 @@ func TestListAvailablePaymentMethodsSendsCurrencyAndPayerCountry(t *testing.T) {
 	}
 }
 
+func TestListPaymentsSendsContractQueryParameters(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		want := "amount_max=10000&amount_min=0&bank_code=sber&currency=RUB&cursor=c1&date_from=2026-05-01T00%3A00%3A00Z" +
+			"&date_to=2026-06-01T00%3A00%3A00Z&decline_code=do_not_honor&organization_id=org-1&page_size=50" +
+			"&payment_flow_id=flow-1&payment_method=bank_card&search=order-1&status=captured"
+		if r.URL.Path != "/payments" || r.URL.RawQuery != want {
+			t.Errorf("unexpected request %s?%s", r.URL.Path, r.URL.RawQuery)
+		}
+		_, _ = w.Write([]byte(`{"payments":[],"total":0,"page_size":50}`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123", APIBase: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	amountMin, amountMax := int64(0), int64(10000)
+	_, err = client.ListPayments(context.Background(), ListPaymentsQuery{
+		Cursor: "c1", PageSize: 50, Status: "captured", PaymentMethod: "bank_card", BankCode: "sber",
+		DeclineCode: "do_not_honor", PaymentFlowID: "flow-1", OrganizationID: "org-1", Currency: "RUB",
+		AmountMin: &amountMin, AmountMax: &amountMax, Search: "order-1",
+		DateFrom: "2026-05-01T00:00:00Z", DateTo: "2026-06-01T00:00:00Z",
+	}, RequestOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestGetPaymentMethodsSummaryDecodesEmptyReason(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/payment-methods/summary" || r.URL.Query().Get("currency") != "RUB" {

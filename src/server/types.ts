@@ -168,6 +168,16 @@ export interface FiscalItem {
   item_code: string;
 }
 
+/** `auto` (default) uses bank-native split when the terminal supports it, else platform split. */
+export type SplitExecutionMode = "auto" | "platform" | "bank_native";
+
+export interface SplitRule {
+  recipient_id: string;
+  type: "percent" | "fixed" | "remainder";
+  /** Basis points for `percent`, minor units for `fixed`, zero for `remainder`. */
+  value?: number;
+}
+
 export interface CreatePaymentRequest {
   amount: number;
   currency: Currency;
@@ -192,6 +202,11 @@ export interface CreatePaymentRequest {
   merchant_inn?: string;
   metadata?: Record<string, string>;
   fiscal_items?: FiscalItem[];
+  split_execution_mode?: SplitExecutionMode;
+  /** Reusable split template. Mutually exclusive with `split_rules`. */
+  split_template_id?: string;
+  /** One-off split rules, at most 50. Mutually exclusive with `split_template_id`. */
+  split_rules?: SplitRule[];
 }
 
 export interface CreateCardSetupRequest {
@@ -626,6 +641,19 @@ export interface PayerInput {
   fields: PayerInputField[];
 }
 
+/** Receipt line of a payment link or subscription. Every field is optional: the bank decides what it needs. */
+export interface ReceiptItem {
+  name?: string;
+  quantity?: string;
+  unit_price?: number;
+  /** VAT rate in percent. Absent means 0. */
+  vat_rate?: number;
+  payment_object?: string;
+  payment_method?: string;
+  measure?: string;
+  item_code?: string;
+}
+
 export interface CreateLinkRequest {
   link_type: "one_time" | "reusable" | "invoice" | "recurring";
   amount: number;
@@ -649,16 +677,13 @@ export interface CreateLinkRequest {
     method: PaymentMethod;
     payment_mode: PaymentFlowMode;
   }[];
-  items?: {
-    name: string;
-    quantity: string;
-    unit_price: number;
-    vat_rate: 0 | 10 | 20;
-    payment_object: string;
-    payment_method: string;
-    measure: string;
-    item_code: string;
-  }[];
+  /**
+   * Receipt lines. An invoice link takes its amount from them, so each of its items needs a
+   * positive `quantity` and `unit_price`.
+   */
+  items?: ReceiptItem[];
+  /** Receipt lines of the paid trial of a recurring link. */
+  trial_items?: ReceiptItem[];
   billing_config?: {
     interval_type?: "day" | "week" | "month" | "year";
     interval_count?: number;
@@ -706,6 +731,7 @@ export interface Link {
     measure?: string;
     item_code?: string;
   }[];
+  trial_items?: ReceiptItem[];
   billing_config?: {
     interval_type?: string;
     interval_count?: number;
@@ -747,24 +773,31 @@ export interface CheckoutSession {
   url: string;
 }
 
+/** Query of `GET /payments`. Every filter takes a single value. */
 export interface ListPaymentsQuery {
+  /** `next_cursor` of the previous page; omit for the first page. */
   cursor?: string;
+  /** 1-100, default 20. */
   page_size?: number;
-  statuses?: PaymentStatus[];
-  payment_methods?: PaymentMethod[];
-  bank_codes?: string[];
-  bank_terminal_ids?: string[];
-  payment_flow_ids?: string[];
-  payment_ids?: string[];
-  bank_payment_ids?: string[];
-  currencies?: string[];
+  status?: PaymentStatus;
+  payment_method?: PaymentMethod;
+  bank_code?: string;
   decline_code?: string;
-  search?: string;
-  date_from?: string;
-  date_to?: string;
+  payment_flow_id?: string;
+  /** Defaults to the organization of the API key; another one is refused with HTTP 403. */
   organization_id?: string;
-  amount_min_inclusive?: number;
-  amount_max_inclusive?: number;
+  /** ISO 4217 currency. Required when `amount_min` or `amount_max` is set. */
+  currency?: Currency;
+  /** Inclusive minimum amount in minor units. Requires `currency`. */
+  amount_min?: number;
+  /** Inclusive maximum amount in minor units. Requires `currency`. */
+  amount_max?: number;
+  /** Payment id, `external_id` or hosted checkout session id. */
+  search?: string;
+  /** Inclusive lower bound on `created_at`, RFC 3339. */
+  date_from?: string;
+  /** Exclusive upper bound on `created_at`, RFC 3339. */
+  date_to?: string;
 }
 
 export interface ListAvailablePaymentMethodsQuery {
@@ -829,17 +862,7 @@ export type SubscriptionPaymentMethod = Extract<PaymentMethod, "bank_card" | "sb
 export type BillingIntervalType = "day" | "week" | "month" | "year";
 
 /** Receipt line of a subscription created without `link_id`. The bank decides what it needs. */
-export interface SubscriptionReceiptItem {
-  name?: string;
-  quantity?: string;
-  unit_price?: number;
-  /** VAT rate in percent. Absent means 0. */
-  vat_rate?: number;
-  payment_object?: string;
-  payment_method?: string;
-  measure?: string;
-  item_code?: string;
-}
+export type SubscriptionReceiptItem = ReceiptItem;
 
 export interface CreateSubscriptionRequest {
   /** Recurring payment link template. Omit for a direct subscription. */
