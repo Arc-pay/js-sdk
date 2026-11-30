@@ -8,17 +8,25 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
+	"strings"
 	"sync"
 )
 
 const (
 	minPANDigits = 13
 	maxPANDigits = 19
+	// disbursementPANPath is the only card-entry path a payout card is sent to.
+	disbursementPANPath = "/v1/card-entry/disbursement-pan"
 	// maxCardEntryResponse bounds the answer of the card-entry host.
 	maxCardEntryResponse = 64 << 10
 )
 
-var safeErrorCodePattern = regexp.MustCompile(`^[a-z][a-z_]{0,63}$`)
+var (
+	safeErrorCodePattern = regexp.MustCompile(`^[a-z][a-z_]{0,63}$`)
+	// apiHostPattern splits api.<domain> and <env>-api.<domain>.
+	apiHostPattern = regexp.MustCompile(`^((?:[a-z0-9]+-)?)api\.(.+)$`)
+)
 
 type CreateCustomerDisbursementCardEntryTicketRequest struct {
 	// CustomerReference is the recipient the card belongs to; the API generates an
@@ -71,6 +79,10 @@ func (c *Client) TokenizeCustomerDisbursementCard(ctx context.Context, body Toke
 // SubmitCustomerDisbursementCard posts {"pan": ...} from your server to
 // ticket.CardEntryURL, authenticated by the ticket only: no API key, no Origin.
 //
+// The URL host must be the card host of this client (see
+// ClientOptions.CardEntryHosts) and the path the disbursement card-entry path, so a
+// tampered ticket cannot redirect a card elsewhere.
+//
 // pan is 13 to 19 ASCII digits. The SDK does not keep or modify the slice; clear it
 // after the call. The URL must be https, redirects are not followed and the request is
 // never retried automatically. After a retryable error you may call again with the same
@@ -84,6 +96,9 @@ func (c *Client) SubmitCustomerDisbursementCard(ctx context.Context, ticket Cust
 	target, parseErr := url.Parse(ticket.CardEntryURL)
 	if parseErr != nil || target.Scheme != "https" || target.Host == "" || target.User != nil {
 		return out, &Error{Type: ValidationError, Code: "invalid_card_entry_url", Message: "card_entry_url must be an absolute https URL", Param: "card_entry_url", Retryable: false}
+	}
+	if target.Path != disbursementPANPath || target.RawQuery != "" || !slices.Contains(c.cardEntryHosts, strings.ToLower(target.Hostname())) {
+		return out, &Error{Type: ValidationError, Code: "invalid_card_entry_url", Message: "card_entry_url is not the card-entry host of this API", Param: "card_entry_url", Retryable: false}
 	}
 	if !validPAN(pan) {
 		return out, &Error{Type: ValidationError, Code: "invalid_card_number", Message: "pan must be 13 to 19 digits", Param: "pan", Retryable: false}
@@ -155,6 +170,26 @@ func cardEntryError(res *http.Response, body io.Reader) *Error {
 		Retryable:         isRetryableError(errType, res.StatusCode, code),
 		RetryAfterSeconds: retryAfterSeconds(res.Header.Get("Retry-After")),
 	}
+}
+
+// cardEntryHosts lists the host names a card may be sent to.
+func cardEntryHosts(override []string, apiBase string) []string {
+	if len(override) > 0 {
+		hosts := make([]string, 0, len(override))
+		for _, host := range override {
+			hosts = append(hosts, strings.ToLower(strings.TrimSpace(host)))
+		}
+		return hosts
+	}
+	base, err := url.Parse(apiBase)
+	if err != nil {
+		return nil
+	}
+	match := apiHostPattern.FindStringSubmatch(strings.ToLower(base.Hostname()))
+	if match == nil {
+		return nil
+	}
+	return []string{match[1] + "cards." + match[2]}
 }
 
 func validPAN(pan []byte) bool {

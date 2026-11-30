@@ -3,11 +3,15 @@ package arcpay
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"reflect"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -472,11 +476,45 @@ func cardEntryFixture(t *testing.T, handler http.HandlerFunc) (*Client, Customer
 	t.Helper()
 	server := httptest.NewTLSServer(handler)
 	t.Cleanup(server.Close)
-	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123", HTTPClient: server.Client(), MaxNetworkRetries: new(3)})
+	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123", HTTPClient: server.Client(), MaxNetworkRetries: new(3), CardEntryHosts: []string{"127.0.0.1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return client, CustomerDisbursementCardEntryTicket{Ticket: "ticket-1", CardEntryURL: server.URL + "/v1/card-entry/disbursement-pan"}
+}
+
+func TestSubmitCustomerDisbursementCardPinsTheCardHost(t *testing.T) {
+	for apiBase, cardURL := range map[string]string{
+		"":                                "https://cards.arcpay.space/v1/card-entry/disbursement-pan",
+		"https://dev-api.arcpay.space/v1": "https://dev-cards.arcpay.space:30444/v1/card-entry/disbursement-pan",
+	} {
+		client, err := NewClient(ClientOptions{SecretKey: "sk_test_123", APIBase: apiBase})
+		if err != nil {
+			t.Fatal(err)
+		}
+		target, err := url.Parse(cardURL)
+		if err != nil || !slices.Contains(client.cardEntryHosts, target.Hostname()) {
+			t.Errorf("api base %q must accept %s, hosts %v", apiBase, cardURL, client.cardEntryHosts)
+		}
+	}
+
+	var requests atomic.Int32
+	client, ticket := cardEntryFixture(t, func(http.ResponseWriter, *http.Request) { requests.Add(1) })
+	client.cardEntryHosts = cardEntryHosts(nil, defaultAPIBase)
+	otherPath := ticket
+	otherPath.CardEntryURL = "https://cards.arcpay.space/v1/other"
+	lookalike := ticket
+	lookalike.CardEntryURL = "https://cards.arcpay.space.example/v1/card-entry/disbursement-pan"
+	for name, tampered := range map[string]CustomerDisbursementCardEntryTicket{"foreign host": ticket, "other path": otherPath, "lookalike": lookalike} {
+		_, err := client.SubmitCustomerDisbursementCard(context.Background(), tampered, []byte(testPAN), RequestOptions{})
+		var apiErr *Error
+		if !errors.As(err, &apiErr) || apiErr.Code != "invalid_card_entry_url" {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	if requests.Load() != 0 {
+		t.Fatalf("the card left the process %d times", requests.Load())
+	}
 }
 
 func TestSubmitCustomerDisbursementCardUsesTicketOnly(t *testing.T) {

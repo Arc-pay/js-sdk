@@ -41,6 +41,10 @@ type ClientOptions struct {
 	Timeout           time.Duration
 	MaxNetworkRetries *int
 	RetryDelay        RetryDelayFunc
+	// CardEntryHosts replaces the hosts SubmitCustomerDisbursementCard may send a
+	// card to. Empty means the card host that matches APIBase: api.<domain> gives
+	// cards.<domain> (dev-api gives dev-cards). Set it only for a custom APIBase.
+	CardEntryHosts []string
 }
 
 type RequestOptions struct {
@@ -59,6 +63,7 @@ type Client struct {
 	timeout           time.Duration
 	maxNetworkRetries int
 	retryDelay        RetryDelayFunc
+	cardEntryHosts    []string
 }
 
 // RetryCount keeps optional retry configuration ergonomic for SDK callers.
@@ -107,6 +112,7 @@ func NewClient(options ClientOptions) (*Client, error) {
 		timeout:           timeout,
 		maxNetworkRetries: maxRetries,
 		retryDelay:        options.RetryDelay,
+		cardEntryHosts:    cardEntryHosts(options.CardEntryHosts, apiBase),
 	}, nil
 }
 

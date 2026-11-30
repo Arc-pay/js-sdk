@@ -774,7 +774,17 @@ Branch on `code`, never on the message. Every one is an `ArcPayError` from the s
 | 409 | `payment_void_not_supported` | the payment is not an authorized card hold | for a pending payment use `cancelPayment` |
 | 409 | `partial_refund_not_supported`, `partial_capture_not_supported`, `payment_already_captured` | see above | |
 
-### Upgrading to 0.2.0: payment list filters
+### Go: payout card entry host
+
+`SubmitCustomerDisbursementCard` sends a card only to the card host of the client's
+API base (`api.<domain>` gives `cards.<domain>`). With a custom API base, set
+`ClientOptions.CardEntryHosts`.
+
+### Upgrading to 0.2.0: type changes and payment list filters
+
+Other TypeScript type changes: `Refund.status` is `succeeded` (never `completed`,
+which the API does not return), `ExecutePaymentResponse.status` includes `timeout`,
+and every `FiscalItem` field is optional.
 
 **Breaking TypeScript and Go type change.** `listPayments` sent filter names the
 API does not accept. `ListPaymentsQuery` now matches `GET /payments`, with one
