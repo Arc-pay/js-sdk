@@ -774,7 +774,7 @@ Branch on `code`, never on the message. Every one is an `ArcPayError` from the s
 | 409 | `payment_void_not_supported` | the payment is not an authorized card hold | for a pending payment use `cancelPayment` |
 | 409 | `partial_refund_not_supported`, `partial_capture_not_supported`, `payment_already_captured` | see above | |
 
-### Upgrading from 0.1.61: payment list filters
+### Upgrading to 0.2.0: payment list filters
 
 **Breaking TypeScript and Go type change.** `listPayments` sent filter names the
 API does not accept. `ListPaymentsQuery` now matches `GET /payments`, with one
