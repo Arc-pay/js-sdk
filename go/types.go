@@ -254,6 +254,11 @@ type WalletInteraction struct {
 	BackURL     string        `json:"back_url,omitempty"`
 	AppDeepLink string        `json:"app_deep_link,omitempty"`
 	Phone       string        `json:"phone,omitempty"`
+	// PaymentMethodData is the payer's input for a method that takes it, for example
+	// {"phone_number": "+233000000000"} for mobile money; use with Action "phone_push".
+	// The fields a method needs are listed in payer_input of the discovery answer.
+	// Personal data: do not log it.
+	PaymentMethodData map[string]string `json:"payment_method_data,omitempty"`
 }
 
 type WalletAction struct {

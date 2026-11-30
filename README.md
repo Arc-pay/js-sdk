@@ -472,14 +472,16 @@ payment, then execute it with `wallet_interaction`. Render the returned
 
 ### Card methods of a provider (Hosted Fields)
 
-When `listAvailablePaymentMethods()` returns `card_entry` for a method (for example `card_direct_az`), pay it like `bank_card`: tokenize the card with Hosted Fields, then call `executePayment()` with `card_token_id` and the buyer fields listed in `card_entry.required_buyer_fields` (`customer_name`, `customer_phone`, `billing`; `customer_email` goes on the payment). Never send `wallet_interaction`. The result is `captured`, `declined` or `pending` with `redirect_url` for 3-D Secure. Missing token: `missing_card_token_id`; missing buyer field: `payment_missing_buyer_field`.
+When `listAvailablePaymentMethods()` returns `card_entry` for a method (for example `card_direct_az`), pay it like `bank_card`: tokenize the card with Hosted Fields, then call `executePayment()` with `card_token_id` and the buyer fields listed in `card_entry.required_buyer_fields` (`customer_name`, `customer_phone`, `billing`; `customer_email` goes on the payment). Never send `wallet_interaction`. The result is `captured`, `declined` or `pending` with `redirect_url` for 3-D Secure. The browser helper `confirmPayment()` runs `bank_card` with a card token only: it cannot set `payment_method`, buyer fields or `payer_country`, and it does not follow `redirect_url`. For these methods call `executePayment()` yourself (see "Provider methods" below) and send the buyer's browser to `redirect_url`. Missing token: `missing_card_token_id`; missing buyer field: `payment_missing_buyer_field`.
 
 ### Methods the payer completes on their phone (mobile money)
 
 When `listAvailablePaymentMethods()` returns `payer_input` for a method, collect those fields on your page and send them in `wallet_interaction.payment_method_data` with `action: "phone_push"`. The response is `pending` with a `phone_push` `wallet_action` and no URL: ask the payer to approve the payment on their phone, then wait for the webhook (or poll `getPayment()`); a payment can stay `pending` for a few minutes.
 
 ```ts
-const method = (await client.listAvailablePaymentMethods()).find((m) => m.method === "airtel_gh");
+const method = (
+  await client.listAvailablePaymentMethods({ environment: "sandbox", currency: "GHS", payer_country: "GH" })
+).find((m) => m.method === "airtel_gh");
 // method.payer_input?.fields -> [{ name: "phone_number", type: "phone", required: true, ... }]
 const result = await client.executePayment(paymentId, {
   payment_method: "airtel_gh",
@@ -592,12 +594,15 @@ show a method for a currency only when it is in that list.
 ```ts
 const methods = await client.listAvailablePaymentMethods({
   environment: "sandbox",
-  currency: "AZN",
+  currency: "EUR",
   payer_country: "AZ",
 });
 
 // A card method of a payment provider (for example card_direct_az) is executed
 // like bank_card: a card token from card-entry, buyer data, no wallet_interaction.
+// It needs return addresses (`capabilities.return_url_policy: "required"`: send
+// `success_url` and `fail_url` on createPayment) and `amount_limits` applies
+// (EUR minimum 50).
 const result = await client.executePayment(
   payment.id,
   {
