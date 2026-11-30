@@ -257,6 +257,14 @@ checkout use `theme: "arcpay-dark"` (or set `colorText`, `colorPlaceholder` and
 when the embedding page and the iframe disagree about the color scheme, browsers
 paint an opaque backdrop behind the iframe.
 
+#### Container height
+
+Every field iframe is `height: 100%` of its mount container (never below `minHeight`).
+Give the container a definite height, for example
+`<div id="card-number" style="height: 46px"></div>`. A container with automatic height, or
+with only `min-height`, makes the browser use the default iframe height of 150px, so the
+field looks several times too tall.
+
 #### Narrow containers and local development
 
 The composite `card` element shrinks its expiry and code columns below 340px so a
