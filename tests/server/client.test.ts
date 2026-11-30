@@ -1537,4 +1537,35 @@ describe("server ArcPayClient", () => {
     expect(init.method).toBe("POST");
     expect(init.headers["Idempotency-Key"]).toBe(CHECKOUT_IDEMPOTENCY_KEY);
   });
+  it("sends payer_country and merchant_inn of a checkout session unchanged", async () => {
+    fetchMock.mockResolvedValue(
+      ok({
+        id: "11111111-1111-1111-1111-111111111111",
+        url: "https://pay.example.test/checkout/11111111-1111-1111-1111-111111111111",
+      }),
+    );
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      apiBase: "https://api.example.test/v1",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    await client.createCheckoutSession(
+      {
+        amount: 1700,
+        currency: "GHS",
+        payment_methods: [{ method: "mtn_momo_ghana", payment_mode: "h2h" }],
+        capture_mode: "one_stage",
+        payer_country: "GH",
+        merchant_inn: "7707083893",
+      },
+      { idempotencyKey: CHECKOUT_IDEMPOTENCY_KEY },
+    );
+
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      payer_country: "GH",
+      merchant_inn: "7707083893",
+    });
+  });
 });
