@@ -402,6 +402,28 @@ type AvailablePaymentMethod struct {
 	MinAmount           *int64      `json:"min_amount,omitempty"`
 	MaxAmount           *int64      `json:"max_amount,omitempty"`
 	SandboxRequirements string      `json:"sandbox_requirements,omitempty"`
+	// Capabilities is what the routes behind the pair can do; nil when the API
+	// has no capability data. A discovery hint, not a guarantee.
+	Capabilities *MethodCapabilities `json:"capabilities,omitempty"`
+}
+
+// MethodCapabilities mirrors the public method-capabilities schema. Every field
+// is optional and empty when unknown (empty is not "none"). The aggregate
+// fields take "all", "some" or "none"; unknown future values must be treated
+// as absent.
+type MethodCapabilities struct {
+	Refund          string `json:"refund,omitempty"`
+	PartialRefund   string `json:"partial_refund,omitempty"`
+	TwoStage        string `json:"two_stage,omitempty"`
+	PartialCapture  string `json:"partial_capture,omitempty"`
+	SaveCard        string `json:"save_card,omitempty"`
+	SavedCardCharge string `json:"saved_card_charge,omitempty"`
+	// Interaction: card_entry, redirect, payer_input, instructions or qr_code.
+	Interaction string `json:"interaction,omitempty"`
+	// ThreeDS: embedded or redirect, for card_entry only.
+	ThreeDS string `json:"three_ds,omitempty"`
+	// ReturnURLPolicy: required, optional or unsupported.
+	ReturnURLPolicy string `json:"return_url_policy,omitempty"`
 }
 
 type CreateLinkRequest struct {

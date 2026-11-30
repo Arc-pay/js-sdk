@@ -450,6 +450,50 @@ export interface AmountLimit {
   amount_step?: number;
 }
 
+/**
+ * Route support of a capability behind a method/mode pair: `all` routes, `some` routes or `none`.
+ * Open union: treat an unknown value as absent.
+ */
+export type CapabilitySupport = "all" | "some" | "none" | (string & {});
+
+/** How the payer completes the payment. Open union: treat an unknown value as absent. */
+export type MethodInteraction =
+  | "card_entry"
+  | "redirect"
+  | "payer_input"
+  | "instructions"
+  | "qr_code"
+  | (string & {});
+
+/** 3-D Secure rendering for `card_entry`. Open union: treat an unknown value as absent. */
+export type MethodThreeDS = "embedded" | "redirect" | (string & {});
+
+/** Whether the payment needs a `return_url`. Open union: treat an unknown value as absent. */
+export type ReturnUrlPolicy = "required" | "optional" | "unsupported" | (string & {});
+
+/**
+ * What the routes behind a method/mode pair can do. Every field is optional and omitted when
+ * unknown (absent is not `none`). A discovery hint: the request is still validated when it is
+ * created, refunded or captured. Aggregates cover the routes matching the discovery filters.
+ */
+export interface MethodCapabilities {
+  /** Refunds of a captured payment. `none` is refused with `refund_not_supported`. */
+  refund?: CapabilitySupport;
+  /** Refund for less than the remainder. `none` is refused with `partial_refund_not_supported`. */
+  partial_refund?: CapabilitySupport;
+  /** `capture_mode` `two_stage`. `none` is refused with `payment_not_routable`, cause `two_stage_not_supported`. */
+  two_stage?: CapabilitySupport;
+  /** Capture for less than authorized. `none` is refused with `partial_capture_not_supported`. */
+  partial_capture?: CapabilitySupport;
+  /** The card can be saved during the payment. */
+  save_card?: CapabilitySupport;
+  /** A saved card can be charged later without the payer. */
+  saved_card_charge?: CapabilitySupport;
+  interaction?: MethodInteraction;
+  three_ds?: MethodThreeDS;
+  return_url_policy?: ReturnUrlPolicy;
+}
+
 export interface AvailablePaymentMethod {
   method: PaymentMethod;
   payment_mode: PaymentFlowMode;
@@ -489,6 +533,8 @@ export interface AvailablePaymentMethod {
   sandbox_requirements?: string;
   /** Present for a card method paid through Hosted Fields (token + buyer fields). */
   card_entry?: CardEntry;
+  /** What the routes behind this pair can do; absent when the API has no capability data. */
+  capabilities?: MethodCapabilities;
 }
 
 export type CardEntryBuyerField =
