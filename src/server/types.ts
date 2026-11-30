@@ -778,6 +778,51 @@ export interface ListAvailablePaymentMethodsQuery {
   payer_country?: string;
 }
 
+export interface PaymentMethodsSummaryMethod {
+  method: PaymentMethod;
+  payment_mode: PaymentFlowMode;
+  display_name: string;
+  is_active: boolean;
+  /** How the payer completes the method; absent when unknown. Fields and limits are in `listAvailablePaymentMethods()`. */
+  interaction?: MethodInteraction;
+}
+
+export interface PaymentMethodsSummaryCurrency {
+  currency: Currency;
+  /** Decimal digits of the minor unit: `amount = price * 10 ** minor_unit_exponent` (GHS 2, XOF 0). Absent for a currency without one. */
+  minor_unit_exponent?: number;
+  methods_count: number;
+  /** Payer countries of the methods restricted to countries, sorted. */
+  countries: { country: string; methods: PaymentMethodsSummaryMethod[] }[];
+  /** Methods that do not restrict the payer country; offer them for every country. */
+  any_country_methods: PaymentMethodsSummaryMethod[];
+}
+
+export type PaymentMethodsSummaryEmptyReason =
+  | "no_methods_configured"
+  | "currency_not_available"
+  | "country_not_available"
+  | "currency_country_mismatch";
+
+/** Answer of `GET /payment-methods/summary`: what the shop can accept. */
+export interface PaymentMethodsSummary {
+  environment: "live" | "sandbox";
+  filter?: { currency?: Currency; payer_country?: string };
+  methods_count: number;
+  currencies: PaymentMethodsSummaryCurrency[];
+  /** Reverse index: what `payer_country=<country>` returns. */
+  countries: { country: string; currencies: Currency[]; methods_count: number }[];
+  /** Configured pairs that cannot be routed now; do not offer them. */
+  inactive_methods: PaymentMethodsSummaryMethod[];
+  /** Present when `methods_count` is 0: why, and what to choose instead. */
+  empty?: {
+    reason: PaymentMethodsSummaryEmptyReason;
+    message: string;
+    available_currencies: Currency[];
+    available_countries: string[];
+  };
+}
+
 export type SubscriptionStatus =
   "trial" | "active" | "past_due" | "paused" | "canceled" | "expired";
 export type SubscriptionPaymentMethod = Extract<PaymentMethod, "bank_card" | "sbp">;
