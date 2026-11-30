@@ -2,6 +2,7 @@ import type {
   AvailablePaymentMethod,
   ExecutePaymentRequest,
   KnownPaymentMethod,
+  MethodCapabilities,
   PaymentMethod,
   WalletAction,
   WalletInteraction,
@@ -45,3 +46,18 @@ const numeric: PaymentMethod = 7;
 const notKnown: KnownPaymentMethod = "pix";
 
 void [needsInput, cardMethod, fromKnown, pix, airtel, available, action, wallet, card, numeric, notKnown];
+
+// Route capabilities: all fields optional, unions open for future server values.
+const caps: Pick<AvailablePaymentMethod, "capabilities"> = {
+  capabilities: {
+    refund: "all",
+    partial_refund: "some",
+    two_stage: "none",
+    interaction: "card_entry",
+    three_ds: "redirect",
+    return_url_policy: "required",
+  },
+};
+const futureCaps: MethodCapabilities = { two_stage: "future_value", interaction: "future_value" };
+const noCaps: AvailablePaymentMethod["capabilities"] = undefined;
+void [caps, futureCaps, noCaps];

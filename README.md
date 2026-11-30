@@ -612,6 +612,36 @@ Wallet and APM methods (`sbp`, `airtel_gh`, ...) keep `wallet_interaction`
 (`WalletExecutePaymentRequest`). `payer_country` is optional on `createPayment`
 and `executePayment`; an execute value replaces the payment's own.
 
+### Route capabilities
+
+Each method from `listAvailablePaymentMethods()` may carry `capabilities`
+(`MethodCapabilities`): `refund`, `partial_refund`, `two_stage`,
+`partial_capture`, `save_card` and `saved_card_charge` are `"all"`, `"some"` or
+`"none"` over the routes that match your `currency` and `payer_country`
+filters; `interaction` (`card_entry`, `redirect`, `payer_input`,
+`instructions`, `qr_code`), `three_ds` (`embedded`, `redirect`) and
+`return_url_policy` (`required`, `optional`, `unsupported`) describe the payer
+step. Every field is optional: absent means unknown, not `none`. The unions
+are open, so treat an unknown future value as absent. `some` for `two_stage`
+and `save_card` means routing picks a supporting route when the request asks
+for it; for refunds and captures it depends on the route that served the
+payment. Capabilities are a hint; the request is still validated.
+
+```ts
+const card = methods.find((m) => m.method === "bank_card");
+const canTwoStage = card?.capabilities?.two_stage !== "none";
+```
+
+A request that needs a capability no route has is refused early, before
+anything is charged, reserved or sent:
+
+| Error | Meaning | Fix |
+| --- | --- | --- |
+| `payment_not_routable`, cause `two_stage_not_supported` | no route takes `capture_mode: "two_stage"` | create the payment with `capture_mode: "one_stage"` |
+| `refund_not_supported` | the route that served the payment cannot refund | refund outside the API with the provider |
+| `partial_refund_not_supported` (409) | the route refunds only in full | refund the full refundable amount |
+| `partial_capture_not_supported` (409) | the route captures only the full authorized amount | capture the full authorized amount, or void |
+
 ### Upgrading to 0.1.61
 
 `CardExecutePaymentRequest` now covers every card method, not only

@@ -684,3 +684,14 @@ func TestWalletActionDecodesParams(t *testing.T) {
 		t.Fatalf("params = %#v", action.Params)
 	}
 }
+
+func TestAvailablePaymentMethodDecodesCapabilities(t *testing.T) {
+	var m AvailablePaymentMethod
+	body := `{"method":"bank_card","payment_mode":"h2h","display_name":"Card","is_active":true,"capabilities":{"refund":"all","two_stage":"none","interaction":"card_entry","three_ds":"redirect","return_url_policy":"required"}}`
+	if err := json.Unmarshal([]byte(body), &m); err != nil {
+		t.Fatal(err)
+	}
+	if m.Capabilities == nil || m.Capabilities.Refund != "all" || m.Capabilities.TwoStage != "none" || m.Capabilities.ReturnURLPolicy != "required" {
+		t.Fatalf("unexpected capabilities %#v", m.Capabilities)
+	}
+}
