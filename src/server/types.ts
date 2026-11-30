@@ -24,7 +24,7 @@ export type KnownPaymentMethod =
 /**
  * Payment method code: 2-64 lowercase letters, digits and `_`, starting with a
  * letter. The nine built-in methods are listed in {@link KnownPaymentMethod};
- * provider catalogs add more (for example "pix" or "airtel_gh") and new codes
+ * payment providers add more (for example "pix" or "airtel_gh") and new codes
  * can appear without an API version change, so code that reads a method from a
  * response or webhook must tolerate unknown values. Send only a method returned
  * by `listAvailablePaymentMethods()` for the same key environment.
@@ -272,9 +272,16 @@ export interface WalletInteraction {
   payment_method_data?: Record<string, string>;
 }
 
+/**
+ * `action` of a returned wallet action: the interaction names plus `bank_transfer` (pay by
+ * transfer: render `params`). Open union: unknown values can appear later, render `params`/`url`
+ * if present and otherwise wait for the webhook.
+ */
+export type WalletActionType = WalletInteractionAction | "bank_transfer" | (string & {});
+
 export interface WalletAction {
   provider: PaymentMethod;
-  action: WalletInteractionAction;
+  action: WalletActionType;
   sdk?: string;
   url?: string;
   qr_url?: string;
@@ -343,7 +350,7 @@ export interface CardExecutePaymentRequest {
   wallet_interaction?: never;
 }
 
-/** Wallet or APM execution (`sbp`, `sberpay`, provider-catalog methods such as `airtel_gh`). */
+/** Wallet or APM execution (`sbp`, `sberpay`, provider methods such as `airtel_gh`). */
 export interface WalletExecutePaymentRequest {
   payment_method: Exclude<PaymentMethod, "bank_card">;
   payment_mode: "h2h";
@@ -381,6 +388,8 @@ export interface BankCardRouteExecutePaymentRequest {
 
 export interface ExecutePaymentResponse {
   payment_id: string;
+  /** The method executed (same code as on the payment). */
+  payment_method?: PaymentMethod;
   status: "authorized" | "captured" | "pending" | "pending_3ds" | "failed" | "declined";
   authorized_amount?: number;
   payment_mode?: PaymentFlowMode;
@@ -613,24 +622,6 @@ export interface PayerInputField {
 
 export interface PayerInput {
   /** `direct`: the payer enters the fields on your page and approves on their device. */
-  customer_action: "direct";
-  fields: PayerInputField[];
-}
-
-export interface PayerInputField {
-  /** The collected value is keyed by this name. */
-  name: string;
-  type: "phone" | "text";
-  required: boolean;
-  label?: string;
-  pattern?: string;
-  min_length?: number;
-  max_length?: number;
-  example?: string;
-}
-
-/** Inputs to collect from the payer before execution. The constraints are advisory. */
-export interface PayerInput {
   customer_action: "direct";
   fields: PayerInputField[];
 }
