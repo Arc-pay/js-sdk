@@ -25,7 +25,9 @@ const (
 	defaultMaxNetworkRetries = 1
 	defaultPollInterval      = 1500 * time.Millisecond
 	defaultPollTimeout       = 60 * time.Second
-	httpStatusServerError    = 500
+	// Cancel waits for the bank before answering.
+	cancelMinTimeout      = 60 * time.Second
+	httpStatusServerError = 500
 )
 
 var idempotencyKeyPattern = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
@@ -253,6 +255,21 @@ func (c *Client) CapturePayment(ctx context.Context, paymentID string, body Capt
 	return out, err
 }
 
+// CancelPayment cancels a payment that has not been captured. Read the result from
+// Payment.Cancellation: while its state is pending the payer may still be charged, so
+// start another payment only when NewAttemptAllowed is true. A captured payment is
+// rejected with payment_already_captured; refund it. Without opts.Timeout the call
+// waits at least 60 seconds.
+func (c *Client) CancelPayment(ctx context.Context, paymentID string, body CancelPaymentRequest, opts IdempotencyOptions) (Payment, error) {
+	var out Payment
+	timeout := opts.Timeout
+	if timeout == 0 {
+		timeout = max(c.timeout, cancelMinTimeout)
+	}
+	err := c.request(ctx, http.MethodPost, "/payments/"+url.PathEscape(paymentID)+"/cancel", body, opts.IdempotencyKey, timeout, &out)
+	return out, err
+}
+
 func (c *Client) VoidPayment(ctx context.Context, paymentID string, body VoidRequest, opts IdempotencyOptions) (Payment, error) {
 	var out Payment
 	err := c.request(ctx, http.MethodPost, "/payments/"+url.PathEscape(paymentID)+"/void", body, opts.IdempotencyKey, opts.Timeout, &out)
@@ -329,6 +346,9 @@ func (c *Client) GetPaymentMethodsSummary(ctx context.Context, query ListAvailab
 }
 
 func (c *Client) CreateLink(ctx context.Context, body CreateLinkRequest, opts IdempotencyOptions) (Link, error) {
+	if err := validateCreateLinkRequest(body); err != nil {
+		return Link{}, err
+	}
 	var out Link
 	err := c.request(ctx, http.MethodPost, "/links", body, opts.IdempotencyKey, opts.Timeout, &out)
 	return out, err
@@ -350,6 +370,21 @@ func (c *Client) CreateCheckoutSession(ctx context.Context, body CreateCheckoutS
 	var out CheckoutSession
 	err := c.request(ctx, http.MethodPost, "/checkout/sessions", body, opts.IdempotencyKey, opts.Timeout, &out)
 	return out, err
+}
+
+// validateCreateLinkRequest applies the contract's amount rules: zero lets the buyer of
+// a one_time or reusable link enter the amount and an invoice link takes it from its
+// items; a recurring link and an invoice link without items need a positive amount.
+func validateCreateLinkRequest(body CreateLinkRequest) error {
+	needsPositive := body.LinkType == "recurring" || (body.LinkType == "invoice" && len(body.Items) == 0)
+	if body.Amount < 0 || (body.Amount == 0 && needsPositive) {
+		message := "amount must be a non-negative integer in minor units"
+		if needsPositive {
+			message = "amount must be positive for a recurring link and for an invoice link without items"
+		}
+		return &Error{Type: ValidationError, Code: "invalid_amount", Message: message, Param: "amount", Retryable: false}
+	}
+	return nil
 }
 
 func validateExecutePaymentRequest(body ExecutePaymentRequest) error {
@@ -388,12 +423,19 @@ func validateExecutePaymentRequest(body ExecutePaymentRequest) error {
 	return nil
 }
 
+// request sends a read or a keyed mutation: every non-GET call needs an Idempotency-Key.
 func (c *Client) request(ctx context.Context, method, path string, body any, idempotencyKey string, timeout time.Duration, out any) error {
 	if method != http.MethodGet {
 		if err := requireIdempotencyKey(idempotencyKey); err != nil {
 			return err
 		}
 	}
+	return c.send(ctx, method, path, body, idempotencyKey, timeout, out)
+}
+
+// send retries only GET requests and requests with an idempotency key; call it directly
+// only for the operations whose contract has no Idempotency-Key.
+func (c *Client) send(ctx context.Context, method, path string, body any, idempotencyKey string, timeout time.Duration, out any) error {
 	safeToRetry := method == http.MethodGet || idempotencyKey != ""
 	bodyBytes, err := encodeRequestBody(body)
 	if err != nil {

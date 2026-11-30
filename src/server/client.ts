@@ -53,7 +53,7 @@ import type {
   CreateCardSetupRequest,
   CreateLinkRequest,
   CreatePaymentRequest,
-  ReceiptItem,
+  FiscalItem,
   CreateRefundRequest,
   ExecutePaymentRequest,
   ExecutePaymentResponse,
@@ -346,13 +346,25 @@ const requireNonNegativeMinorUnits = (value: unknown, param: string): number => 
   return value;
 };
 
-const normalizeCreatePaymentRequest = (body: CreatePaymentRequest): CreatePaymentRequest => {
-  const amount = requirePositiveMinorUnits(body.amount, "amount");
-  const fiscalItems = body.fiscal_items?.map((item, index) => ({
-    ...item,
-    unit_price: requirePositiveMinorUnits(item.unit_price, `fiscal_items.${index}.unit_price`),
-  }));
-  return { ...body, amount, ...(fiscalItems ? { fiscal_items: fiscalItems } : {}) };
+/** Receipt lines are optional in every field; a price that is sent must be zero or more. */
+const requireItemPrices = (
+  items: readonly { unit_price?: number }[] | undefined,
+  field: string,
+): void => {
+  items?.forEach((item, index) => {
+    if (item.unit_price !== undefined) {
+      requireNonNegativeMinorUnits(item.unit_price, `${field}.${index}.unit_price`);
+    }
+  });
+};
+
+/** Body with a positive `amount` and optional fiscal items. */
+const normalizeAmountRequest = <T extends { amount: number; fiscal_items?: FiscalItem[] }>(
+  body: T,
+): T => {
+  requirePositiveMinorUnits(body.amount, "amount");
+  requireItemPrices(body.fiscal_items, "fiscal_items");
+  return body;
 };
 
 const normalizeCaptureRequest = (body: CaptureRequest): CaptureRequest => {
@@ -365,30 +377,16 @@ const normalizeCreateRefundRequest = (body: CreateRefundRequest): CreateRefundRe
   amount: requirePositiveMinorUnits(body.amount, "amount"),
 });
 
-const normalizeChargeSavedCardRequest = (body: ChargeSavedCardRequest): ChargeSavedCardRequest => {
-  const amount = requirePositiveMinorUnits(body.amount, "amount");
-  const fiscalItems = body.fiscal_items?.map((item, index) => ({
-    ...item,
-    unit_price: requirePositiveMinorUnits(item.unit_price, `fiscal_items.${index}.unit_price`),
-  }));
-  return { ...body, amount, ...(fiscalItems ? { fiscal_items: fiscalItems } : {}) };
-};
-
-const requireReceiptItemPrices = (
-  items: ReceiptItem[] | undefined,
-  field: string,
-): void => {
-  items?.forEach((item, index) => {
-    if (item.unit_price !== undefined) {
-      requireNonNegativeMinorUnits(item.unit_price, `${field}.${index}.unit_price`);
-    }
-  });
-};
-
 const normalizeCreateLinkRequest = (body: CreateLinkRequest): CreateLinkRequest => {
-  const amount = requirePositiveMinorUnits(body.amount, "amount");
-  requireReceiptItemPrices(body.items, "items");
-  requireReceiptItemPrices(body.trial_items, "trial_items");
+  // Zero lets the buyer enter the amount (one_time, reusable) or leaves it to the invoice items.
+  const needsPositive =
+    body.link_type === "recurring" || (body.link_type === "invoice" && !body.items?.length);
+  const amount = (needsPositive ? requirePositiveMinorUnits : requireNonNegativeMinorUnits)(
+    body.amount,
+    "amount",
+  );
+  requireItemPrices(body.items, "items");
+  requireItemPrices(body.trial_items, "trial_items");
   const billingConfig =
     body.billing_config?.trial_price === undefined
       ? body.billing_config
@@ -406,17 +404,6 @@ const normalizeCreateLinkRequest = (body: CreateLinkRequest): CreateLinkRequest 
   };
 };
 
-const normalizeCreateCheckoutSessionRequest = (
-  body: CreateCheckoutSessionRequest,
-): CreateCheckoutSessionRequest => {
-  const amount = requirePositiveMinorUnits(body.amount, "amount");
-  const fiscalItems = body.fiscal_items?.map((item, index) => ({
-    ...item,
-    unit_price: requirePositiveMinorUnits(item.unit_price, `fiscal_items.${index}.unit_price`),
-  }));
-  return { ...body, amount, ...(fiscalItems ? { fiscal_items: fiscalItems } : {}) };
-};
-
 const normalizeCreateSubscriptionRequest = (
   body: CreateSubscriptionRequest,
 ): CreateSubscriptionRequest => {
@@ -424,8 +411,8 @@ const normalizeCreateSubscriptionRequest = (
   if (body.billing_trial_price !== undefined) {
     requireNonNegativeMinorUnits(body.billing_trial_price, "billing_trial_price");
   }
-  requireReceiptItemPrices(body.items, "items");
-  requireReceiptItemPrices(body.trial_items, "trial_items");
+  requireItemPrices(body.items, "items");
+  requireItemPrices(body.trial_items, "trial_items");
   return body;
 };
 
@@ -672,7 +659,7 @@ export class ArcPayClient {
     return this.request<Payment>(
       "POST",
       "/payments",
-      normalizeCreatePaymentRequest(body),
+      normalizeAmountRequest(body),
       opts,
       true,
     );
@@ -838,7 +825,7 @@ export class ArcPayClient {
     return this.request<ExecutePaymentResponse>(
       "POST",
       "/payments/saved-card",
-      normalizeChargeSavedCardRequest(body),
+      normalizeAmountRequest(body),
       opts,
       true,
     );
@@ -934,7 +921,7 @@ export class ArcPayClient {
     return this.request<CheckoutSession>(
       "POST",
       "/checkout/sessions",
-      normalizeCreateCheckoutSessionRequest(body),
+      normalizeAmountRequest(body),
       opts,
       true,
     );

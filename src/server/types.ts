@@ -124,6 +124,12 @@ export interface Payment {
   decline_code?: string;
   card_mask?: string;
   card_scheme?: string;
+  /** Issuer country (ISO 3166-1 alpha-2) of a card payment; absent when unknown. */
+  issuer_country?: string;
+  /** Card funding type; absent when unknown. Ignore values you do not know. */
+  card_type?: "debit" | "credit" | "prepaid" | (string & {});
+  /** Browser action still open for a non-terminal payment. */
+  next_action?: PaymentNextAction;
   /** Payer country (ISO 3166-1 alpha-2, upper case) as sent by the merchant or chosen by the payer. Absent when unknown. */
   payer_country?: string;
   redirect_url?: string;
@@ -155,17 +161,34 @@ export interface PaymentList {
   page_size: number;
 }
 
-export type FiscalVatRate = "no_vat" | "vat0" | "vat10" | "vat110" | "vat120" | "vat20";
+/**
+ * VAT rate code. The listed values have autocomplete; the set is open (for example a calculated
+ * rate). A code the routed bank cannot encode leaves the receipt out.
+ */
+export type FiscalVatRate =
+  | "no_vat"
+  | "vat0"
+  | "vat5"
+  | "vat7"
+  | "vat10"
+  | "vat20"
+  | "vat22"
+  | "vat110"
+  | "vat120"
+  | "vat122"
+  | (string & {});
 
+/** Receipt line of a payment, charge or checkout session. Every field is optional: the bank decides what it needs. */
 export interface FiscalItem {
-  name: string;
-  quantity: string;
-  unit_price: number;
-  vat_rate: FiscalVatRate;
-  payment_object: string;
-  payment_method: string;
-  measure: string;
-  item_code: string;
+  name?: string;
+  quantity?: string;
+  /** Price per unit in minor units, zero or more. */
+  unit_price?: number;
+  vat_rate?: FiscalVatRate;
+  payment_object?: string;
+  payment_method?: string;
+  measure?: string;
+  item_code?: string;
 }
 
 /** `auto` (default) uses bank-native split when the terminal supports it, else platform split. */
@@ -261,7 +284,7 @@ export interface Refund {
   payment_id: string;
   amount: number;
   currency: Currency;
-  status: "pending" | "completed" | "failed";
+  status: "pending" | "succeeded" | "failed";
   reason?: string;
   created_at: string;
 }
@@ -405,7 +428,7 @@ export interface ExecutePaymentResponse {
   payment_id: string;
   /** The method executed (same code as on the payment). */
   payment_method?: PaymentMethod;
-  status: "authorized" | "captured" | "pending" | "pending_3ds" | "failed" | "declined";
+  status: "authorized" | "captured" | "pending" | "pending_3ds" | "failed" | "declined" | "timeout";
   authorized_amount?: number;
   payment_mode?: PaymentFlowMode;
   liability_shifted?: boolean;
@@ -439,6 +462,8 @@ export interface PaymentNextAction {
 }
 
 export interface ChargeSavedCardRequest {
+  /** Buyer browser data for 3-D Secure when the buyer is present. */
+  browser_info?: CardBrowserInfo;
   amount: number;
   currency: Currency;
   card_token_id: string;
@@ -580,6 +605,12 @@ export interface AvailablePaymentMethod {
    * there is no conversion and no currency pair. Absent only on an older API.
    */
   supported_currencies?: Currency[];
+  /** Payer-country coverage per supported currency. */
+  currency_coverage?: Array<{
+    currency: Currency;
+    supported_countries: string[];
+    any_country: boolean;
+  }>;
   /**
    * Payer countries (ISO 3166-1 alpha-2, upper case, sorted) served by the country-restricted
    * routes of this pair. Read it together with `any_country`.
@@ -656,6 +687,11 @@ export interface ReceiptItem {
 
 export interface CreateLinkRequest {
   link_type: "one_time" | "reusable" | "invoice" | "recurring";
+  /**
+   * Minor units. `0` lets the buyer of a `one_time` or `reusable` link enter the amount; an
+   * `invoice` link takes it from `items`. A `recurring` link and an `invoice` link without items
+   * need a positive amount.
+   */
   amount: number;
   currency: Currency;
   description?: string;
