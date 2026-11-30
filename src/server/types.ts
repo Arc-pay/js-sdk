@@ -355,6 +355,30 @@ export interface WalletExecutePaymentRequest {
 
 export type ExecutePaymentRequest = CardExecutePaymentRequest | WalletExecutePaymentRequest;
 
+/**
+ * `bank_card` execution when the route may be a provider-hosted page. `card_token_id` is optional:
+ * send it when discovery says the route is `card_entry`, omit it (no card data at all) for a
+ * provider page, which answers `pending` with `redirect_url`. The buyer fields are optional and
+ * required only when the resolved route needs them (`payment_missing_buyer_field`). A missing
+ * token on a route that needs card entry is refused with `missing_card_token_id`.
+ *
+ * Kept outside {@link ExecutePaymentRequest} so code that narrows that union on `card_token_id`
+ * keeps compiling; `executePayment()` accepts both.
+ */
+export interface BankCardRouteExecutePaymentRequest {
+  payment_method: "bank_card";
+  payment_mode: "h2h";
+  /** Only for a `card_entry` route (from a card-entry ticket); omit for a provider page. */
+  card_token_id?: string;
+  browser_info?: CardBrowserInfo;
+  /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
+  payer_country?: string;
+  customer_name?: string;
+  customer_phone?: string;
+  billing?: CardBillingAddress;
+  wallet_interaction?: never;
+}
+
 export interface ExecutePaymentResponse {
   payment_id: string;
   status: "authorized" | "captured" | "pending" | "pending_3ds" | "failed" | "declined";
@@ -465,6 +489,17 @@ export type MethodInteraction =
   | "qr_code"
   | (string & {});
 
+/** Buyer field a route can require. Open union: treat an unknown value as absent. */
+export type PayerFieldName =
+  | "customer_email"
+  | "customer_name"
+  | "customer_phone"
+  | "billing.line1"
+  | "billing.city"
+  | "billing.post_code"
+  | "billing.country"
+  | (string & {});
+
 /** 3-D Secure rendering for `card_entry`. Open union: treat an unknown value as absent. */
 export type MethodThreeDS = "embedded" | "redirect" | (string & {});
 
@@ -490,6 +525,19 @@ export interface MethodCapabilities {
   /** A saved card can be charged later without the payer. */
   saved_card_charge?: CapabilitySupport;
   interaction?: MethodInteraction;
+  /**
+   * Every distinct interaction of the routes matching the discovery filters (`bank_card` can be
+   * `card_entry` on one route and `redirect` on another). Narrow `currency`/`payer_country` to get
+   * the one the payment will use. Unknown values: treat as absent.
+   */
+  interactions?: MethodInteraction[];
+  /**
+   * Whether the buyer fields in `required_payer_fields` are required: `all`, `some` or `none` of the
+   * matching routes. With `some`, send them; routes that do not need them ignore them.
+   */
+  payer_fields?: CapabilitySupport;
+  /** Buyer fields at least one matching route requires. Read together with `payer_fields`. */
+  required_payer_fields?: PayerFieldName[];
   three_ds?: MethodThreeDS;
   return_url_policy?: ReturnUrlPolicy;
 }
