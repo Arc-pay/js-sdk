@@ -15,7 +15,7 @@ const (
 
 // PaymentMethod is an open payment method code: 2-64 lowercase letters, digits
 // and "_", starting with a letter. The constants below are the built-in methods;
-// provider catalogs add more (for example "pix" or "airtel_gh") and new codes can
+// payment providers add more (for example "pix" or "airtel_gh") and new codes can
 // appear without an API version change, so any string is a valid PaymentMethod
 // and responses may carry values without a constant.
 type PaymentMethod string
@@ -355,6 +355,7 @@ type ExecutePaymentResponse struct {
 	PaymentID        string          `json:"payment_id"`
 	Status           PaymentStatus   `json:"status"`
 	AuthorizedAmount *int64          `json:"authorized_amount,omitempty"`
+	PaymentMethod    PaymentMethod   `json:"payment_method,omitempty"` // the executed method
 	PaymentMode      PaymentFlowMode `json:"payment_mode,omitempty"`
 	LiabilityShifted *bool           `json:"liability_shifted,omitempty"`
 	CardTokenID      string          `json:"card_token_id,omitempty"`

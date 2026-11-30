@@ -1,6 +1,7 @@
 import type {
   AvailablePaymentMethod,
   ExecutePaymentRequest,
+  ExecutePaymentResponse,
   KnownPaymentMethod,
   MethodCapabilities,
   PaymentMethod,
@@ -45,7 +46,16 @@ const numeric: PaymentMethod = 7;
 // @ts-expect-error KnownPaymentMethod stays closed to the built-in methods.
 const notKnown: KnownPaymentMethod = "pix";
 
-void [needsInput, cardMethod, fromKnown, pix, airtel, available, action, wallet, card, numeric, notKnown];
+// A bank-transfer method answers `bank_transfer` with render params; the action stays open.
+const transfer: WalletAction = {
+  provider: "bank_transfer_angola",
+  action: "bank_transfer",
+  params: { account_number: "1" },
+};
+const future: WalletAction = { provider: "x_method", action: "something_new" };
+const executed: Pick<ExecutePaymentResponse, "payment_method"> = { payment_method: "card_direct_az" };
+
+void [transfer, future, executed, needsInput, cardMethod, fromKnown, pix, airtel, available, action, wallet, card, numeric, notKnown];
 
 // Route capabilities: all fields optional, unions open for future server values.
 const caps: Pick<AvailablePaymentMethod, "capabilities"> = {

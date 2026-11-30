@@ -71,6 +71,7 @@ export type {
   WalletAction,
   WalletExecutePaymentRequest,
   WalletInteraction,
+  WalletActionType,
   WalletInteractionAction,
   WalletInteractionSurface,
 } from "./types";
