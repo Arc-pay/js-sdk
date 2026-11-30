@@ -722,3 +722,30 @@ func TestBankCardRouteExecutePaymentRequestTokenIsOptional(t *testing.T) {
 		t.Fatalf("expected invalid_payment_mode, got %v", err)
 	}
 }
+
+func TestWalletInteractionCarriesPaymentMethodData(t *testing.T) {
+	body, err := json.Marshal(WalletExecutePaymentRequest{
+		PaymentMethod: PaymentMethod("airtel_gh"),
+		PaymentMode:   H2H,
+		WalletInteraction: WalletInteraction{
+			Provider:          PaymentMethod("airtel_gh"),
+			Surface:           "merchant_web",
+			Action:            "phone_push",
+			PaymentMethodData: map[string]string{"phone_number": "+233000000000"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded struct {
+		WalletInteraction struct {
+			PaymentMethodData map[string]string `json:"payment_method_data"`
+		} `json:"wallet_interaction"`
+	}
+	if err = json.Unmarshal(body, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.WalletInteraction.PaymentMethodData["phone_number"] != "+233000000000" {
+		t.Fatalf("payment_method_data missing from request: %s", body)
+	}
+}

@@ -105,8 +105,30 @@ expectType<Equal<AvailablePaymentMethod["supported_countries"], string[] | undef
 
 const discovery: ListAvailablePaymentMethodsQuery = {
   environment: "sandbox",
-  currency: "AZN",
+  currency: "EUR",
   payer_country: "AZ",
+};
+
+// README "Methods the payer completes on their phone": discovery needs `environment`.
+const readmePhoneMethod = async (client: ArcPayClient, paymentId: string, phone: string) => {
+  const method = (
+    await client.listAvailablePaymentMethods({ environment: "sandbox", currency: "GHS", payer_country: "GH" })
+  ).find((m) => m.method === "airtel_gh");
+  void method?.payer_input?.fields;
+  return client.executePayment(
+    paymentId,
+    {
+      payment_method: "airtel_gh",
+      payment_mode: "h2h",
+      wallet_interaction: {
+        provider: "airtel_gh",
+        surface: "merchant_web",
+        action: "phone_push",
+        payment_method_data: { phone_number: phone },
+      },
+    },
+    { idempotencyKey: "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a41" },
+  );
 };
 type DiscoveryResult = Awaited<ReturnType<ArcPayClient["listAvailablePaymentMethods"]>>;
 expectType<Equal<DiscoveryResult, AvailablePaymentMethod[]>>();
@@ -128,4 +150,5 @@ void [
   create,
   payment,
   discovery,
+  readmePhoneMethod,
 ];
