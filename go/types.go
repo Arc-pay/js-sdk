@@ -1,6 +1,9 @@
 package arcpay
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 type Currency string
 
@@ -304,6 +307,35 @@ type CardExecutePaymentRequest struct {
 
 func (CardExecutePaymentRequest) executePaymentRequest() {}
 
+// BankCardRouteExecutePaymentRequest executes bank_card when the route may be a
+// provider-hosted page. CardTokenID is optional: send it when discovery says the
+// route is card_entry, leave it empty (no card data at all) for a provider page,
+// which answers pending with RedirectURL. Buyer fields are required only when the
+// resolved route needs them (payment_missing_buyer_field). PaymentMethod is always
+// bank_card; the field is not part of the struct.
+type BankCardRouteExecutePaymentRequest struct {
+	PaymentMode  PaymentFlowMode  `json:"payment_mode"`
+	CardTokenID  string           `json:"card_token_id,omitempty"`
+	BrowserInfo  *CardBrowserInfo `json:"browser_info,omitempty"`
+	PayerCountry string           `json:"payer_country,omitempty"`
+	CustomerName string           `json:"customer_name,omitempty"`
+	// CustomerPhone overrides the payment's customer phone.
+	CustomerPhone string              `json:"customer_phone,omitempty"`
+	Billing       *CardBillingAddress `json:"billing,omitempty"`
+}
+
+func (BankCardRouteExecutePaymentRequest) executePaymentRequest() {}
+
+// MarshalJSON adds payment_method=bank_card.
+func (r BankCardRouteExecutePaymentRequest) MarshalJSON() ([]byte, error) {
+	type plain BankCardRouteExecutePaymentRequest
+	return json.Marshal(struct {
+		plain
+
+		PaymentMethod PaymentMethod `json:"payment_method"`
+	}{PaymentMethod: BankCard, plain: plain(r)})
+}
+
 type WalletExecutePaymentRequest struct {
 	PaymentMethod     PaymentMethod     `json:"payment_method"`
 	PaymentMode       PaymentFlowMode   `json:"payment_mode"`
@@ -422,6 +454,15 @@ type MethodCapabilities struct {
 	Interaction string `json:"interaction,omitempty"`
 	// ThreeDS: embedded or redirect, for card_entry only.
 	ThreeDS string `json:"three_ds,omitempty"`
+	// Interactions lists every distinct interaction of the routes matching the
+	// discovery filters; narrow currency/payer_country to get the one a payment uses.
+	Interactions []string `json:"interactions,omitempty"`
+	// PayerFields: all, some or none of the matching routes need RequiredPayerFields.
+	PayerFields string `json:"payer_fields,omitempty"`
+	// RequiredPayerFields are buyer fields at least one matching route requires
+	// (customer_email, customer_name, customer_phone, billing.line1, billing.city,
+	// billing.post_code, billing.country). Unknown values must be ignored.
+	RequiredPayerFields []string `json:"required_payer_fields,omitempty"`
 	// ReturnURLPolicy: required, optional or unsupported.
 	ReturnURLPolicy string `json:"return_url_policy,omitempty"`
 }

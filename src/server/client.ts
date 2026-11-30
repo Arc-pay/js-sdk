@@ -42,6 +42,7 @@ import { isIdempotencyKey } from "../core/idempotency";
 import type {
   AvailablePaymentMethod,
   CancelPaymentRequest,
+  BankCardRouteExecutePaymentRequest,
   CardExecutePaymentRequest,
   WalletExecutePaymentRequest,
   CaptureRequest,
@@ -251,7 +252,9 @@ const requireIdempotencyKey = (opts: RequestOptionsWithOptionalIdempotency): str
   return opts.idempotencyKey;
 };
 
-const normalizeExecutePaymentRequest = (body: ExecutePaymentRequest): ExecutePaymentRequest => {
+type ExecutePaymentInput = ExecutePaymentRequest | BankCardRouteExecutePaymentRequest;
+
+const normalizeExecutePaymentRequest = (body: ExecutePaymentInput): ExecutePaymentInput => {
   if (!body || !body.payment_method) {
     throw new ArcPayError({
       type: "validation_error",
@@ -267,7 +270,10 @@ const normalizeExecutePaymentRequest = (body: ExecutePaymentRequest): ExecutePay
   const isCard =
     body.payment_method === "bank_card" ||
     (wallet.wallet_interaction === undefined && card.card_token_id !== undefined);
-  if (isCard && !card.card_token_id) {
+  // A bank_card route can be a provider page: an omitted token is the server's decision
+  // (`missing_card_token_id` when the resolved route needs card entry); an empty one is a bug.
+  const tokenless = body.payment_method === "bank_card" && card.card_token_id === undefined;
+  if (isCard && !tokenless && !card.card_token_id) {
     throw new ArcPayError({
       type: "validation_error",
       code: "missing_card_token_id",
@@ -834,12 +840,12 @@ export class ArcPayClient {
 
   async executePayment(
     paymentId: string,
-    body: ExecutePaymentRequest,
+    body: ExecutePaymentInput,
     opts: IdempotencyOptions,
   ): Promise<ExecutePaymentResponse>;
   async executePayment(
     paymentId: string,
-    body: ExecutePaymentRequest,
+    body: ExecutePaymentInput,
     opts: RequestOptionsInput,
   ): Promise<ExecutePaymentResponse> {
     const requestBody = normalizeExecutePaymentRequest(body);

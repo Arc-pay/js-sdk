@@ -638,9 +638,61 @@ anything is charged, reserved or sent:
 | Error | Meaning | Fix |
 | --- | --- | --- |
 | `payment_not_routable`, cause `two_stage_not_supported` | no route takes `capture_mode: "two_stage"` | create the payment with `capture_mode: "one_stage"` |
+| `payment_not_routable`, cause `payer_country_required` | the `bank_card` route is a local provider route and the payment has no payer country | send `payer_country` (ISO alpha-2) on `createPayment` or `executePayment` |
+| `payment_not_routable`, cause `card_entry_not_supported` | `card_token_id` was sent but the available routes are redirect-only | execute without `card_token_id` (provider page), or use another method |
 | `refund_not_supported` | the route that served the payment cannot refund | refund outside the API with the provider |
 | `partial_refund_not_supported` (409) | the route refunds only in full | refund the full refundable amount |
 | `partial_capture_not_supported` (409) | the route captures only the full authorized amount | capture the full authorized amount, or void |
+
+### bank_card routes: card entry vs provider page
+
+One `bank_card` entry can be served by different routes: card entry (Hosted Fields
+card token) or a provider-hosted page (no card data, `redirect_url`). Read the
+discovery of the payment's own `currency` and `payer_country`:
+
+```ts
+const methods = await client.listAvailablePaymentMethods({
+  environment: "live",
+  currency: "EUR",
+  payer_country: "AZ",
+});
+const caps = methods.find((m) => m.method === "bank_card")?.capabilities;
+```
+
+- `interactions` lists every interaction of the routes that match the filters
+  (`card_entry`, `redirect`, ...); `interaction` is set only when they all agree.
+  Without filters it can list both. Narrowing by `currency` and `payer_country`
+  gives the single route the payment will use (`payer_fields` turns from `some`
+  into `all` or `none`). Open unions: ignore unknown values.
+- `payer_fields` (`all`, `some`, `none`) and `required_payer_fields`
+  (`customer_email`, `customer_name`, `customer_phone`, `billing.line1`,
+  `billing.city`, `billing.post_code`, `billing.country`) say which buyer fields
+  a route needs. With `some` send them anyway: routes that do not need them ignore
+  them. `customer_email` goes on `createPayment`; the others on `executePayment`.
+  A missing field on a route that needs it is `payment_missing_buyer_field`,
+  refused before anything is reserved.
+- `card_entry`: tokenize with Hosted Fields and send `card_token_id`.
+- `redirect`: send no `card_token_id` and no card data. The answer is
+  `status: "pending"` with `redirect_url`; send the buyer's browser there exactly
+  as returned. The final state comes by webhook and `getPayment()`.
+
+```ts
+// Provider page: no token. BankCardRouteExecutePaymentRequest has an optional card_token_id.
+const result = await client.executePayment(
+  paymentId,
+  { payment_method: "bank_card", payment_mode: "h2h", customer_name, customer_phone, billing },
+  { idempotencyKey },
+);
+if (result.status === "pending" && result.redirect_url) redirectBuyer(result.redirect_url);
+```
+
+`BankCardRouteExecutePaymentRequest` (Go: `BankCardRouteExecutePaymentRequest`)
+is accepted by `executePayment()` next to `ExecutePaymentRequest`; the exported
+`ExecutePaymentRequest` union is unchanged, so code that narrows it on
+`card_token_id` keeps compiling. A tokenless request on a route that needs card
+entry is refused with `missing_card_token_id`; a token on a redirect-only route
+with `payment_not_routable`, cause `card_entry_not_supported`. A route that needs a
+payer country refuses a payment without one with cause `payer_country_required`.
 
 ### Upgrading to 0.1.61
 

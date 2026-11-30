@@ -343,6 +343,10 @@ func validateExecutePaymentRequest(body ExecutePaymentRequest) error {
 		if request.PaymentMode != H2H {
 			return &Error{Type: ValidationError, Code: "invalid_payment_mode", Message: "payment_mode must be h2h for executePayment", Retryable: false}
 		}
+	case BankCardRouteExecutePaymentRequest:
+		if request.PaymentMode != H2H {
+			return &Error{Type: ValidationError, Code: "invalid_payment_mode", Message: "payment_mode must be h2h for executePayment", Retryable: false}
+		}
 	case WalletExecutePaymentRequest:
 		if request.PaymentMethod == "" {
 			return &Error{Type: ValidationError, Code: "invalid_request", Message: "payment_method is required", Retryable: false}

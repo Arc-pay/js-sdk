@@ -62,6 +62,7 @@ export type {
 export type {
   CardBillingAddress,
   CardBrowserInfo,
+  BankCardRouteExecutePaymentRequest,
   CardExecutePaymentRequest,
   AmountLimit,
   PaymentPendingAction,

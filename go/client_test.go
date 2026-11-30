@@ -687,11 +687,38 @@ func TestWalletActionDecodesParams(t *testing.T) {
 
 func TestAvailablePaymentMethodDecodesCapabilities(t *testing.T) {
 	var m AvailablePaymentMethod
-	body := `{"method":"bank_card","payment_mode":"h2h","display_name":"Card","is_active":true,"capabilities":{"refund":"all","two_stage":"none","interaction":"card_entry","three_ds":"redirect","return_url_policy":"required"}}`
+	body := `{"method":"bank_card","payment_mode":"h2h","display_name":"Card","is_active":true,"capabilities":{"refund":"all","two_stage":"none","interaction":"card_entry","interactions":["card_entry","redirect"],"payer_fields":"some","required_payer_fields":["customer_name","billing.line1"],"three_ds":"redirect","return_url_policy":"required"}}`
 	if err := json.Unmarshal([]byte(body), &m); err != nil {
 		t.Fatal(err)
 	}
-	if m.Capabilities == nil || m.Capabilities.Refund != "all" || m.Capabilities.TwoStage != "none" || m.Capabilities.ReturnURLPolicy != "required" {
+	if m.Capabilities == nil || m.Capabilities.Refund != "all" || m.Capabilities.TwoStage != "none" || m.Capabilities.ReturnURLPolicy != "required" ||
+		len(m.Capabilities.Interactions) != 2 || m.Capabilities.PayerFields != "some" || len(m.Capabilities.RequiredPayerFields) != 2 {
 		t.Fatalf("unexpected capabilities %#v", m.Capabilities)
+	}
+}
+
+func TestBankCardRouteExecutePaymentRequestTokenIsOptional(t *testing.T) {
+	raw, err := json.Marshal(BankCardRouteExecutePaymentRequest{PaymentMode: H2H, CustomerName: "A B"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err = json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["payment_method"] != "bank_card" || got["payment_mode"] != "h2h" || got["customer_name"] != "A B" {
+		t.Fatalf("unexpected body %s", raw)
+	}
+	if _, ok := got["card_token_id"]; ok {
+		t.Fatalf("tokenless request must omit card_token_id: %s", raw)
+	}
+	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.ExecutePayment(context.Background(), "pay_1", BankCardRouteExecutePaymentRequest{}, IdempotencyOptions{IdempotencyKey: testIdempotencyKey})
+	var apiErr *Error
+	if !AsError(err, &apiErr) || apiErr.Code != "invalid_payment_mode" {
+		t.Fatalf("expected invalid_payment_mode, got %v", err)
 	}
 }

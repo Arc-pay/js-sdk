@@ -1382,6 +1382,33 @@ describe("server ArcPayClient", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("sends a tokenless bank_card execute (provider page) and still rejects an empty token", async () => {
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+    await expect(
+      client.executePayment(
+        "pay_1",
+        { payment_method: "bank_card", payment_mode: "h2h", card_token_id: "" },
+        { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
+      ),
+    ).rejects.toMatchObject({ code: "missing_card_token_id" });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValue(
+      ok({ payment_id: "pay_1", status: "pending", redirect_url: "https://pay.example/hosted" }),
+    );
+    const result = await client.executePayment(
+      "pay_1",
+      { payment_method: "bank_card", payment_mode: "h2h", customer_name: "A B" },
+      { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
+    );
+    expect(result.redirect_url).toBe("https://pay.example/hosted");
+    const [, init] = fetchMock.mock.calls[0] as [string, { body: string }];
+    expect(JSON.parse(init.body)).toEqual({ payment_method: "bank_card", payment_mode: "h2h", customer_name: "A B" });
+  });
+
   it("serializes currency and payer_country on payment method discovery", async () => {
     fetchMock.mockImplementation(async () =>
       ok([
