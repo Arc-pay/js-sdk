@@ -491,7 +491,6 @@ const execution = await client.executePayment(
   payment.id,
   {
     payment_method: "sbp",
-    payment_mode: "h2h",
     wallet_interaction: {
       provider: "sbp",
       surface: "merchant_web",
@@ -632,7 +631,6 @@ const result = await client.executePayment(
   payment.id,
   {
     payment_method: "card_direct_az",
-    payment_mode: "h2h",
     card_token_id: cardTokenId,
     customer_name: "Aysel Mammadova",
     customer_phone: "+994501234567",
@@ -654,7 +652,6 @@ const method = (await client.listAvailablePaymentMethods({ environment: "sandbox
 // method.payer_input?.fields -> [{ name: "phone_number", type: "phone", required: true, ... }]
 const result = await client.executePayment(paymentId, {
   payment_method: "airtel_gh",
-  payment_mode: "h2h",
   wallet_interaction: {
     provider: "airtel_gh",
     surface: "merchant_web",
@@ -740,7 +737,7 @@ const caps = methods.find((m) => m.method === "bank_card")?.capabilities;
 // Provider page: no token. BankCardRouteExecutePaymentRequest has an optional card_token_id.
 const result = await client.executePayment(
   paymentId,
-  { payment_method: "bank_card", payment_mode: "h2h", customer_name, customer_phone, billing },
+  { payment_method: "bank_card", customer_name, customer_phone, billing },
   { idempotencyKey },
 );
 if (result.status === "pending" && result.redirect_url) redirectBuyer(result.redirect_url);
@@ -753,6 +750,23 @@ is accepted by `executePayment()` next to `ExecutePaymentRequest`; the exported
 entry is refused with `missing_card_token_id`; a token on a redirect-only route
 with `payment_not_routable`, cause `card_entry_not_supported`. A route that needs a
 payer country refuses a payment without one with cause `payer_country_required`.
+
+### Payment mode and bank pages
+
+There are no payment modes. `payment_mode` is deprecated: leave it out of execute,
+payment link and checkout session requests. Responses still carry
+`payment_mode: "h2h"`, with one entry per method. The SDK fills `h2h` into a
+request that omits it, so it also works with an API that still requires the field.
+
+Arc Pay does not offer a bank-hosted card page as a choice. Take card payments
+with the direct (H2H) API, Hosted Fields or the Arc Pay hosted payment page. A
+provider-page `bank_card` route (above) is decided by routing, not by the request.
+
+An execute response or payment may carry the read-only `bank_page_url`: a page of
+the bank for the still unpaid order, present only when the bank returned one (for
+example some SBP and SberPay orders). It is informational, never present for
+direct card payments and never a 3-D Secure page; do not replace `wallet_action`,
+`redirect_url` or `next_action` with it.
 
 ### Error codes for payment methods
 
@@ -779,6 +793,16 @@ Branch on `code`, never on the message. Every one is an `ArcPayError` from the s
 `SubmitCustomerDisbursementCard` sends a card only to the card host of the client's
 API base (`api.<domain>` gives `cards.<domain>`). With a custom API base, set
 `ClientOptions.CardEntryHosts`.
+
+### Upgrading to 0.2.1: payment mode removal
+
+`payment_mode` is optional in `CardExecutePaymentRequest`,
+`BankCardRouteExecutePaymentRequest`, `WalletExecutePaymentRequest` and in the
+`payment_methods` of payment link and checkout session requests; existing code
+that sends it keeps working. `executePayment()` still refuses any value other
+than `h2h` with `invalid_payment_mode`. `PaymentFlowMode` (Go: `H2H`,
+`Redirect`) is deprecated. `Payment` and `ExecutePaymentResponse` gain
+`bank_page_url` (Go: `BankPageURL`).
 
 ### Upgrading from 0.1.61: payment list filters
 

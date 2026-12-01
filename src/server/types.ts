@@ -32,6 +32,10 @@ export type KnownPaymentMethod =
 export type PaymentMethod = KnownPaymentMethod | (string & {});
 
 export type CaptureMode = "one_stage" | "two_stage";
+/**
+ * @deprecated Payment modes no longer exist. Responses always carry `h2h`; payment link and
+ * checkout session requests accept either value and ignore it.
+ */
 export type PaymentFlowMode = "h2h" | "redirect";
 export type Locale = "ru" | "en";
 
@@ -133,6 +137,13 @@ export interface Payment {
   /** Payer country (ISO 3166-1 alpha-2, upper case) as sent by the merchant or chosen by the payer. Absent when unknown. */
   payer_country?: string;
   redirect_url?: string;
+  /**
+   * Read-only and informational: a payment page hosted by the bank for the unpaid order, present
+   * only when the bank returned one while the payment was executed. Never present for direct card
+   * payments and never a 3-D Secure page. A visit to it is not proof of payment.
+   */
+  bank_page_url?: string;
+  /** @deprecated Always `h2h` once the payment has been executed, absent before that. */
   payment_mode?: PaymentFlowMode;
   capture_mode?: CaptureMode;
   preparation_error?: PaymentPreparationError;
@@ -372,7 +383,8 @@ export interface CardExecutePaymentRequest {
   /** `bank_card` or a provider card method returned by `listAvailablePaymentMethods()`. */
   payment_method: PaymentMethod;
   card_token_id: string;
-  payment_mode: "h2h";
+  /** @deprecated Omit it. The only accepted value is `h2h`. */
+  payment_mode?: "h2h";
   browser_info?: CardBrowserInfo;
   /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
   payer_country?: string;
@@ -391,7 +403,8 @@ export interface CardExecutePaymentRequest {
 /** Wallet or APM execution (`sbp`, `sberpay`, provider methods such as `airtel_gh`). */
 export interface WalletExecutePaymentRequest {
   payment_method: Exclude<PaymentMethod, "bank_card">;
-  payment_mode: "h2h";
+  /** @deprecated Omit it. The only accepted value is `h2h`. */
+  payment_mode?: "h2h";
   wallet_interaction: WalletInteraction;
   /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
   payer_country?: string;
@@ -412,7 +425,8 @@ export type ExecutePaymentRequest = CardExecutePaymentRequest | WalletExecutePay
  */
 export interface BankCardRouteExecutePaymentRequest {
   payment_method: "bank_card";
-  payment_mode: "h2h";
+  /** @deprecated Omit it. The only accepted value is `h2h`. */
+  payment_mode?: "h2h";
   /** Only for a `card_entry` route (from a card-entry ticket); omit for a provider page. */
   card_token_id?: string;
   browser_info?: CardBrowserInfo;
@@ -430,6 +444,7 @@ export interface ExecutePaymentResponse {
   payment_method?: PaymentMethod;
   status: "authorized" | "captured" | "pending" | "pending_3ds" | "failed" | "declined" | "timeout";
   authorized_amount?: number;
+  /** @deprecated Always `h2h`. */
   payment_mode?: PaymentFlowMode;
   liability_shifted?: boolean;
   card_token_id?: string;
@@ -439,6 +454,13 @@ export interface ExecutePaymentResponse {
    * returned and only for this payment. A visit to it is not proof of payment.
    */
   redirect_url?: string;
+  /**
+   * Read-only and informational: a payment page hosted by the bank for this still unpaid order,
+   * present only when the bank returned one with this result (for example some SBP and SberPay
+   * orders). Never present for direct card payments and never a 3-D Secure page. The buyer is not
+   * expected to be redirected to it: follow `wallet_action`, `redirect_url` and `next_action`.
+   */
+  bank_page_url?: string;
   wallet_action?: WalletAction;
   next_action?: PaymentNextAction;
   decline_code?: string;
@@ -593,13 +615,14 @@ export interface MethodCapabilities {
 
 export interface AvailablePaymentMethod {
   method: PaymentMethod;
+  /** @deprecated Always `h2h`; each method appears once. */
   payment_mode: PaymentFlowMode;
   display_name: string;
   is_active: boolean;
   unavailable_reason?: string;
   icon_url?: string;
   /**
-   * Currencies this pair can be paid in right now (sorted). Computed from the routes that can run
+   * Currencies this method can be paid in right now (sorted). Computed from the routes that can run
    * at this moment, not a merchant setting; `[]` when `is_active` is `false`. A payment in a
    * currency outside the list is refused with `currency_not_allowed`. It is the payment currency:
    * there is no conversion and no currency pair. Absent only on an older API.
@@ -613,11 +636,11 @@ export interface AvailablePaymentMethod {
   }>;
   /**
    * Payer countries (ISO 3166-1 alpha-2, upper case, sorted) served by the country-restricted
-   * routes of this pair. Read it together with `any_country`.
+   * routes of this method. Read it together with `any_country`.
    */
   supported_countries?: string[];
   /**
-   * `true` when a route of this pair has no payer-country restriction. `false` with a non-empty
+   * `true` when a route of this method has no payer-country restriction. `false` with a non-empty
    * `supported_countries` means only those countries are served. Both absent: coverage unknown.
    */
   any_country?: boolean;
@@ -636,7 +659,7 @@ export interface AvailablePaymentMethod {
   sandbox_requirements?: string;
   /** Present for a card method paid through Hosted Fields (token + buyer fields). */
   card_entry?: CardEntry;
-  /** What the routes behind this pair can do; absent when the API has no capability data. */
+  /** What the routes behind this method can do; absent when the API has no capability data. */
   capabilities?: MethodCapabilities;
 }
 
@@ -711,7 +734,8 @@ export interface CreateLinkRequest {
   locale?: Locale;
   payment_methods: {
     method: PaymentMethod;
-    payment_mode: PaymentFlowMode;
+    /** @deprecated Ignored by the API; omit it. */
+    payment_mode?: PaymentFlowMode;
   }[];
   /**
    * Receipt lines. An invoice link takes its amount from them, so each of its items needs a
@@ -752,6 +776,7 @@ export interface Link {
   external_order_id?: string;
   payment_methods: {
     method: PaymentMethod;
+    /** @deprecated Always `h2h`. */
     payment_mode: PaymentFlowMode;
     display_name?: string;
   }[];
@@ -786,7 +811,8 @@ export interface CreateCheckoutSessionRequest {
   description?: string;
   payment_methods: {
     method: PaymentMethod;
-    payment_mode: PaymentFlowMode;
+    /** @deprecated Ignored by the API; omit it. */
+    payment_mode?: PaymentFlowMode;
   }[];
   capture_mode: CaptureMode;
   success_url?: string;
@@ -849,6 +875,7 @@ export interface ListAvailablePaymentMethodsQuery {
 
 export interface PaymentMethodsSummaryMethod {
   method: PaymentMethod;
+  /** @deprecated Always `h2h`. */
   payment_mode: PaymentFlowMode;
   display_name: string;
   is_active: boolean;

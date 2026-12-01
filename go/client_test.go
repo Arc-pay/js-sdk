@@ -323,7 +323,7 @@ func TestCreatePaymentDoesNotRetryArcPayTimeoutResponse(t *testing.T) {
 	}
 }
 
-func TestExecutePaymentRequiresH2HMode(t *testing.T) {
+func TestExecutePaymentRefusesNonH2HMode(t *testing.T) {
 	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123"})
 	if err != nil {
 		t.Fatal(err)
@@ -331,6 +331,7 @@ func TestExecutePaymentRequiresH2HMode(t *testing.T) {
 	_, err = client.ExecutePayment(context.Background(), "pay_1", CardExecutePaymentRequest{
 		PaymentMethod: BankCard,
 		CardTokenID:   "tok_1",
+		PaymentMode:   Redirect,
 	}, IdempotencyOptions{IdempotencyKey: testIdempotencyKey})
 	var apiErr *Error
 	if !AsError(err, &apiErr) {
@@ -338,6 +339,35 @@ func TestExecutePaymentRequiresH2HMode(t *testing.T) {
 	}
 	if apiErr.Code != "invalid_payment_mode" {
 		t.Fatalf("code = %q", apiErr.Code)
+	}
+}
+
+func TestOmittedPaymentModeIsSentAsH2H(t *testing.T) {
+	client, requests := recordingClient(t, http.StatusOK, `{"payment_id":"pay_1","status":"pending","payment_mode":"h2h","bank_page_url":"https://bank.example/page"}`)
+	key := IdempotencyOptions{IdempotencyKey: testIdempotencyKey}
+	response, err := client.ExecutePayment(context.Background(), "pay_1", CardExecutePaymentRequest{PaymentMethod: BankCard, CardTokenID: "tok_1"}, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.BankPageURL != "https://bank.example/page" {
+		t.Fatalf("bank_page_url = %q", response.BankPageURL)
+	}
+	methods := []LinkPaymentMethod{{Method: BankCard}, {Method: SBP, PaymentMode: Redirect}}
+	if _, err = client.CreateCheckoutSession(context.Background(), CreateCheckoutSessionRequest{Amount: 100, Currency: RUB, CaptureMode: OneStage, PaymentMethods: methods}, key); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = client.CreateLink(context.Background(), CreateLinkRequest{LinkType: "one_time", Amount: 100, Currency: RUB, CaptureMode: OneStage, PaymentMethods: methods}, key); err != nil {
+		t.Fatal(err)
+	}
+	assertJSONBody(t, (*requests)[0].body, `{"payment_method":"bank_card","card_token_id":"tok_1","payment_mode":"h2h"}`)
+	const sentMethods = `"payment_methods":[{"method":"bank_card","payment_mode":"h2h"},{"method":"sbp","payment_mode":"redirect"}]`
+	for _, request := range (*requests)[1:] {
+		if !strings.Contains(request.body, sentMethods) {
+			t.Fatalf("body = %s, want %s", request.body, sentMethods)
+		}
+	}
+	if methods[0].PaymentMode != "" {
+		t.Fatalf("caller's slice was modified: %+v", methods)
 	}
 }
 
@@ -767,7 +797,7 @@ func TestBankCardRouteExecutePaymentRequestTokenIsOptional(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = client.ExecutePayment(context.Background(), "pay_1", BankCardRouteExecutePaymentRequest{}, IdempotencyOptions{IdempotencyKey: testIdempotencyKey})
+	_, err = client.ExecutePayment(context.Background(), "pay_1", BankCardRouteExecutePaymentRequest{PaymentMode: Redirect}, IdempotencyOptions{IdempotencyKey: testIdempotencyKey})
 	var apiErr *Error
 	if !AsError(err, &apiErr) || apiErr.Code != "invalid_payment_mode" {
 		t.Fatalf("expected invalid_payment_mode, got %v", err)
