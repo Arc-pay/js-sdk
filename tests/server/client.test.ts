@@ -1545,7 +1545,49 @@ describe("server ArcPayClient", () => {
     expect(methods[0]?.payer_input?.fields[0]?.name).toBe("phone");
   });
 
-  it("rejects executePayment requests without explicit h2h payment_mode", async () => {
+  it("sends h2h for an omitted payment_mode on execute, links and checkout sessions", async () => {
+    fetchMock.mockImplementation(async () =>
+      ok({ payment_id: "pay_1", status: "pending", bank_page_url: "https://bank.example/page" }),
+    );
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+    const methods = [{ method: "bank_card" }, { method: "sbp", payment_mode: "redirect" as const }];
+
+    const executed = await client.executePayment(
+      "pay_1",
+      { payment_method: "bank_card", card_token_id: "tok_1" },
+      { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
+    );
+    await client.createCheckoutSession(
+      { amount: 100, currency: "RUB", capture_mode: "one_stage", payment_methods: methods },
+      { idempotencyKey: CHECKOUT_IDEMPOTENCY_KEY },
+    );
+    await client.createLink(
+      {
+        link_type: "one_time",
+        amount: 100,
+        currency: "RUB",
+        capture_mode: "one_stage",
+        payment_methods: methods,
+      },
+      { idempotencyKey: CHECKOUT_IDEMPOTENCY_KEY },
+    );
+
+    expect(executed.bank_page_url).toBe("https://bank.example/page");
+    const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body));
+    expect(bodies[0].payment_mode).toBe("h2h");
+    for (const body of bodies.slice(1)) {
+      expect(body.payment_methods).toEqual([
+        { method: "bank_card", payment_mode: "h2h" },
+        { method: "sbp", payment_mode: "redirect" },
+      ]);
+    }
+    expect(methods[0]).toEqual({ method: "bank_card" });
+  });
+
+  it("rejects executePayment requests with a payment_mode other than h2h", async () => {
     const client = new ArcPayClient({
       secretKey: "sk_test_x",
       fetch: fetchMock as unknown as typeof fetch,
@@ -1558,6 +1600,7 @@ describe("server ArcPayClient", () => {
           payment_method: "bank_card",
           card_token_id: "tok_1",
           browser_info: {},
+          payment_mode: "redirect",
         } as never,
         { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
       ),
