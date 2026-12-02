@@ -106,6 +106,14 @@ export interface PaymentPendingAction {
   hint?: string;
 }
 
+export interface PaymentWarning {
+  /** `callback_url_not_approved`: webhooks to this host will not be delivered until it is approved. Ignore unknown codes. */
+  code: "callback_url_not_approved" | (string & {});
+  /** Request field the warning is about, for example `callback_url`. */
+  field?: string;
+  message: string;
+}
+
 export interface Payment {
   id: string;
   amount: number;
@@ -169,6 +177,11 @@ export interface Payment {
    * order only when this is `true`.
    */
   new_attempt_allowed?: boolean;
+  /**
+   * Non-fatal notes about the request, returned only by create. The payment is created
+   * regardless; absence of a warning does not prove the request is fine.
+   */
+  warnings?: PaymentWarning[];
   created_at: string;
   updated_at: string;
   metadata?: Record<string, string>;
