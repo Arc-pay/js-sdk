@@ -135,11 +135,6 @@ export interface CreateCustomerDisbursementRequest {
   sender_profile?: PayoutPartyProfile;
 }
 
-export interface TokenizeCustomerDisbursementCardRequest {
-  pan: string;
-  customer_reference?: string;
-}
-
 export interface TokenizeCustomerDisbursementCardResponse {
   /** Confirmed token owner for customer-scoped deletion; older deployments may omit it. */
   customer_reference?: string;
