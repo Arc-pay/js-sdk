@@ -292,15 +292,6 @@ func serverOperations() []operation {
 			},
 		},
 		{
-			name: "deprecated tokenize", method: http.MethodPost, path: "/customer-disbursements/tokenize",
-			body: `{"pan":"4111111111111111","customer_reference":"r"}`,
-			call: func(ctx context.Context, c *Client) error {
-				return discard(c.TokenizeCustomerDisbursementCard(ctx, TokenizeCustomerDisbursementCardRequest{
-					PAN: "4111111111111111", CustomerReference: "r",
-				}, none))
-			},
-		},
-		{
 			name: "list transfer cards", method: http.MethodGet, path: "/customer-transfer-cards", query: "customer_reference=rec+1",
 			call: func(ctx context.Context, c *Client) error {
 				return discard(c.ListCustomerTransferCards(ctx, recipient, none))

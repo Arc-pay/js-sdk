@@ -305,6 +305,11 @@ open for hours. Create another payment for the same order only when
 `new_attempt_allowed` is `true`. A captured payment is rejected with
 `payment_already_captured`; use `createRefund`.
 
+`createPayment` may return `warnings` (`PaymentWarning[]`): the payment is created
+anyway. `callback_url_not_approved` means the host of `callback_url` is not an
+approved webhook destination, so its webhooks are not delivered until you add the
+host in the portal (Settings, Domains). Ignore unknown warning codes.
+
 Mutating server-client methods require an explicit `{ idempotencyKey }`:
 `createPayment`, `createCardSetup`, `executePayment`, `capturePayment`, `voidPayment`,
 `cancelPayment`,
@@ -799,6 +804,7 @@ API base (`api.<domain>` gives `cards.<domain>`). With a custom API base, set
 Other TypeScript type changes: `Refund.status` is `succeeded` (never `completed`,
 which the API does not return), `ExecutePaymentResponse.status` includes `timeout`,
 and every `FiscalItem` field is optional.
+
 ### Upgrading to 0.2.1: payment mode removal
 
 `payment_mode` is optional in `CardExecutePaymentRequest`,
@@ -808,6 +814,22 @@ that sends it keeps working. `executePayment()` still refuses any value other
 than `h2h` with `invalid_payment_mode`. `PaymentFlowMode` (Go: `H2H`,
 `Redirect`) is deprecated. `Payment` and `ExecutePaymentResponse` gain
 `bank_page_url` (Go: `BankPageURL`).
+
+### Upgrading to 0.3.0: tokenize removal and payment warnings
+
+**BREAKING.** `POST /v1/customer-disbursements/tokenize` no longer exists in the
+API. The SDK drops `tokenizeCustomerDisbursementCard` and
+`TokenizeCustomerDisbursementCardRequest` (TypeScript) and
+`Client.TokenizeCustomerDisbursementCard` and
+`TokenizeCustomerDisbursementCardRequest` (Go). Use the two-step flow: call
+`createCustomerDisbursementCardEntryTicket` (Go:
+`CreateCustomerDisbursementCardEntryTicket`), then POST `{ pan }` from your
+server to the returned `card_entry_url` with the ticket in the
+`X-Card-Entry-Ticket` header (Go: `SubmitCustomerDisbursementCard`). The
+response (`TokenizeCustomerDisbursementCardResponse`) is unchanged.
+
+`createPayment` (Go: `CreatePayment`) may return `warnings` (`PaymentWarning[]`),
+for example `callback_url_not_approved`.
 
 ### Upgrading from 0.1.61: payment list filters
 
@@ -833,7 +855,6 @@ request per value.
 `CreateLinkRequest.items` fields are now optional and `vat_rate` is any integer
 percent; `trial_items` is available on links. `CreatePaymentRequest` gains
 `split_execution_mode`, `split_template_id` and `split_rules`.
-`tokenizeCustomerDisbursementCard` is deprecated.
 
 ### Upgrading to 0.1.61
 
@@ -944,7 +965,7 @@ The Go client covers the same server operations as the TypeScript server client.
 | Saved cards | `CreateCardSetup`, `ListSavedCards`, `DeleteSavedCard` |
 | Subscriptions | `CreateSubscription`, `GetSubscription`, `ListSubscriptions`, `CancelSubscription`, `UncancelSubscription`, `PauseSubscription`, `ResumeSubscription`, `RetrySubscriptionBilling`, `CreateBillingHold`, `BindBillingHoldPayment`, `ReleaseBillingHold`, `PaySubscription`, `UpdateSubscriptionTerms`, `CancelPendingSubscriptionUpdate`, `ListSubscriptionBillingCycles` |
 | Customer transfers | `CreateCustomerTransferSession`, `CreateCustomerDisbursement`, `GetCustomerDisbursement`, `ListCustomerDisbursements`, `RefreshCustomerDisbursement`, `CancelCustomerDisbursement` |
-| Payout recipient cards | `CreateCustomerDisbursementCardEntryTicket`, `SubmitCustomerDisbursementCard`, `TokenizeCustomerDisbursementCard` (deprecated), `ListCustomerTransferCards`, `GetCustomerTransferCard`, `CreateCustomerTransferCardSetup`, `GetCustomerTransferCardSetup` |
+| Payout recipient cards | `CreateCustomerDisbursementCardEntryTicket`, `SubmitCustomerDisbursementCard`, `ListCustomerTransferCards`, `GetCustomerTransferCard`, `CreateCustomerTransferCardSetup`, `GetCustomerTransferCardSetup` |
 
 Methods that take `IdempotencyOptions` require a UUID key and are retried on
 transient errors. `CancelSubscription`, `UncancelSubscription`,

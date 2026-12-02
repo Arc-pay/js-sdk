@@ -108,6 +108,15 @@ type PaymentOperationSummary struct {
 	CompletedAt     string                 `json:"completed_at,omitempty"`
 }
 
+// PaymentWarning is a non-fatal note about a create request. The payment is created
+// regardless. Code `callback_url_not_approved` means webhooks to the host of
+// callback_url are not delivered until the host is approved. Ignore unknown codes.
+type PaymentWarning struct {
+	Code    string `json:"code"`
+	Field   string `json:"field,omitempty"`
+	Message string `json:"message"`
+}
+
 type Payment struct {
 	ID               string        `json:"id"`
 	Amount           int64         `json:"amount"`
@@ -147,6 +156,8 @@ type Payment struct {
 	// NewAttemptAllowed comes with Cancellation. Create another payment for the same
 	// order only when it is true.
 	NewAttemptAllowed *bool `json:"new_attempt_allowed,omitempty"`
+	// Warnings are returned only by create; see PaymentWarning.
+	Warnings []PaymentWarning `json:"warnings,omitempty"`
 	// PayerCountry is the payer country (ISO 3166-1 alpha-2, upper case); empty when unknown.
 	PayerCountry string `json:"payer_country,omitempty"`
 	RedirectURL  string `json:"redirect_url,omitempty"`

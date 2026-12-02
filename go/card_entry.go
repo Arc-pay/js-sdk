@@ -43,12 +43,6 @@ type CustomerDisbursementCardEntryTicket struct {
 	CustomerReference string `json:"customer_reference"`
 }
 
-// TokenizeCustomerDisbursementCardRequest carries a PAN: never log or persist it.
-type TokenizeCustomerDisbursementCardRequest struct {
-	PAN               string `json:"pan"`
-	CustomerReference string `json:"customer_reference,omitempty"`
-}
-
 type TokenizeCustomerDisbursementCardResponse struct {
 	CustomerReference string `json:"customer_reference,omitempty"`
 	CardTokenID       string `json:"card_token_id"`
@@ -63,16 +57,6 @@ type TokenizeCustomerDisbursementCardResponse struct {
 func (c *Client) CreateCustomerDisbursementCardEntryTicket(ctx context.Context, body CreateCustomerDisbursementCardEntryTicketRequest, opts RequestOptions) (CustomerDisbursementCardEntryTicket, error) {
 	var out CustomerDisbursementCardEntryTicket
 	err := c.send(ctx, http.MethodPost, "/customer-disbursements/card-entry-ticket", body, "", opts.Timeout, &out)
-	return out, err
-}
-
-// TokenizeCustomerDisbursementCard sends a recipient PAN to the Arc Pay API.
-//
-// Deprecated: use CreateCustomerDisbursementCardEntryTicket, then
-// SubmitCustomerDisbursementCard.
-func (c *Client) TokenizeCustomerDisbursementCard(ctx context.Context, body TokenizeCustomerDisbursementCardRequest, opts RequestOptions) (TokenizeCustomerDisbursementCardResponse, error) {
-	var out TokenizeCustomerDisbursementCardResponse
-	err := c.send(ctx, http.MethodPost, "/customer-disbursements/tokenize", body, "", opts.Timeout, &out)
 	return out, err
 }
 
