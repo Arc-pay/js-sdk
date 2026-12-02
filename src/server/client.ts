@@ -5,7 +5,6 @@ import type {
   CustomerDisbursementList,
   CustomerTransferStatus,
   CreateCustomerDisbursementRequest,
-  TokenizeCustomerDisbursementCardResponse,
   CancelCustomerDisbursementRequest,
   CustomerTransferCard,
   CustomerTransferCardList,
