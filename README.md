@@ -305,6 +305,11 @@ open for hours. Create another payment for the same order only when
 `new_attempt_allowed` is `true`. A captured payment is rejected with
 `payment_already_captured`; use `createRefund`.
 
+`createPayment` may return `warnings` (`PaymentWarning[]`): the payment is created
+anyway. `callback_url_not_approved` means the host of `callback_url` is not an
+approved webhook destination, so its webhooks are not delivered until you add the
+host in the portal (Settings, Domains). Ignore unknown warning codes.
+
 Mutating server-client methods require an explicit `{ idempotencyKey }`:
 `createPayment`, `createCardSetup`, `executePayment`, `capturePayment`, `voidPayment`,
 `cancelPayment`,

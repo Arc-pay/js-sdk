@@ -73,6 +73,7 @@ export type {
   CardExecutePaymentRequest,
   AmountLimit,
   PaymentPendingAction,
+  PaymentWarning,
   PayerInput,
   PayerInputField,
   WalletAction,
