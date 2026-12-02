@@ -106,7 +106,6 @@ export type {
   CustomerTransferSession,
   PayoutPartyProfile,
   CreateCustomerDisbursementRequest,
-  TokenizeCustomerDisbursementCardRequest,
   TokenizeCustomerDisbursementCardResponse,
   CancelCustomerDisbursementRequest,
   CustomerDisbursement,
