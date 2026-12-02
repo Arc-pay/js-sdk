@@ -95,6 +95,12 @@ const walletWithBilling: WalletExecutePaymentRequest = {
   billing: { line1: "x", city: "y", post_code: "z", country: "GH" },
 };
 
+// payment_mode is deprecated and optional; h2h stays the only value execute accepts.
+const withoutMode: ExecutePaymentRequest = { payment_method: "bank_card", card_token_id: "tok_1" };
+// @ts-expect-error Execute never takes the redirect value.
+const redirectMode: ExecutePaymentRequest = { payment_method: "bank_card", card_token_id: "tok_1", payment_mode: "redirect" };
+expectType<Equal<ExecutePaymentResponse["bank_page_url"], string | undefined>>();
+
 const create: Pick<CreatePaymentRequest, "payer_country"> = { payer_country: "GH" };
 const payment: Pick<Payment, "payer_country" | "redirect_url"> = {};
 
@@ -147,6 +153,8 @@ void [
   noWalletOnBankCard,
   tokenlessOther,
   walletWithBilling,
+  withoutMode,
+  redirectMode,
   create,
   payment,
   discovery,
