@@ -152,6 +152,16 @@ export interface Payment {
    * payer link when the execute response was lost. Absent once the payment is final or canceled.
    */
   pending_action?: PaymentPendingAction;
+  /**
+   * While the payment waits for the result of its execution (`pending`, `pending_3ds`): the time
+   * after which Arc Pay moves it to `timeout` if no final result has arrived. It stays on a payment
+   * that reached `timeout` this way. Do not assume a fixed duration. At that moment Arc Pay asks the
+   * provider for the result first, so the payment can stay `pending` for some time after
+   * `expires_at` while the provider cannot be reached. `timeout` is not final and does not
+   * authorize a new charge; a later provider result is still applied. Absent or `null` for a
+   * `created` payment, for any other status and for payments executed before this field existed.
+   */
+  expires_at?: string | null;
   /** Present on the cancel response and single-payment reads, not on lists. */
   cancellation?: PaymentCancellation;
   /**
