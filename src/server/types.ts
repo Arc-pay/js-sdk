@@ -845,6 +845,42 @@ export interface CheckoutSession {
   url: string;
 }
 
+/** Lifecycle of a hosted checkout session. Open union: treat an unknown value as in progress. */
+export type CheckoutSessionStatus =
+  | "pending"
+  | "processing"
+  | "requires_3ds"
+  | "completed"
+  | "failed"
+  | "canceled"
+  | (string & {});
+
+/**
+ * Result of `GET /checkout/sessions/{id}`: what you sent when creating the session plus its
+ * progress. A session lives 6 hours; after `expires_at` the read returns `404`. The session
+ * status is not a payment status: confirm money with `payment_status` and `getPayment`.
+ */
+export interface CheckoutSessionDetails {
+  id: string;
+  status: CheckoutSessionStatus;
+  /** Requested amount in minor units of `currency`. */
+  amount: number;
+  currency: Currency;
+  description?: string;
+  external_id?: string;
+  success_url?: string;
+  fail_url?: string;
+  cancel_url?: string;
+  locale?: "ru" | "en";
+  /** Latest payment of the session; absent until the buyer starts a payment attempt. */
+  payment_id?: string;
+  /** Status of `payment_id` as last seen by Arc Pay; `getPayment` is authoritative. */
+  payment_status?: PaymentStatus;
+  metadata?: Record<string, string>;
+  created_at: string;
+  expires_at: string;
+}
+
 /** Query of `GET /payments`. Every filter takes a single value. */
 export interface ListPaymentsQuery {
   /** `next_cursor` of the previous page; omit for the first page. */

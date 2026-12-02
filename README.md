@@ -305,6 +305,13 @@ open for hours. Create another payment for the same order only when
 `new_attempt_allowed` is `true`. A captured payment is rejected with
 `payment_already_captured`; use `createRefund`.
 
+`getCheckoutSession(sessionId)` reads a hosted checkout session of the API key's tenant
+and environment (`GET /checkout/sessions/{id}`, permission `links.read`): the amount, return
+URLs, `external_id` and `metadata` you sent, the session `status`, the latest `payment_id` and
+`payment_status`, and `created_at` / `expires_at`. A session lives 6 hours; an unknown,
+expired or foreign id is `404`. The session status is not a payment status: confirm money with
+`payment_status`, `getPayment` and webhooks.
+
 Mutating server-client methods require an explicit `{ idempotencyKey }`:
 `createPayment`, `createCardSetup`, `executePayment`, `capturePayment`, `voidPayment`,
 `cancelPayment`,

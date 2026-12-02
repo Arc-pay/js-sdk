@@ -726,6 +726,32 @@ type CheckoutSession struct {
 	URL string `json:"url"`
 }
 
+// CheckoutSessionStatus is the lifecycle of a hosted checkout session: pending, processing,
+// requires_3ds, completed, failed or canceled. Treat an unknown value as in progress.
+type CheckoutSessionStatus string
+
+// CheckoutSessionDetails is the result of GET /checkout/sessions/{id}: what was sent when the
+// session was created plus its progress. A session lives 6 hours; after ExpiresAt the read
+// returns 404. The session status is not a payment status: confirm money with PaymentStatus
+// and GetPayment.
+type CheckoutSessionDetails struct {
+	ID            string                `json:"id"`
+	Status        CheckoutSessionStatus `json:"status"`
+	Amount        int64                 `json:"amount"`
+	Currency      Currency              `json:"currency"`
+	Description   string                `json:"description,omitempty"`
+	ExternalID    string                `json:"external_id,omitempty"`
+	SuccessURL    string                `json:"success_url,omitempty"`
+	FailURL       string                `json:"fail_url,omitempty"`
+	CancelURL     string                `json:"cancel_url,omitempty"`
+	Locale        string                `json:"locale,omitempty"`
+	PaymentID     string                `json:"payment_id,omitempty"`
+	PaymentStatus PaymentStatus         `json:"payment_status,omitempty"`
+	Metadata      map[string]string     `json:"metadata,omitempty"`
+	CreatedAt     string                `json:"created_at"`
+	ExpiresAt     string                `json:"expires_at"`
+}
+
 // ListPaymentsQuery is the query of GET /payments. Every filter takes a single value;
 // zero values are not sent.
 type ListPaymentsQuery struct {

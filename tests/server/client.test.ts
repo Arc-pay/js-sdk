@@ -1176,6 +1176,38 @@ describe("server ArcPayClient", () => {
     });
   });
 
+  it("reads a checkout session with GET and surfaces 404 for foreign or expired ids", async () => {
+    fetchMock.mockResolvedValueOnce(
+      ok({
+        id: "11111111-1111-4111-8111-111111111111",
+        status: "pending",
+        amount: 150000,
+        currency: "RUB",
+        created_at: "2026-12-02T10:00:00Z",
+        expires_at: "2026-12-02T16:00:00Z",
+      }),
+    );
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    const session = await client.getCheckoutSession("11111111-1111-4111-8111-111111111111");
+
+    expect(session.status).toBe("pending");
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/checkout\/sessions\/11111111-1111-4111-8111-111111111111$/);
+    expect(init.method).toBe("GET");
+    expect(init.body).toBeUndefined();
+    expect(new Headers(init.headers).get("Idempotency-Key")).toBeNull();
+
+    fetchMock.mockResolvedValueOnce(
+      ok({ error: { type: "state_error", code: "not_found", message: "checkout session not found" } }, 404),
+    );
+    await expect(client.getCheckoutSession("a/b")).rejects.toMatchObject({ code: "not_found" });
+    expect((fetchMock.mock.calls[1] as [string])[0]).toMatch(/\/checkout\/sessions\/a%2Fb$/);
+  });
+
   it("maps public API error envelopes into ArcPayError", async () => {
     fetchMock.mockResolvedValue(
       new Response(
