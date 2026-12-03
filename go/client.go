@@ -21,7 +21,7 @@ import (
 const (
 	defaultAPIBase           = "https://api.arcpay.space/v1"
 	apiVersion               = "2026-05-06"
-	goSDKVersion             = "0.3.1"
+	goSDKVersion             = "0.3.2"
 	defaultTimeout           = 30 * time.Second
 	defaultMaxNetworkRetries = 1
 	defaultPollInterval      = 1500 * time.Millisecond
@@ -372,6 +372,14 @@ func (c *Client) GetLink(ctx context.Context, linkID string, opts RequestOptions
 func (c *Client) CancelLink(ctx context.Context, linkID string, opts IdempotencyOptions) (Link, error) {
 	var out Link
 	err := c.request(ctx, http.MethodDelete, "/links/"+url.PathEscape(linkID), nil, opts.IdempotencyKey, opts.Timeout, &out)
+	return out, err
+}
+
+// GetCheckoutSession reads a hosted checkout session of this API key's tenant and environment.
+// Unknown, expired and foreign ids are 404.
+func (c *Client) GetCheckoutSession(ctx context.Context, sessionID string, opts RequestOptions) (CheckoutSessionDetails, error) {
+	var out CheckoutSessionDetails
+	err := c.request(ctx, http.MethodGet, "/checkout/sessions/"+url.PathEscape(sessionID), nil, "", opts.Timeout, &out)
 	return out, err
 }
 

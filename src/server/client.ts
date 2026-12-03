@@ -45,6 +45,7 @@ import type {
   CaptureRequest,
   ChargeSavedCardRequest,
   CheckoutSession,
+  CheckoutSessionDetails,
   CompleteThreeDSMethodRequest,
   CreateCheckoutSessionRequest,
   CreateCardSetupRequest,
@@ -89,6 +90,8 @@ export type {
   CaptureRequest,
   ChargeSavedCardRequest,
   CheckoutSession,
+  CheckoutSessionDetails,
+  CheckoutSessionStatus,
   CompleteThreeDSMethodRequest,
   CreateCheckoutSessionRequest,
   CreateLinkRequest,
@@ -171,7 +174,7 @@ export interface RequestOptions {
 
 const DEFAULT_API_BASE = "https://api.arcpay.space/v1";
 const API_VERSION = "2026-05-06";
-const SERVER_SDK_VERSION = "0.3.1";
+const SERVER_SDK_VERSION = "0.3.2";
 const DEFAULT_TIMEOUT_MS = 30_000;
 // Cancel waits for the bank before answering.
 const CANCEL_MIN_TIMEOUT_MS = 60_000;
@@ -937,6 +940,19 @@ export class ArcPayClient {
       withMethodWireModes(normalizeAmountRequest(body)),
       opts,
       true,
+    );
+  }
+
+  /** Reads a hosted checkout session of this API key's tenant and environment. Unknown, expired and foreign ids are `404`. */
+  async getCheckoutSession(
+    sessionId: string,
+    opts: RequestOptions = {},
+  ): Promise<CheckoutSessionDetails> {
+    return this.request<CheckoutSessionDetails>(
+      "GET",
+      `/checkout/sessions/${encodeURIComponent(sessionId)}`,
+      undefined,
+      opts,
     );
   }
 

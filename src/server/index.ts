@@ -16,6 +16,8 @@ export type {
   Refund,
   Link,
   CheckoutSession,
+  CheckoutSessionDetails,
+  CheckoutSessionStatus,
   ChargeSavedCardRequest,
   SplitExecutionMode,
   SplitRule,
