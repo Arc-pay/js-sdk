@@ -613,7 +613,7 @@ lost; executing again with a new idempotency key answers `409 invalid_state`.
 
 ### Card methods of a provider (Hosted Fields)
 
-When `listAvailablePaymentMethods()` returns `card_entry` for a method (for example `card_direct_az`, EUR, payer country `AZ`), pay it like `bank_card`: tokenize the card with Hosted Fields, then call `executePayment()` with `card_token_id` and the buyer fields listed in `card_entry.required_buyer_fields` (`customer_name`, `customer_phone`, `billing`; `customer_email` goes on the payment). Never send `wallet_interaction`. The result is `captured`, `declined` or `pending` with `redirect_url` for 3-D Secure. The browser helper `confirmPayment()` runs `bank_card` with a card token only: it cannot set `payment_method`, buyer fields or `payer_country`, and it does not follow `redirect_url`; for these methods call `executePayment()` yourself and send the buyer's browser to `redirect_url`. Missing token: `missing_card_token_id`; missing buyer field: `payment_missing_buyer_field`. Read `capabilities` first: a provider card method usually reports `refund: "none"` and `two_stage: "none"`.
+When `listAvailablePaymentMethods()` returns `card_entry` for a method (for example `card_direct_az`, EUR, payer country `AZ`), pay it like `bank_card`: tokenize the card with Hosted Fields, then call `executePayment()` with `card_token_id` and the buyer fields listed in `card_entry.required_buyer_fields` (`customer_name`, `customer_phone`, `billing`; `customer_email` goes on the payment). Never send `wallet_interaction`. The result is `captured`, `declined` or `pending` with `redirect_url` for 3-D Secure. In the browser, `confirmPayment()` can run it for you: pass `paymentMethod`, `cardTokenId` and the buyer fields (`customerName`, `customerPhone`, `billing`, `payerCountry`; each is sent only when set), and `followRedirect: true` to send the browser to `redirect_url` (see [Provider pages with confirmPayment](#provider-pages-with-confirmpayment)). Missing token: `missing_card_token_id`; missing buyer field: `payment_missing_buyer_field`. Read `capabilities` first: a provider card method usually reports `refund: "none"` and `two_stage: "none"`.
 
 1. Backend: `createPayment` with `payment_method: "card_direct_az"`, `currency: "EUR"`, `payer_country: "AZ"`, `customer_email`, `capture_mode: "one_stage"` and `success_url` / `fail_url` (the method needs a return address).
 2. Browser: mount Hosted Fields with the publishable key from an allowed origin and call `elements.tokenize(paymentId, idempotencyKey)`. The ticket request is made for you (publishable key plus the page `Origin`); the card goes only to the card-entry host.
@@ -754,6 +754,42 @@ const result = await client.executePayment(
 );
 if (result.status === "pending" && result.redirect_url) redirectBuyer(result.redirect_url);
 ```
+
+### Provider pages with confirmPayment
+
+`confirmPayment()` handles both provider cases in the browser: a provider card
+method (`paymentMethod: "card_direct_az"` with `cardTokenId` and buyer fields) and
+a provider-page `bank_card` route (leave `cardTokenId` out). Following the page is
+opt-in:
+
+```ts
+const result = await confirmPayment({
+  paymentId,
+  paymentMethod: "card_direct_az", // omit for bank_card
+  cardTokenId, // omit for a provider-page bank_card route
+  customerName,
+  customerPhone,
+  billing,
+  followRedirect: true,
+  executePayment, // your backend execute proxy, as above
+});
+// The browser is now leaving for result.redirectedTo; the outcome comes by webhook.
+```
+
+- Without `followRedirect` nothing changes: a `pending` answer with `redirect_url`
+  is a `non_terminal` result and `response.redirect_url` is yours to handle.
+- With `followRedirect: true`, a `pending` answer with `redirect_url` and no 3DS
+  `next_action` sends the browser there with `window.location.assign` (or your
+  `navigate(url)`, for example a router) and returns `non_terminal`
+  (`awaiting_webhook`) with `redirectedTo`, without polling. A 3DS `next_action`
+  still runs first; other statuses never navigate. No popup is opened.
+- Only an absolute `https:` URL is followed; any other value (`http:`,
+  `javascript:`, relative) throws before navigation.
+- `redirectedTo` is the secret payer link: do not log it. The return to your
+  `success_url` is not proof of payment: read the status.
+
+`handleNextAction()` accepts the same `followRedirect` and `navigate` options for
+a response you executed yourself.
 
 `BankCardRouteExecutePaymentRequest` (Go: `BankCardRouteExecutePaymentRequest`)
 is accepted by `executePayment()` next to `ExecutePaymentRequest`; the exported

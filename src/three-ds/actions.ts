@@ -1,4 +1,6 @@
 import type {
+  BankCardRouteExecutePaymentRequest,
+  CardBillingAddress,
   CardBrowserInfo,
   ExecutePaymentRequest,
   ExecutePaymentResponse,
@@ -105,14 +107,34 @@ export interface HandleNextActionOptions extends RunThreeDSBrowserFlowOptions {
     signal?: AbortSignal;
   }) => Promise<PaymentStatusSnapshot | ExecutePaymentResponse | void>;
   terminalStatuses?: readonly TerminalPaymentStatus[];
+  /**
+   * Opt-in. When the response is `pending` with `redirect_url` and no 3DS `next_action` (a
+   * provider card page or a provider-page `bank_card` route), send the browser there and return
+   * `non_terminal` with `redirectedTo`, without polling. Off by default: such a response stays a
+   * plain `non_terminal` result. Only an absolute HTTPS URL is followed; anything else throws.
+   */
+  followRedirect?: boolean;
+  /** Navigation used by `followRedirect`; defaults to `window.location.assign`. */
+  navigate?: (url: string) => void;
 }
 
 export interface ConfirmPaymentOptions extends Omit<HandleNextActionOptions, "response"> {
   paymentId: string;
-  cardTokenId: string;
+  /** Hosted Fields card token. Omit it only for a `bank_card` route served by a provider page. */
+  cardTokenId?: string;
+  /** `bank_card` (default) or a provider card method from discovery, for example `card_direct_az`. */
+  paymentMethod?: PaymentMethod;
+  /** The buyer fields below are sent only when set; see `card_entry.required_buyer_fields`. */
+  payerCountry?: string;
+  customerName?: string;
+  customerPhone?: string;
+  billing?: CardBillingAddress;
   browserAcceptHeader?: string;
   browserInfo?: BrowserInfo;
-  executePayment: (request: ExecutePaymentRequest) => Promise<ExecutePaymentResponse>;
+  // Method syntax keeps a callback typed `(request: ExecutePaymentRequest) => ...` assignable.
+  executePayment(
+    request: ExecutePaymentRequest | BankCardRouteExecutePaymentRequest,
+  ): Promise<ExecutePaymentResponse>;
 }
 
 export interface WalletNextAction {
@@ -168,6 +190,8 @@ export type ConfirmPaymentResult =
       response?: ExecutePaymentResponse;
       threeDS?: ThreeDSBrowserFlowResult;
       reason: ConfirmPaymentNonTerminalReason;
+      /** Set only with `followRedirect`: the HTTPS page the browser was sent to. Secret, do not log. */
+      redirectedTo?: string;
     };
 
 export type ConfirmWalletPaymentResult =
@@ -323,16 +347,17 @@ export const buildThreeDSBrowserForm = (nextAction: PaymentNextAction): BrowserP
   fields: nextAction.three_ds.submit.fields,
 });
 
-const assertHTTPSActionURL = (action: string): void => {
+const assertHTTPSActionURL = (action: string, label = "3DS form action"): URL => {
   let parsed: URL;
   try {
     parsed = new URL(action);
   } catch {
-    throw new Error("3DS form action must be an absolute HTTPS URL");
+    throw new Error(label + " must be an absolute HTTPS URL");
   }
   if (parsed.protocol !== "https:") {
-    throw new Error("3DS form action must use HTTPS");
+    throw new Error(label + " must use HTTPS");
   }
+  return parsed;
 };
 
 export const buildThreeDSBrowserStep = (
@@ -533,6 +558,19 @@ export const handleNextAction = async (
         terminalStatuses,
       });
     }
+    const redirectURL = options.response.redirect_url;
+    if (options.followRedirect && redirectURL && options.response.status === "pending") {
+      const redirectedTo = assertHTTPSActionURL(redirectURL, "redirect_url").href;
+      (options.navigate ?? ((url: string) => window.location.assign(url)))(redirectedTo);
+      return {
+        status: "non_terminal",
+        paymentId: options.paymentId,
+        paymentStatus: "pending",
+        response: options.response,
+        reason: "awaiting_webhook",
+        redirectedTo,
+      };
+    }
     if (options.waitForPaymentTerminal) {
       try {
         const payment = await options.waitForPaymentTerminal({
@@ -624,12 +662,20 @@ export const confirmPayment = async (
   options: ConfirmPaymentOptions,
 ): Promise<ConfirmPaymentResult> => {
   const browserInfo = options.browserInfo ?? collectBrowserInfo(options.browserAcceptHeader);
-  const response = await options.executePayment({
-    payment_method: "bank_card",
+  const request: Record<string, unknown> = {
+    payment_method: options.paymentMethod ?? "bank_card",
     payment_mode: "h2h",
     card_token_id: options.cardTokenId,
     browser_info: browserInfo,
-  });
+    payer_country: options.payerCountry,
+    customer_name: options.customerName,
+    customer_phone: options.customerPhone,
+    billing: options.billing,
+  };
+  for (const key in request) if (request[key] === undefined) delete request[key];
+  const response = await options.executePayment(
+    request as unknown as ExecutePaymentRequest | BankCardRouteExecutePaymentRequest,
+  );
   return handleNextAction({ ...options, response, browserInfo });
 };
 
