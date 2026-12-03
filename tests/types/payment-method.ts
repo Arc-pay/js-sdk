@@ -74,3 +74,10 @@ const caps: Pick<AvailablePaymentMethod, "capabilities"> = {
 const futureCaps: MethodCapabilities = { two_stage: "future_value", interaction: "future_value" };
 const noCaps: AvailablePaymentMethod["capabilities"] = undefined;
 void [caps, futureCaps, noCaps];
+
+// payment_methods is optional for a checkout session and still required for a payment link.
+export const sessionWithoutMethods: import("../../src/server/types").CreateCheckoutSessionRequest = {
+  amount: 100,
+  currency: "RUB",
+  capture_mode: "one_stage",
+};
