@@ -83,6 +83,8 @@ export type {
   Link,
   CreateCheckoutSessionRequest,
   CheckoutSession,
+  CheckoutSessionDetails,
+  CheckoutSessionStatus,
   ListPaymentsQuery,
   ListAvailablePaymentMethodsQuery,
   PaymentMethodsSummary,

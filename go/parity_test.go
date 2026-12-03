@@ -128,6 +128,10 @@ func serverOperations() []operation {
 			},
 		},
 		{
+			name: "get checkout session", method: http.MethodGet, path: "/checkout/sessions/s%2F1",
+			call: func(ctx context.Context, c *Client) error { return discard(c.GetCheckoutSession(ctx, "s/1", none)) },
+		},
+		{
 			name: "list saved cards", method: http.MethodGet, path: "/cards", query: "customer_id=cust+1",
 			call: func(ctx context.Context, c *Client) error { return discard(c.ListSavedCards(ctx, owner, none)) },
 		},
