@@ -846,7 +846,23 @@ Branch on `code`, never on the message. Every one is an `ArcPayError` from the s
 API base (`api.<domain>` gives `cards.<domain>`). With a custom API base, set
 `ClientOptions.CardEntryHosts`.
 
-### Unreleased: customer-disbursements/tokenize removed
+### Upgrading to 0.2.0: type changes and payment list filters
+
+Other TypeScript type changes: `Refund.status` is `succeeded` (never `completed`,
+which the API does not return), `ExecutePaymentResponse.status` includes `timeout`,
+and every `FiscalItem` field is optional.
+
+### Upgrading to 0.2.1: payment mode removal
+
+`payment_mode` is optional in `CardExecutePaymentRequest`,
+`BankCardRouteExecutePaymentRequest`, `WalletExecutePaymentRequest` and in the
+`payment_methods` of payment link and checkout session requests; existing code
+that sends it keeps working. `executePayment()` still refuses any value other
+than `h2h` with `invalid_payment_mode`. `PaymentFlowMode` (Go: `H2H`,
+`Redirect`) is deprecated. `Payment` and `ExecutePaymentResponse` gain
+`bank_page_url` (Go: `BankPageURL`).
+
+### Upgrading to 0.3.0: tokenize removal and payment warnings
 
 **BREAKING.** `POST /v1/customer-disbursements/tokenize` no longer exists in the
 API. The SDK drops `tokenizeCustomerDisbursementCard` and
@@ -859,15 +875,8 @@ server to the returned `card_entry_url` with the ticket in the
 `X-Card-Entry-Ticket` header (Go: `SubmitCustomerDisbursementCard`). The
 response (`TokenizeCustomerDisbursementCardResponse`) is unchanged.
 
-### Upgrading to 0.2.1: payment mode removal
-
-`payment_mode` is optional in `CardExecutePaymentRequest`,
-`BankCardRouteExecutePaymentRequest`, `WalletExecutePaymentRequest` and in the
-`payment_methods` of payment link and checkout session requests; existing code
-that sends it keeps working. `executePayment()` still refuses any value other
-than `h2h` with `invalid_payment_mode`. `PaymentFlowMode` (Go: `H2H`,
-`Redirect`) is deprecated. `Payment` and `ExecutePaymentResponse` gain
-`bank_page_url` (Go: `BankPageURL`).
+`createPayment` (Go: `CreatePayment`) may return `warnings` (`PaymentWarning[]`),
+for example `callback_url_not_approved`.
 
 ### Upgrading from 0.1.61: payment list filters
 
