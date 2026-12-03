@@ -17,6 +17,7 @@ export type {
   Link,
   CheckoutSession,
   CheckoutSessionDetails,
+  CheckoutSessionPayment,
   CheckoutSessionStatus,
   ChargeSavedCardRequest,
   SplitExecutionMode,

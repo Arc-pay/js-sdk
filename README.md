@@ -308,9 +308,13 @@ open for hours. Create another payment for the same order only when
 `getCheckoutSession(sessionId)` reads a hosted checkout session of the API key's tenant
 and environment (`GET /checkout/sessions/{id}`, permission `links.read`): the amount, return
 URLs, `external_id` and `metadata` you sent, the session `status`, the latest `payment_id` and
-`payment_status`, and `created_at` / `expires_at`. A session lives 6 hours; an unknown,
-expired or foreign id is `404`. The session status is not a payment status: confirm money with
-`payment_status`, `getPayment` and webhooks.
+`payment_status`, every payment in `payments`, and `created_at` / `expires_at`. A session lives
+6 hours; an unknown, expired or foreign id is `404`.
+
+A session and a payment are not one-to-one: a session has up to 5 payments, one per attempt, and
+webhooks carry `checkout_session_id` and `checkout_attempt`. A declined payment does not end your
+order while the session is still `pending`. `completed` means a payment succeeded; `failed` means
+the session ended without one. Confirm money with `getPayment` and webhooks.
 
 `createPayment` may return `warnings` (`PaymentWarning[]`): the payment is created
 anyway. `callback_url_not_approved` means the host of `callback_url` is not an
