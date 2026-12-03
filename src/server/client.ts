@@ -91,6 +91,7 @@ export type {
   ChargeSavedCardRequest,
   CheckoutSession,
   CheckoutSessionDetails,
+  CheckoutSessionPayment,
   CheckoutSessionStatus,
   CompleteThreeDSMethodRequest,
   CreateCheckoutSessionRequest,

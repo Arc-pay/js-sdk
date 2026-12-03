@@ -885,6 +885,18 @@ export type CheckoutSessionStatus =
   | "canceled"
   | (string & {});
 
+/** One payment of a hosted checkout session. */
+export interface CheckoutSessionPayment {
+  id: string;
+  /** Attempt number within the session, from 1. */
+  attempt?: number;
+  status: PaymentStatus;
+  /** Minor units of `currency`. */
+  amount: number;
+  currency: Currency;
+  created_at: string;
+}
+
 /**
  * Result of `GET /checkout/sessions/{id}`: what you sent when creating the session plus its
  * progress. A session lives 6 hours; after `expires_at` the read returns `404`. The session
@@ -904,6 +916,11 @@ export interface CheckoutSessionDetails {
   locale?: Locale;
   /** Latest payment of the session; absent until the buyer starts a payment attempt. */
   payment_id?: string;
+  /**
+   * Every payment of the session, oldest first. Empty before the first attempt; absent when the
+   * list could not be read at that moment.
+   */
+  payments?: CheckoutSessionPayment[];
   /** Status of `payment_id` as last seen by Arc Pay; `getPayment` is authoritative. */
   payment_status?: PaymentStatus;
   metadata?: Record<string, string>;

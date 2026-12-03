@@ -742,6 +742,18 @@ type CheckoutSession struct {
 // requires_3ds, completed, failed or canceled. Treat an unknown value as in progress.
 type CheckoutSessionStatus string
 
+// CheckoutSessionPayment is one payment of a hosted checkout session.
+type CheckoutSessionPayment struct {
+	ID string `json:"id"`
+	// Attempt is the attempt number within the session, from 1.
+	Attempt int           `json:"attempt,omitempty"`
+	Status  PaymentStatus `json:"status"`
+	// Amount is in minor units of Currency.
+	Amount    int64    `json:"amount"`
+	Currency  Currency `json:"currency"`
+	CreatedAt string   `json:"created_at"`
+}
+
 // CheckoutSessionDetails is the result of GET /checkout/sessions/{id}: what was sent when the
 // session was created plus its progress. A session lives 6 hours; after ExpiresAt the read
 // returns 404. The session status is not a payment status: confirm money with PaymentStatus
@@ -759,9 +771,11 @@ type CheckoutSessionDetails struct {
 	Locale        string                `json:"locale,omitempty"`
 	PaymentID     string                `json:"payment_id,omitempty"`
 	PaymentStatus PaymentStatus         `json:"payment_status,omitempty"`
-	Metadata      map[string]string     `json:"metadata,omitempty"`
-	CreatedAt     string                `json:"created_at"`
-	ExpiresAt     string                `json:"expires_at"`
+	// Payments is every payment of the session, oldest first; nil when the list could not be read.
+	Payments  []CheckoutSessionPayment `json:"payments,omitempty"`
+	Metadata  map[string]string        `json:"metadata,omitempty"`
+	CreatedAt string                   `json:"created_at"`
+	ExpiresAt string                   `json:"expires_at"`
 }
 
 // ListPaymentsQuery is the query of GET /payments. Every filter takes a single value;
