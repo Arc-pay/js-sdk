@@ -832,7 +832,8 @@ export interface CreateCheckoutSessionRequest {
   amount: number;
   currency: Currency;
   description?: string;
-  payment_methods: {
+  /** Omit to offer every available method. An empty list is rejected. */
+  payment_methods?: {
     method: PaymentMethod;
     /** @deprecated Ignored by the API; omit it. */
     payment_mode?: PaymentFlowMode;
