@@ -3,14 +3,20 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 // Full bundle (payments + Hosted Fields). 12 KB until 0.1.57; raised by 0.5 KB for listener isolation,
-// atomic update() and debounced autoAdvance. Hosted Fields only pages use the 9 KB fields bundle.
-const LIMIT_GZIP_BYTES = 12.5 * 1024;
+// atomic update() and debounced autoAdvance; raised to 13 KB for confirmPayment provider card pages and
+// opt-in redirect. Hosted Fields only pages use the 9 KB fields bundle.
+const LIMIT_GZIP_BYTES = 13 * 1024;
+const REACT_LIMIT_GZIP_BYTES = 12.5 * 1024; // React bindings, unchanged
 const FIELDS_LIMIT_GZIP_BYTES = 9 * 1024; // Hosted Fields only bundle, currently about 7.7 KB
 const dist = resolve(process.cwd(), "dist");
 
 const candidates = [
   { path: `${dist}/index.mjs`, label: "ESM core (uncompressed pre-minify)" },
-  { path: `${dist}/react/index.mjs`, label: "ESM React (uncompressed pre-minify)" },
+  {
+    path: `${dist}/react/index.mjs`,
+    label: "ESM React (uncompressed pre-minify)",
+    limit: REACT_LIMIT_GZIP_BYTES,
+  },
   { path: `${dist}/cdn/arcpay.global.js`, label: "CDN IIFE (minified)" },
   {
     path: `${dist}/cdn/arcpay.fields.global.js`,
