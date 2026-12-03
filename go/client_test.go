@@ -830,3 +830,21 @@ func TestWalletInteractionCarriesPaymentMethodData(t *testing.T) {
 		t.Fatalf("payment_method_data missing from request: %s", body)
 	}
 }
+
+// The API rejects "payment_methods": null; only a nil list may be omitted, so an
+// explicit empty list is still sent and refused by the API.
+func TestCheckoutSessionPaymentMethodsSerialization(t *testing.T) {
+	client, requests := recordingClient(t, http.StatusOK, `{}`)
+	key := IdempotencyOptions{IdempotencyKey: testIdempotencyKey}
+	for _, methods := range [][]LinkPaymentMethod{nil, {}} {
+		if _, err := client.CreateCheckoutSession(context.Background(), CreateCheckoutSessionRequest{Amount: 100, Currency: RUB, CaptureMode: OneStage, PaymentMethods: methods}, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if body := (*requests)[0].body; strings.Contains(body, "payment_methods") {
+		t.Fatalf("nil list must be omitted: %s", body)
+	}
+	if body := (*requests)[1].body; !strings.Contains(body, `"payment_methods":[]`) {
+		t.Fatalf("empty list must be sent: %s", body)
+	}
+}

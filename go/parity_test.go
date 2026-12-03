@@ -120,7 +120,7 @@ func serverOperations() []operation {
 		},
 		{
 			name: "checkout session payer fields", method: http.MethodPost, path: "/checkout/sessions", keyed: true,
-			body: `{"amount":100,"currency":"RUB","payment_methods":null,"capture_mode":"one_stage","merchant_inn":"7700","payer_country":"GH"}`,
+			body: `{"amount":100,"currency":"RUB","capture_mode":"one_stage","merchant_inn":"7700","payer_country":"GH"}`,
 			call: func(ctx context.Context, c *Client) error {
 				return discard(c.CreateCheckoutSession(ctx, CreateCheckoutSessionRequest{
 					Amount: 100, Currency: RUB, CaptureMode: OneStage, MerchantINN: "7700", PayerCountry: "GH",

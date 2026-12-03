@@ -712,10 +712,11 @@ type Link struct {
 }
 
 type CreateCheckoutSessionRequest struct {
-	Amount             int64               `json:"amount"`
-	Currency           Currency            `json:"currency"`
-	Description        string              `json:"description,omitempty"`
-	PaymentMethods     []LinkPaymentMethod `json:"payment_methods"`
+	Amount      int64    `json:"amount"`
+	Currency    Currency `json:"currency"`
+	Description string   `json:"description,omitempty"`
+	// PaymentMethods may be left nil: the session then offers every available method.
+	PaymentMethods     []LinkPaymentMethod `json:"payment_methods,omitzero"`
 	CaptureMode        CaptureMode         `json:"capture_mode"`
 	SuccessURL         string              `json:"success_url,omitempty"`
 	FailURL            string              `json:"fail_url,omitempty"`
