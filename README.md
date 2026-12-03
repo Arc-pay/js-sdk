@@ -205,7 +205,7 @@ and can be changed later with `element.update({...})`. Invalid values throw an
 
 | Option | Default | Effect |
 | --- | --- | --- |
-| `locale` | `"auto"` | `"ru"`, `"en"` (region tags such as `ru-RU` are accepted) or the browser language for default texts, errors and help. |
+| `locale` | `"auto"` | `"ru"`, `"en"`, `"kk"`, `"uz"`, `"az"`, `"ky"`, `"tg"`, `"hy"`, `"ka"`, `"tr"`, `"es"`, `"pt"`, `"de"`, `"fr"`, `"zh"`, `"ar"` (right to left; card inputs stay left to right). Region tags such as `pt-BR` are accepted. `"auto"` follows the browser language for default texts, errors and help. |
 | `texts.placeholders` / `texts.labels` | localized | Per input: `cardNumber`, `cardExpiry`, `cardCvv`. |
 | `texts.errors` | localized | `issue.message` and the screen-reader error by issue code (`HOSTED_FIELD_ISSUE_CODES`). |
 | `layout` | `10px / 74px / 64px` | Composite `card` only: `gap`, `expiryWidth`, `cvvWidth` (`0` or px, rem, em, %). |

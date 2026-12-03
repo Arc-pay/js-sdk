@@ -55,7 +55,7 @@ describe("sanitizeRuntimeOptions", () => {
 
   it("throws on mistakes in strict mode so integrators see them", () => {
     const bad: unknown[] = [
-      { locale: "de" },
+      { locale: "it" },
       { texts: { placeholders: { cardPin: "x" } } },
       { texts: { errors: { not_a_code: "x" } } },
       { texts: { labels: { cardNumber: "<b>x</b>" } } },
@@ -72,7 +72,7 @@ describe("sanitizeRuntimeOptions", () => {
   it("drops what it does not understand in lenient mode (iframe side)", () => {
     expect(
       sanitizeRuntimeOptions(
-        { locale: "de", disabled: "yes", layout: { gap: "10", cvvWidth: "5em" }, extra: 1 },
+        { locale: "it", disabled: "yes", layout: { gap: "10", cvvWidth: "5em" }, extra: 1 },
         { strict: false },
       ),
     ).toEqual({ layout: { cvvWidth: "5em" } });
@@ -80,13 +80,19 @@ describe("sanitizeRuntimeOptions", () => {
 });
 
 describe("locale tags", () => {
+  it("accepts every hosted checkout locale", () => {
+    for (const code of "ru en kk uz az ky tg hy ka tr es pt de fr zh ar".split(" ")) {
+      expect(sanitizeRuntimeOptions({ locale: code }, { strict: true }).locale).toBe(code);
+    }
+    expect(sanitizeRuntimeOptions({ locale: "zh-Hans-CN" }, { strict: true }).locale).toBe("zh");
+  });
   it("accepts region tags and lower-cases them", () => {
     expect(sanitizeRuntimeOptions({ locale: "ru-RU" }, { strict: true }).locale).toBe("ru");
     expect(sanitizeRuntimeOptions({ locale: "EN-us" }, { strict: true }).locale).toBe("en");
     expect(() => sanitizeRuntimeOptions({ locale: "auto-x" }, { strict: true })).toThrow(
       ArcPayError,
     );
-    expect(() => sanitizeRuntimeOptions({ locale: "de-DE" }, { strict: true })).toThrow(
+    expect(() => sanitizeRuntimeOptions({ locale: "it-IT" }, { strict: true })).toThrow(
       ArcPayError,
     );
   });
@@ -139,7 +145,7 @@ describe("Element runtime options", () => {
   });
 
   it("rejects invalid options at construction, before anything is mounted", () => {
-    expect(() => new Element("card", { locale: "de" as never }, ctx)).toThrow(ArcPayError);
+    expect(() => new Element("card", { locale: "it" as never }, ctx)).toThrow(ArcPayError);
     expect(() => new Element("card", { minHeight: "tall" }, ctx)).toThrow(ArcPayError);
   });
 

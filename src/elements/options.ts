@@ -8,7 +8,13 @@ import { validationError } from "../core/errors";
  * what it does not understand, so an old iframe and a new SDK keep working).
  */
 
-export type HostedFieldsLocale = "auto" | "ru" | "en";
+/** Languages of the secure fields; the same set as the hosted checkout. */
+const FIELD_LOCALES = [
+  "ru", "en", "kk", "uz", "az", "ky", "tg", "hy",
+  "ka", "tr", "es", "pt", "de", "fr", "zh", "ar",
+] as const;
+
+export type HostedFieldsLocale = "auto" | (typeof FIELD_LOCALES)[number];
 export type HostedFieldsInputName = "cardNumber" | "cardExpiry" | "cardCvv";
 export type HostedFieldsExpiryYearFormat = "YY" | "YYYY";
 
@@ -166,9 +172,10 @@ export const sanitizeRuntimeOptions = (
   const { locale } = input;
   if (locale !== undefined) {
     const lower = String(locale).toLowerCase();
-    const base = lower === "auto" ? lower : /^(ru|en)(-[a-z\d]+)*$/.exec(lower)?.[1];
+    const primary = /^([a-z]{2})(-[a-z\d]+)*$/.exec(lower)?.[1];
+    const base = lower === "auto" ? lower : FIELD_LOCALES.find((code) => code === primary);
     if (base) out.locale = base as HostedFieldsLocale;
-    else if (strict) fail("invalid_hosted_fields_option", 'locale must be "auto", "ru" or "en"');
+    else if (strict) fail("invalid_hosted_fields_option", `locale must be "auto" or one of ${FIELD_LOCALES.join(", ")}`);
   }
 
   if (input.texts !== undefined) {
