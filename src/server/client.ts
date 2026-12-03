@@ -46,7 +46,6 @@ import type {
   ChargeSavedCardRequest,
   CheckoutSession,
   CheckoutSessionDetails,
-  CheckoutSessionPayment,
   CompleteThreeDSMethodRequest,
   CreateCheckoutSessionRequest,
   CreateCardSetupRequest,
