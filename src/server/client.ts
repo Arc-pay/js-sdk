@@ -5,8 +5,6 @@ import type {
   CustomerDisbursementList,
   CustomerTransferStatus,
   CreateCustomerDisbursementRequest,
-  TokenizeCustomerDisbursementCardRequest,
-  TokenizeCustomerDisbursementCardResponse,
   CancelCustomerDisbursementRequest,
   CustomerTransferCard,
   CustomerTransferCardList,
@@ -24,7 +22,6 @@ export type {
   CustomerTransferRail,
   CustomerTransferStatus,
   CreateCustomerDisbursementRequest,
-  TokenizeCustomerDisbursementCardRequest,
   TokenizeCustomerDisbursementCardResponse,
   CancelCustomerDisbursementRequest,
   CustomerTransferCard,
@@ -975,19 +972,6 @@ export class ArcPayClient {
     opts: RequestOptionsInput,
   ): Promise<CustomerDisbursement> {
     return this.request("POST", "/customer-disbursements", body, opts, true);
-  }
-
-  /**
-   * Tokenizes a recipient PAN through the server-only PAN boundary.
-   *
-   * @deprecated Use {@link createCustomerDisbursementCardEntryTicket}, then POST `{ pan }` from your
-   * server to the returned `card_entry_url` with the ticket in the `X-Card-Entry-Ticket` header.
-   */
-  async tokenizeCustomerDisbursementCard(
-    body: TokenizeCustomerDisbursementCardRequest,
-    opts: RequestOptions = {},
-  ): Promise<TokenizeCustomerDisbursementCardResponse> {
-    return this.request("POST", "/customer-disbursements/tokenize", body, opts);
   }
 
   async getCustomerDisbursement(id: string, opts?: RequestOptions): Promise<CustomerDisbursement> {

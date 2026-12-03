@@ -199,30 +199,6 @@ describe("server ArcPayClient", () => {
     expect(JSON.parse(request.body)).not.toHaveProperty("bank_terminal_id");
   });
 
-  it("tokenizes a B2C recipient PAN through the server-only endpoint", async () => {
-    fetchMock.mockResolvedValue(
-      ok({
-        card_token_id: "11111111-1111-7111-8111-111111111111",
-        card_mask: "411111******1111",
-        card_scheme: "visa",
-        card_bin: "41111111",
-      }),
-    );
-    const client = createArcPayClient({
-      secretKey: "sk_test_fixture",
-      apiBase: "https://dev-api.arcpay.space/v1",
-      fetch: fetchMock as unknown as typeof fetch,
-    });
-
-    await client.tokenizeCustomerDisbursementCard({ pan: "4111111111111111" });
-
-    const [url, request] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://dev-api.arcpay.space/v1/customer-disbursements/tokenize");
-    expect(JSON.parse(request.body)).toEqual({ pan: "4111111111111111" });
-    expect(JSON.parse(request.body)).not.toHaveProperty("cvv");
-    expect(JSON.parse(request.body)).not.toHaveProperty("expiry_month");
-  });
-
   it("cancels a direct customer transfer using the current API version", async () => {
     fetchMock
       .mockResolvedValueOnce(ok({ disbursement_id: "disb-1", status: "reserved", version: 2 }))
