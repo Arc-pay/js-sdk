@@ -45,6 +45,7 @@ import type {
   CaptureRequest,
   ChargeSavedCardRequest,
   CheckoutSession,
+  CheckoutSessionDetails,
   CompleteThreeDSMethodRequest,
   CreateCheckoutSessionRequest,
   CreateCardSetupRequest,
@@ -89,6 +90,8 @@ export type {
   CaptureRequest,
   ChargeSavedCardRequest,
   CheckoutSession,
+  CheckoutSessionDetails,
+  CheckoutSessionStatus,
   CompleteThreeDSMethodRequest,
   CreateCheckoutSessionRequest,
   CreateLinkRequest,
@@ -937,6 +940,19 @@ export class ArcPayClient {
       withMethodWireModes(normalizeAmountRequest(body)),
       opts,
       true,
+    );
+  }
+
+  /** Reads a hosted checkout session of this API key's tenant and environment. Unknown, expired and foreign ids are `404`. */
+  async getCheckoutSession(
+    sessionId: string,
+    opts: RequestOptions = {},
+  ): Promise<CheckoutSessionDetails> {
+    return this.request<CheckoutSessionDetails>(
+      "GET",
+      `/checkout/sessions/${encodeURIComponent(sessionId)}`,
+      undefined,
+      opts,
     );
   }
 

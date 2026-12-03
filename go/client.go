@@ -375,6 +375,14 @@ func (c *Client) CancelLink(ctx context.Context, linkID string, opts Idempotency
 	return out, err
 }
 
+// GetCheckoutSession reads a hosted checkout session of this API key's tenant and environment.
+// Unknown, expired and foreign ids are 404.
+func (c *Client) GetCheckoutSession(ctx context.Context, sessionID string, opts RequestOptions) (CheckoutSessionDetails, error) {
+	var out CheckoutSessionDetails
+	err := c.request(ctx, http.MethodGet, "/checkout/sessions/"+url.PathEscape(sessionID), nil, "", opts.Timeout, &out)
+	return out, err
+}
+
 func (c *Client) CreateCheckoutSession(ctx context.Context, body CreateCheckoutSessionRequest, opts IdempotencyOptions) (CheckoutSession, error) {
 	body.PaymentMethods = methodsWithWireMode(body.PaymentMethods)
 	var out CheckoutSession
