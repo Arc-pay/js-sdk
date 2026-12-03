@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildThreeDSBrowserForm,
   buildThreeDSBrowserStep,
@@ -510,5 +510,195 @@ describe("3DS next action helpers", () => {
       expect(result.nextAction).toBe(challengeAction);
       result.threeDS.mounted.remove();
     }
+  });
+  describe("provider card pages and redirect_url", () => {
+    const browserInfo = { language: "en-US" } as const;
+    const pendingRedirect = {
+      payment_id: "pay_1",
+      status: "pending" as const,
+      redirect_url: "https://pay.provider.example/p/abc?x=1",
+    };
+
+    it("sends a provider card method with buyer fields only when set", async () => {
+      const requests: unknown[] = [];
+      await confirmPayment({
+        paymentId: "pay_1",
+        cardTokenId: "tok_1",
+        paymentMethod: "card_direct_az",
+        payerCountry: "AZ",
+        customerName: "Aysel Mammadova",
+        customerPhone: "+994501234567",
+        billing: {
+          line1: "Nizami 10",
+          city: "Baku",
+          post_code: "AZ1000",
+          country: "AZ",
+        },
+        browserInfo,
+        executePayment: async (request) => {
+          requests.push(request);
+          return { payment_id: "pay_1", status: "captured" };
+        },
+      });
+      expect(requests[0]).toStrictEqual({
+        payment_method: "card_direct_az",
+        payment_mode: "h2h",
+        card_token_id: "tok_1",
+        browser_info: browserInfo,
+        payer_country: "AZ",
+        customer_name: "Aysel Mammadova",
+        customer_phone: "+994501234567",
+        billing: {
+          line1: "Nizami 10",
+          city: "Baku",
+          post_code: "AZ1000",
+          country: "AZ",
+        },
+      });
+    });
+
+    it("keeps the request of an existing token call unchanged", async () => {
+      const requests: unknown[] = [];
+      await confirmPayment({
+        paymentId: "pay_1",
+        cardTokenId: "tok_1",
+        browserInfo,
+        executePayment: async (request) => {
+          requests.push(request);
+          return { payment_id: "pay_1", status: "captured" };
+        },
+      });
+      expect(JSON.stringify(requests[0])).toBe(
+        '{"payment_method":"bank_card","payment_mode":"h2h","card_token_id":"tok_1","browser_info":{"language":"en-US"}}',
+      );
+    });
+
+    it("does not navigate or change the result without followRedirect", async () => {
+      const navigate = vi.fn();
+      const result = await confirmPayment({
+        paymentId: "pay_1",
+        cardTokenId: "tok_1",
+        browserInfo,
+        navigate,
+        executePayment: async () => pendingRedirect,
+      });
+      expect(navigate).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        status: "non_terminal",
+        paymentId: "pay_1",
+        paymentStatus: "pending",
+        payment: undefined,
+        response: pendingRedirect,
+        threeDS: undefined,
+        reason: "awaiting_webhook",
+      });
+      expect(result).not.toHaveProperty("redirectedTo");
+    });
+
+    it("follows an HTTPS redirect_url for a tokenless bank_card route without polling", async () => {
+      const navigate = vi.fn();
+      const waitForPaymentTerminal = vi.fn();
+      const requests: unknown[] = [];
+      const result = await confirmPayment({
+        paymentId: "pay_1",
+        browserInfo,
+        followRedirect: true,
+        navigate,
+        waitForPaymentTerminal,
+        executePayment: async (request) => {
+          requests.push(request);
+          return pendingRedirect;
+        },
+      });
+      expect(requests[0]).toStrictEqual({
+        payment_method: "bank_card",
+        payment_mode: "h2h",
+        browser_info: browserInfo,
+      });
+      expect(navigate).toHaveBeenCalledWith("https://pay.provider.example/p/abc?x=1");
+      expect(waitForPaymentTerminal).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        status: "non_terminal",
+        paymentId: "pay_1",
+        paymentStatus: "pending",
+        response: pendingRedirect,
+        reason: "awaiting_webhook",
+        redirectedTo: "https://pay.provider.example/p/abc?x=1",
+      });
+    });
+
+    it("uses window.location.assign by default", async () => {
+      const assign = vi.fn();
+      const original = Object.getOwnPropertyDescriptor(window, "location");
+      Object.defineProperty(window, "location", {
+        value: { assign },
+        configurable: true,
+      });
+      try {
+        await handleNextAction({
+          paymentId: "pay_1",
+          response: pendingRedirect,
+          followRedirect: true,
+        });
+        expect(assign).toHaveBeenCalledWith("https://pay.provider.example/p/abc?x=1");
+      } finally {
+        if (original) Object.defineProperty(window, "location", original);
+      }
+    });
+
+    it.each([
+      "http://pay.provider.example/p",
+      "javascript:alert(1)",
+      "/relative",
+      "data:text/html,x",
+    ])("refuses to navigate to %s", async (url) => {
+      const navigate = vi.fn();
+      await expect(
+        handleNextAction({
+          paymentId: "pay_1",
+          response: { ...pendingRedirect, redirect_url: url },
+          followRedirect: true,
+          navigate,
+        }),
+      ).rejects.toThrow(/redirect_url must/);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it("prefers a 3DS next_action and ignores redirect_url on other statuses", async () => {
+      const navigate = vi.fn();
+      const timeout = await handleNextAction({
+        paymentId: "pay_1",
+        response: { ...pendingRedirect, status: "timeout" },
+        followRedirect: true,
+        navigate,
+      });
+      expect(timeout.status).toBe("non_terminal");
+      const challenge = await handleNextAction({
+        paymentId: "pay_1",
+        response: {
+          ...pendingRedirect,
+          status: "pending_3ds",
+          next_action: {
+            type: "three_ds_challenge",
+            three_ds: {
+              version: "2",
+              phase: "challenge",
+              submit: {
+                method: "POST",
+                url: "https://acs.bank.example",
+                target: "browser",
+                fields: [{ name: "creq", value: "c" }],
+              },
+            },
+          },
+        },
+        followRedirect: true,
+        navigate,
+        submitter: () => undefined,
+      });
+      expect(challenge.status).toBe("requires_action");
+      if (challenge.status === "requires_action") challenge.threeDS.mounted.remove();
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 });
