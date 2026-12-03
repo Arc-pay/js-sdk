@@ -37,7 +37,23 @@ export type CaptureMode = "one_stage" | "two_stage";
  * checkout session requests accept either value and ignore it.
  */
 export type PaymentFlowMode = "h2h" | "redirect";
-export type Locale = "ru" | "en";
+export type Locale =
+  | "ru"
+  | "en"
+  | "kk"
+  | "uz"
+  | "az"
+  | "ky"
+  | "tg"
+  | "hy"
+  | "ka"
+  | "tr"
+  | "es"
+  | "pt"
+  | "de"
+  | "fr"
+  | "zh"
+  | "ar";
 
 export type PaymentStatus =
   | "created"
@@ -885,7 +901,7 @@ export interface CheckoutSessionDetails {
   success_url?: string;
   fail_url?: string;
   cancel_url?: string;
-  locale?: "ru" | "en";
+  locale?: Locale;
   /** Latest payment of the session; absent until the buyer starts a payment attempt. */
   payment_id?: string;
   /** Status of `payment_id` as last seen by Arc Pay; `getPayment` is authoritative. */
