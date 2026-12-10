@@ -692,7 +692,7 @@ Each method from `listAvailablePaymentMethods()` may carry `capabilities`
 `partial_capture`, `save_card` and `saved_card_charge` are `"all"`, `"some"` or
 `"none"` over the routes that match your `currency` and `payer_country`
 filters; `interaction` (`card_entry`, `redirect`, `payer_input`,
-`instructions`, `qr_code`), `three_ds` (`embedded`, `redirect`) and
+`instructions`, `qr_code`, `app_redirect`, `wallet_token`), `three_ds` (`embedded`, `redirect`) and
 `return_url_policy` (`required`, `optional`, `unsupported`) describe the payer
 step. Every field is optional: absent means unknown, not `none`. The unions
 are open, so treat an unknown future value as absent. `some` for `two_stage`

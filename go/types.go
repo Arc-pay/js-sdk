@@ -138,6 +138,8 @@ type Payment struct {
 	NextAction *PaymentNextAction `json:"next_action,omitempty"`
 	// PendingAction is the payer step still open for a pending payment.
 	PendingAction *PaymentPendingAction `json:"pending_action,omitempty"`
+	// PayerAsset is the token and network of a crypto payment; nil when the payer pays in the order currency.
+	PayerAsset *PaymentPayerAsset `json:"payer_asset,omitempty"`
 	// Cancellation is returned by CancelPayment and single-payment reads, not by lists.
 	Cancellation *PaymentCancellation `json:"cancellation,omitempty"`
 	// NewAttemptAllowed comes with Cancellation. Create another payment for the same
@@ -170,14 +172,84 @@ type PaymentPreparationError struct {
 	Currency   Currency `json:"currency"`
 }
 
+// PaymentBankTransferInstructions are the payee details of a pending bank transfer.
+// Show them to the payer; do not log them.
+type PaymentBankTransferInstructions struct {
+	AccountNumber string `json:"account_number"`
+	AccountName   string `json:"account_name,omitempty"`
+	BankName      string `json:"bank_name,omitempty"`
+	// Amount is in minor units of Currency, with AmountExponent.
+	Amount         *int64 `json:"amount,omitempty"`
+	AmountExponent *int32 `json:"amount_exponent,omitempty"`
+	// AmountDisplay is the provider's own text of the amount.
+	AmountDisplay string `json:"amount_display,omitempty"`
+	Currency      string `json:"currency,omitempty"`
+	// ExpiresAt is an RFC 3339 deadline; empty when the provider gave none.
+	ExpiresAt string `json:"expires_at,omitempty"`
+}
+
+// PaymentQRInstructions is a payment QR code: one of QRURL, ImageBase64 (with ContentType)
+// or RawData is present.
+type PaymentQRInstructions struct {
+	QRURL       string `json:"qr_url,omitempty"`
+	ImageBase64 string `json:"image_base64,omitempty"`
+	ContentType string `json:"content_type,omitempty"`
+	RawData     string `json:"raw_data,omitempty"`
+	// CopyCode is text the payer may paste into a banking app instead of scanning.
+	CopyCode  string `json:"copy_code,omitempty"`
+	ExpiresAt string `json:"expires_at,omitempty"`
+}
+
+// PaymentCryptoTransferInstructions say where the payer sends the crypto asset of a crypto
+// payment. Send exactly the quoted PayerAsset.PayerAmount on that network.
+type PaymentCryptoTransferInstructions struct {
+	// Address is the deposit address on the network of the payer asset.
+	Address string `json:"address"`
+	// Tag is a memo or destination tag when the network needs one; send it with the transfer.
+	Tag string `json:"tag,omitempty"`
+	// PaymentURI is a payment URI (for example a wallet deep link) when the provider gave one.
+	PaymentURI string `json:"payment_uri,omitempty"`
+	ExpiresAt  string `json:"expires_at,omitempty"`
+}
+
+// PaymentPayerAsset is the token and network the payer pays with in a crypto payment.
+// It is descriptive only, never money and never added to an amount. PayerAmount and Rate are
+// the provider's quote as decimal strings for display: do not parse them into minor units.
+type PaymentPayerAsset struct {
+	// Code is the token code, for example USDT.
+	Code string `json:"code"`
+	// Network is the token network, for example tron; empty when none was chosen.
+	Network string `json:"network,omitempty"`
+	// PayerAmount is the amount the payer pays; empty until the provider has quoted it.
+	PayerAmount string `json:"payer_amount,omitempty"`
+	// Rate is tokens per 1 unit of the order currency (display only); empty when none was quoted.
+	Rate string `json:"rate,omitempty"`
+}
+
+// PayerAssetRequest is the payer_asset of a create-payment request. It is accepted only for
+// payment_method crypto.
+type PayerAssetRequest struct {
+	// Code is the token code, for example USDT.
+	Code string `json:"code"`
+	// Network is the token network, for example tron; omit when the terminal has one network for the token.
+	Network string `json:"network,omitempty"`
+}
+
 // PaymentPendingAction recovers the payer step when the execute response was lost.
 type PaymentPendingAction struct {
-	// Type is redirect, phone_push or a wallet action name; unknown values can appear later.
+	// Type is redirect, phone_push, bank_transfer, qr, crypto_transfer or a wallet action
+	// name (deeplink, sdk); unknown values can appear later (wait for the webhook).
 	Type string `json:"type"`
 	// RedirectURL is a secret payer link: give it to the payer only, never log it.
 	RedirectURL string `json:"redirect_url,omitempty"`
 	Provider    string `json:"provider,omitempty"`
 	Hint        string `json:"hint,omitempty"`
+	// BankTransfer is set for a bank_transfer action.
+	BankTransfer *PaymentBankTransferInstructions `json:"bank_transfer,omitempty"`
+	// QR is set for a qr action.
+	QR *PaymentQRInstructions `json:"qr,omitempty"`
+	// CryptoTransfer is set for a crypto_transfer action; read it with the payment's PayerAsset.
+	CryptoTransfer *PaymentCryptoTransferInstructions `json:"crypto_transfer,omitempty"`
 }
 
 type PaymentCancellationReason string
@@ -278,10 +350,13 @@ type CreatePaymentRequest struct {
 	CustomerPhone string `json:"customer_phone,omitempty"`
 	// PayerCountry is the payer country (ISO 3166-1 alpha-2, upper case). Send it when known:
 	// country-restricted payment methods are routed only for an allowed country.
-	PayerCountry string            `json:"payer_country,omitempty"`
-	MerchantINN  string            `json:"merchant_inn,omitempty"`
-	Metadata     map[string]string `json:"metadata,omitempty"`
-	FiscalItems  []FiscalItem      `json:"fiscal_items,omitempty"`
+	PayerCountry string `json:"payer_country,omitempty"`
+	// PayerAsset is the crypto token and network the payer pays with. It is accepted only for
+	// payment_method crypto and is descriptive: Currency stays the fiat order currency.
+	PayerAsset  *PayerAssetRequest `json:"payer_asset,omitempty"`
+	MerchantINN string             `json:"merchant_inn,omitempty"`
+	Metadata    map[string]string  `json:"metadata,omitempty"`
+	FiscalItems []FiscalItem       `json:"fiscal_items,omitempty"`
 	// SplitExecutionMode is auto (default), platform or bank_native.
 	SplitExecutionMode string `json:"split_execution_mode,omitempty"`
 	// SplitTemplateID and SplitRules are mutually exclusive.
@@ -582,7 +657,7 @@ type MethodCapabilities struct {
 	PartialCapture  string `json:"partial_capture,omitempty"`
 	SaveCard        string `json:"save_card,omitempty"`
 	SavedCardCharge string `json:"saved_card_charge,omitempty"`
-	// Interaction: card_entry, redirect, payer_input, instructions or qr_code.
+	// Interaction: card_entry, redirect, payer_input, instructions, qr_code, app_redirect or wallet_token.
 	Interaction string `json:"interaction,omitempty"`
 	// ThreeDS: embedded or redirect, for card_entry only.
 	ThreeDS string `json:"three_ds,omitempty"`
