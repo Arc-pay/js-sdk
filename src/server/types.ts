@@ -108,13 +108,84 @@ export type TerminalPaymentStatus =
   | "declined"
   | "failed";
 
+/** Payee details of a pending bank transfer. Show them to the payer; do not log them. */
+export interface PaymentBankTransferInstructions {
+  account_number: string;
+  account_name?: string;
+  bank_name?: string;
+  /** Amount to transfer in minor units of `currency`, with `amount_exponent`. */
+  amount?: number;
+  amount_exponent?: number;
+  /** The provider's own text of the amount. */
+  amount_display?: string;
+  currency?: string;
+  /** RFC 3339 deadline of the transfer; absent when the provider gave none. */
+  expires_at?: string;
+}
+
+/** A payment QR code: one of `qr_url`, `image_base64` (with `content_type`) or `raw_data` is present. */
+export interface PaymentQRInstructions {
+  qr_url?: string;
+  image_base64?: string;
+  content_type?: string;
+  raw_data?: string;
+  /** Text the payer may paste into a banking app instead of scanning. */
+  copy_code?: string;
+  expires_at?: string;
+}
+
+/** Where the payer sends the crypto asset of a `crypto` payment. Send exactly the quoted `payer_asset.payer_amount` on that network. */
+export interface PaymentCryptoTransferInstructions {
+  /** Deposit address on the network of the payer asset. */
+  address: string;
+  /** Memo or destination tag when the network needs one; send it with the transfer. */
+  tag?: string;
+  /** Payment URI (for example a wallet deep link) when the provider gave one. */
+  payment_uri?: string;
+  /** RFC 3339 deadline of the transfer; absent when the provider gave none. */
+  expires_at?: string;
+}
+
+/**
+ * The token and network the payer pays with in a `crypto` payment. Descriptive only: it is not
+ * money in Arc Pay and is never added to an amount. `payer_amount` and `rate` are the provider's
+ * quote as decimal strings for display: do not parse them into minor units.
+ */
+export interface PaymentPayerAsset {
+  /** Token code, for example `USDT`. */
+  code: string;
+  /** Network of the token, for example `tron`; absent when none was chosen. */
+  network?: string;
+  /** Amount the payer pays as the provider quoted it; absent until quoted. */
+  payer_amount?: string;
+  /** Tokens per 1 unit of the order currency; display only; absent when none was quoted. */
+  rate?: string;
+}
+
+/** `payer_asset` of a create-payment request: accepted only for `payment_method` `crypto`. */
+export interface PayerAssetRequest {
+  /** Token code, for example `USDT`. */
+  code: string;
+  /** Network of the token, for example `tron`. Omit when the terminal has one network for the token. */
+  network?: string;
+}
+
 export interface PaymentPendingAction {
-  /** `redirect`, `phone_push` or a wallet action name; unknown values can appear later. */
+  /**
+   * `redirect`, `phone_push`, `bank_transfer`, `qr`, `crypto_transfer`, or the wallet action name
+   * of the method (`deeplink`, `sdk`); unknown values can appear later (wait for the webhook).
+   */
   type: string;
   /** Secret payer link of a `redirect` action: give it to the payer only, never log it. */
   redirect_url?: string;
   provider?: string;
   hint?: string;
+  /** Present for a `bank_transfer` action. */
+  bank_transfer?: PaymentBankTransferInstructions;
+  /** Present for a `qr` action. */
+  qr?: PaymentQRInstructions;
+  /** Present for a `crypto_transfer` action; read it together with the payment's `payer_asset`. */
+  crypto_transfer?: PaymentCryptoTransferInstructions;
 }
 
 export interface PaymentWarning {
@@ -169,6 +240,8 @@ export interface Payment {
    * payer link when the execute response was lost. Absent once the payment is final or canceled.
    */
   pending_action?: PaymentPendingAction;
+  /** The token and network of a `crypto` payment; absent when the payer pays in the order currency. */
+  payer_asset?: PaymentPayerAsset;
   /**
    * While the payment waits for the result of its execution (`pending`, `pending_3ds`): the time
    * after which Arc Pay moves it to `timeout` if no final result has arrived. It stays on a payment
@@ -265,6 +338,12 @@ export interface CreatePaymentRequest {
    * known: country-restricted payment methods are routed only for an allowed country.
    */
   payer_country?: string;
+  /**
+   * The crypto token and network the payer pays with. Accepted only for `payment_method` `crypto`
+   * (any other method is refused with `invalid_request`). Descriptive: `currency` stays the fiat
+   * order currency.
+   */
+  payer_asset?: PayerAssetRequest;
   merchant_inn?: string;
   metadata?: Record<string, string>;
   fiscal_items?: FiscalItem[];
@@ -355,10 +434,10 @@ export interface WalletInteraction {
 
 /**
  * `action` of a returned wallet action: the interaction names plus `bank_transfer` (pay by
- * transfer: render `params`). Open union: unknown values can appear later, render `params`/`url`
+ * transfer: render `params`) and `crypto_transfer` (send the payer asset to `params.address`). Open union: unknown values can appear later, render `params`/`url`
  * if present and otherwise wait for the webhook.
  */
-export type WalletActionType = WalletInteractionAction | "bank_transfer" | (string & {});
+export type WalletActionType = WalletInteractionAction | "bank_transfer" | "crypto_transfer" | (string & {});
 
 export interface WalletAction {
   provider: PaymentMethod;
@@ -570,7 +649,7 @@ export interface AmountLimit {
 }
 
 /**
- * Route support of a capability behind a method/mode pair: `all` routes, `some` routes or `none`.
+ * Route support of a capability behind a method: `all` routes, `some` routes or `none`.
  * Open union: treat an unknown value as absent.
  */
 export type CapabilitySupport = "all" | "some" | "none" | (string & {});
@@ -582,6 +661,8 @@ export type MethodInteraction =
   | "payer_input"
   | "instructions"
   | "qr_code"
+  | "app_redirect"
+  | "wallet_token"
   | (string & {});
 
 /** Buyer field a route can require. Open union: treat an unknown value as absent. */
@@ -602,7 +683,7 @@ export type MethodThreeDS = "embedded" | "redirect" | (string & {});
 export type ReturnUrlPolicy = "required" | "optional" | "unsupported" | (string & {});
 
 /**
- * What the routes behind a method/mode pair can do. Every field is optional and omitted when
+ * What the routes behind a method can do. Every field is optional and omitted when
  * unknown (absent is not `none`). A discovery hint: the request is still validated when it is
  * created, refunded or captured. Aggregates cover the routes matching the discovery filters.
  */

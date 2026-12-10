@@ -559,13 +559,17 @@ export const handleNextAction = async (
       });
     }
     const redirectURL = options.response.redirect_url;
-    if (options.followRedirect && redirectURL && options.response.status === "pending") {
+    if (
+      options.followRedirect &&
+      redirectURL &&
+      (options.response.status === "pending" || options.response.status === "pending_3ds")
+    ) {
       const redirectedTo = assertHTTPSActionURL(redirectURL, "redirect_url").href;
       (options.navigate ?? ((url: string) => window.location.assign(url)))(redirectedTo);
       return {
         status: "non_terminal",
         paymentId: options.paymentId,
-        paymentStatus: "pending",
+        paymentStatus: options.response.status,
         response: options.response,
         reason: "awaiting_webhook",
         redirectedTo,

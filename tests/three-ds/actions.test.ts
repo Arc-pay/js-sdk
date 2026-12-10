@@ -621,6 +621,26 @@ describe("3DS next action helpers", () => {
       });
     });
 
+    it("follows redirect_url of a simplified pending_3ds answer", async () => {
+      const navigate = vi.fn();
+      const response = { ...pendingRedirect, status: "pending_3ds" as const };
+      const result = await handleNextAction({
+        paymentId: "pay_1",
+        response,
+        followRedirect: true,
+        navigate,
+      });
+      expect(navigate).toHaveBeenCalledWith("https://pay.provider.example/p/abc?x=1");
+      expect(result).toEqual({
+        status: "non_terminal",
+        paymentId: "pay_1",
+        paymentStatus: "pending_3ds",
+        response,
+        reason: "awaiting_webhook",
+        redirectedTo: "https://pay.provider.example/p/abc?x=1",
+      });
+    });
+
     it("uses window.location.assign by default", async () => {
       const assign = vi.fn();
       const original = Object.getOwnPropertyDescriptor(window, "location");
