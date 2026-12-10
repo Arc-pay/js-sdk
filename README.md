@@ -805,10 +805,9 @@ payer country refuses a payment without one with cause `payer_country_required`.
 
 ### Payment mode and bank pages
 
-There are no payment modes. `payment_mode` is deprecated: leave it out of execute,
-payment link and checkout session requests. Responses still carry
-`payment_mode: "h2h"`, with one entry per method. The SDK fills `h2h` into a
-request that omits it, so it also works with an API that still requires the field.
+There are no payment modes: `payment_mode` is not part of the API. Do not send it in
+execute, payment link or checkout session requests (execute answers `400` to an unknown
+field); responses no longer carry it.
 
 Arc Pay does not offer a bank-hosted card page as a choice. Take card payments
 with the direct (H2H) API, Hosted Fields or the Arc Pay hosted payment page. A
@@ -902,6 +901,19 @@ request per value.
 `CreateLinkRequest.items` fields are now optional and `vat_rate` is any integer
 percent; `trial_items` is available on links. `CreatePaymentRequest` gains
 `split_execution_mode`, `split_template_id` and `split_rules`.
+
+### Upgrading to 0.4.0: payment_mode removed
+
+**BREAKING (types).** `payment_mode` is gone from the public API, so the SDK drops it:
+the `PaymentFlowMode` type (Go: `PaymentFlowMode`, `H2H`, `Redirect`) and every
+`payment_mode` / `PaymentMode` field, in requests (`CardExecutePaymentRequest`,
+`BankCardRouteExecutePaymentRequest`, `WalletExecutePaymentRequest`, the `payment_methods`
+entries of link and checkout session requests) and in responses (`Payment`,
+`ExecutePaymentResponse`, `AvailablePaymentMethod`, `PaymentMethodsSummaryMethod`, checkout
+session methods). The client no longer fills `h2h` into requests and no longer refuses other
+values locally (`invalid_payment_mode` is not returned by the SDK or the API); `confirmPayment()`
+and `confirmWalletPayment()` stop sending it. Remove the field and the type import from your code;
+a request that still sends `payment_mode` fails with `400 invalid_request` on execute.
 
 ### Upgrading to 0.1.61
 

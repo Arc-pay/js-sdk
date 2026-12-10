@@ -667,7 +667,7 @@ describe("server ArcPayClient", () => {
               amount: 10000,
               currency: "RUB",
               capture_mode: "one_stage",
-              payment_methods: [{ method: "bank_card", payment_mode: "h2h" }],
+              payment_methods: [{ method: "bank_card" }],
             },
             opts as never,
           ),
@@ -679,7 +679,7 @@ describe("server ArcPayClient", () => {
             {
               amount: 10000,
               currency: "RUB",
-              payment_methods: [{ method: "bank_card", payment_mode: "h2h" }],
+              payment_methods: [{ method: "bank_card" }],
               capture_mode: "one_stage",
             },
             opts as never,
@@ -711,7 +711,6 @@ describe("server ArcPayClient", () => {
             {
               payment_method: "bank_card",
               card_token_id: "tok_1",
-              payment_mode: "h2h",
               browser_info: {
                 accept_header: "",
                 language: "en",
@@ -858,7 +857,7 @@ describe("server ArcPayClient", () => {
           amount: 10000,
           currency: "RUB",
           capture_mode: "one_stage",
-          payment_methods: [{ method: "bank_card", payment_mode: "h2h" }],
+          payment_methods: [{ method: "bank_card" }],
           billing_config: { trial_price: 1.5 },
         },
         { idempotencyKey: CAPTURE_IDEMPOTENCY_KEY },
@@ -874,7 +873,7 @@ describe("server ArcPayClient", () => {
         {
           amount: 10.5,
           currency: "RUB",
-          payment_methods: [{ method: "bank_card", payment_mode: "h2h" }],
+          payment_methods: [{ method: "bank_card" }],
           capture_mode: "one_stage",
         },
         { idempotencyKey: CAPTURE_IDEMPOTENCY_KEY },
@@ -899,7 +898,7 @@ describe("server ArcPayClient", () => {
         amount: 10000,
         currency: "RUB",
         url: "https://pay.example.test/l/rcur1",
-        payment_methods: [{ method: "bank_card", payment_mode: "h2h" }],
+        payment_methods: [{ method: "bank_card" }],
         capture_mode: "one_stage",
       }),
     );
@@ -916,7 +915,7 @@ describe("server ArcPayClient", () => {
         currency: "RUB",
         capture_mode: "one_stage",
         customer_id: "cust_1",
-        payment_methods: [{ method: "bank_card", payment_mode: "h2h" }],
+        payment_methods: [{ method: "bank_card" }],
         billing_config: {
           interval_type: "month",
           interval_count: 1,
@@ -953,7 +952,7 @@ describe("server ArcPayClient", () => {
         amount: 0,
         currency: "RUB",
         capture_mode: "one_stage",
-        payment_methods: [{ method: "bank_card", payment_mode: "redirect" }],
+        payment_methods: [{ method: "bank_card" }],
         ...(items ? { items: [...items] } : {}),
       },
       { idempotencyKey: IDEMPOTENCY_KEY },
@@ -982,7 +981,7 @@ describe("server ArcPayClient", () => {
           amount,
           currency: "RUB",
           capture_mode: "one_stage",
-          payment_methods: [{ method: "bank_card", payment_mode: "redirect" }],
+          payment_methods: [{ method: "bank_card" }],
           items: [],
         },
         { idempotencyKey: IDEMPOTENCY_KEY },
@@ -1237,7 +1236,6 @@ describe("server ArcPayClient", () => {
         {
           payment_method: "bank_card",
           card_token_id: "tok_1",
-          payment_mode: "h2h",
           browser_info: {},
         } as never,
         { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
@@ -1251,7 +1249,6 @@ describe("server ArcPayClient", () => {
     expect(JSON.parse(init.body as string)).toMatchObject({
       payment_method: "bank_card",
       card_token_id: "tok_1",
-      payment_mode: "h2h",
     });
   });
 
@@ -1260,7 +1257,6 @@ describe("server ArcPayClient", () => {
       ok({
         payment_id: "pay_1",
         status: "pending",
-        payment_mode: "h2h",
         wallet_action: {
           provider: "sberpay",
           action: "qr",
@@ -1277,7 +1273,6 @@ describe("server ArcPayClient", () => {
       "pay_1",
       {
         payment_method: "sberpay",
-        payment_mode: "h2h",
         wallet_interaction: {
           provider: "sberpay",
           surface: "merchant_web",
@@ -1291,7 +1286,6 @@ describe("server ArcPayClient", () => {
     const [, init] = fetchMock.mock.calls[0]!;
     expect(JSON.parse(init.body as string)).toMatchObject({
       payment_method: "sberpay",
-      payment_mode: "h2h",
       wallet_interaction: {
         provider: "sberpay",
         surface: "merchant_web",
@@ -1305,7 +1299,6 @@ describe("server ArcPayClient", () => {
       ok({
         payment_id: "pay_sbp_1",
         status: "pending",
-        payment_mode: "h2h",
         wallet_action: {
           provider: "sbp",
           action: "qr",
@@ -1327,7 +1320,6 @@ describe("server ArcPayClient", () => {
       "pay_sbp_1",
       {
         payment_method: "sbp",
-        payment_mode: "h2h",
         wallet_interaction: {
           provider: "sbp",
           surface: "merchant_web",
@@ -1351,7 +1343,6 @@ describe("server ArcPayClient", () => {
     const [, init] = fetchMock.mock.calls[0]!;
     expect(JSON.parse(init.body as string)).toMatchObject({
       payment_method: "sbp",
-      payment_mode: "h2h",
       wallet_interaction: {
         provider: "sbp",
         surface: "merchant_web",
@@ -1378,7 +1369,6 @@ describe("server ArcPayClient", () => {
       "pay_gh_1",
       {
         payment_method: "airtel_gh",
-        payment_mode: "h2h",
         wallet_interaction: {
           provider: "airtel_gh",
           surface: "merchant_web",
@@ -1409,7 +1399,6 @@ describe("server ArcPayClient", () => {
         "pay_gh_1",
         {
           payment_method: "airtel_gh",
-          payment_mode: "h2h",
           wallet_interaction: { provider: "pix", surface: "merchant_web", action: "redirect" },
         },
         { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
@@ -1440,7 +1429,6 @@ describe("server ArcPayClient", () => {
       "pay_az_1",
       {
         payment_method: "card_direct_az",
-        payment_mode: "h2h",
         card_token_id: "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a40",
         payer_country: "AZ",
         customer_name: "Aysel Mammadova",
@@ -1471,14 +1459,14 @@ describe("server ArcPayClient", () => {
     await expect(
       client.executePayment(
         "pay_gh_1",
-        { payment_method: "airtel_gh", payment_mode: "h2h" } as never,
+        { payment_method: "airtel_gh" } as never,
         { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
       ),
     ).rejects.toMatchObject({ code: "invalid_request" });
     await expect(
       client.executePayment(
         "pay_az_1",
-        { payment_method: "card_direct_az", payment_mode: "h2h", card_token_id: "" },
+        { payment_method: "card_direct_az", card_token_id: "" },
         { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
       ),
     ).rejects.toMatchObject({ code: "missing_card_token_id" });
@@ -1493,7 +1481,7 @@ describe("server ArcPayClient", () => {
     await expect(
       client.executePayment(
         "pay_1",
-        { payment_method: "bank_card", payment_mode: "h2h", card_token_id: "" },
+        { payment_method: "bank_card", card_token_id: "" },
         { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
       ),
     ).rejects.toMatchObject({ code: "missing_card_token_id" });
@@ -1504,12 +1492,12 @@ describe("server ArcPayClient", () => {
     );
     const result = await client.executePayment(
       "pay_1",
-      { payment_method: "bank_card", payment_mode: "h2h", customer_name: "A B" },
+      { payment_method: "bank_card", customer_name: "A B" },
       { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
     );
     expect(result.redirect_url).toBe("https://pay.example/hosted");
     const [, init] = fetchMock.mock.calls[0] as [string, { body: string }];
-    expect(JSON.parse(init.body)).toEqual({ payment_method: "bank_card", payment_mode: "h2h", customer_name: "A B" });
+    expect(JSON.parse(init.body)).toEqual({ payment_method: "bank_card", customer_name: "A B" });
   });
 
   it("serializes currency and payer_country on payment method discovery", async () => {
@@ -1517,7 +1505,6 @@ describe("server ArcPayClient", () => {
       ok([
         {
           method: "airtel_gh",
-          payment_mode: "h2h",
           display_name: "Airtel Money",
           is_active: true,
           supported_currencies: ["GHS"],
@@ -1553,7 +1540,7 @@ describe("server ArcPayClient", () => {
     expect(methods[0]?.payer_input?.fields[0]?.name).toBe("phone");
   });
 
-  it("sends h2h for an omitted payment_mode on execute, links and checkout sessions", async () => {
+  it("sends no payment_mode on execute, links and checkout sessions", async () => {
     fetchMock.mockImplementation(async () =>
       ok({ payment_id: "pay_1", status: "pending", bank_page_url: "https://bank.example/page" }),
     );
@@ -1561,7 +1548,7 @@ describe("server ArcPayClient", () => {
       secretKey: "sk_test_x",
       fetch: fetchMock as unknown as typeof fetch,
     });
-    const methods = [{ method: "bank_card" }, { method: "sbp", payment_mode: "redirect" as const }];
+    const methods = [{ method: "bank_card" }, { method: "sbp" }];
 
     const executed = await client.executePayment(
       "pay_1",
@@ -1585,38 +1572,14 @@ describe("server ArcPayClient", () => {
 
     expect(executed.bank_page_url).toBe("https://bank.example/page");
     const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body));
-    expect(bodies[0].payment_mode).toBe("h2h");
+    expect(bodies[0]).toEqual({ payment_method: "bank_card", card_token_id: "tok_1" });
     for (const body of bodies.slice(1)) {
       expect(body.payment_methods).toEqual([
-        { method: "bank_card", payment_mode: "h2h" },
-        { method: "sbp", payment_mode: "redirect" },
+        { method: "bank_card" },
+        { method: "sbp" },
       ]);
     }
     expect(methods[0]).toEqual({ method: "bank_card" });
-  });
-
-  it("rejects executePayment requests with a payment_mode other than h2h", async () => {
-    const client = new ArcPayClient({
-      secretKey: "sk_test_x",
-      fetch: fetchMock as unknown as typeof fetch,
-    });
-
-    await expect(
-      client.executePayment(
-        "pay_1",
-        {
-          payment_method: "bank_card",
-          card_token_id: "tok_1",
-          browser_info: {},
-          payment_mode: "redirect",
-        } as never,
-        { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
-      ),
-    ).rejects.toMatchObject({
-      type: "validation_error",
-      code: "invalid_payment_mode",
-    });
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("completes 3DS Method with a required idempotency key", async () => {
@@ -1670,7 +1633,7 @@ describe("server ArcPayClient", () => {
       {
         amount: 10000,
         currency: "RUB",
-        payment_methods: [{ method: "bank_card", payment_mode: "redirect" }],
+        payment_methods: [{ method: "bank_card" }],
         capture_mode: "one_stage",
         success_url: "https://shop.example/success",
         fail_url: "https://shop.example/fail",
@@ -1700,7 +1663,7 @@ describe("server ArcPayClient", () => {
       {
         amount: 1700,
         currency: "GHS",
-        payment_methods: [{ method: "mtn_momo_ghana", payment_mode: "h2h" }],
+        payment_methods: [{ method: "mtn_momo_ghana" }],
         capture_mode: "one_stage",
         payer_country: "GH",
         merchant_inn: "7707083893",

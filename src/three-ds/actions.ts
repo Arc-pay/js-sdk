@@ -664,7 +664,6 @@ export const confirmPayment = async (
   const browserInfo = options.browserInfo ?? collectBrowserInfo(options.browserAcceptHeader);
   const request: Record<string, unknown> = {
     payment_method: options.paymentMethod ?? "bank_card",
-    payment_mode: "h2h",
     card_token_id: options.cardTokenId,
     browser_info: browserInfo,
     payer_country: options.payerCountry,
@@ -689,7 +688,6 @@ export const confirmWalletPayment = async (
   const terminalStatuses = options.terminalStatuses ?? DEFAULT_TERMINAL_STATUSES;
   const response = await options.executePayment({
     payment_method: options.paymentMethod,
-    payment_mode: "h2h",
     wallet_interaction: options.walletInteraction,
   });
   const walletAction = normalizeWalletAction(response.wallet_action);

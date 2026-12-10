@@ -10,7 +10,6 @@ export type {
   PaymentMethod,
   KnownPaymentMethod,
   PaymentStatus,
-  PaymentFlowMode,
   TerminalPaymentStatus,
   AvailablePaymentMethod,
   Refund,
