@@ -412,13 +412,13 @@ func TestExecutePaymentDecodesTypedWalletAction(t *testing.T) {
 	}
 }
 
-func TestExecutePaymentSendsProviderCardMethodWithCardData(t *testing.T) {
+func TestExecutePaymentSendsProviderCardRouteWithCardData(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Fatal(err)
 		}
-		if body["payment_method"] != "card_direct_az" || body["card_token_id"] != "tok_1" || body["payer_country"] != "AZ" {
+		if body["payment_method"] != "bank_card" || body["card_token_id"] != "tok_1" || body["payer_country"] != "AZ" {
 			t.Fatalf("unexpected body %#v", body)
 		}
 		if _, ok := body["wallet_interaction"]; ok {
@@ -428,7 +428,7 @@ func TestExecutePaymentSendsProviderCardMethodWithCardData(t *testing.T) {
 			t.Fatalf("buyer fields missing: %#v", body)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"payment_id":"pay_az","status":"pending","redirect_url":"https://provider.example/3ds","wallet_action":{"provider":"card_direct_az","action":"redirect","url":"https://provider.example/3ds"}}`))
+		_, _ = w.Write([]byte(`{"payment_id":"pay_az","status":"pending","redirect_url":"https://provider.example/3ds","wallet_action":{"provider":"bank_card","action":"redirect","url":"https://provider.example/3ds"}}`))
 	}))
 	defer server.Close()
 
@@ -437,7 +437,7 @@ func TestExecutePaymentSendsProviderCardMethodWithCardData(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := client.ExecutePayment(context.Background(), "pay_az", CardExecutePaymentRequest{
-		PaymentMethod: "card_direct_az",
+		PaymentMethod: "bank_card",
 		CardTokenID:   "tok_1",
 		PayerCountry:  "AZ",
 		CustomerName:  "Aysel Mammadova",

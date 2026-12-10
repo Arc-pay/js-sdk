@@ -407,7 +407,7 @@ func validateExecutePaymentRequest(body ExecutePaymentRequest) error {
 		if request.PaymentMethod == "" {
 			return &Error{Type: ValidationError, Code: "invalid_request", Message: "payment_method is required", Retryable: false}
 		}
-		// bank_card and provider card methods (for example card_direct_az) share this shape.
+		// bank_card, including provider card routes, uses this shape.
 		if request.CardTokenID == "" {
 			return &Error{Type: ValidationError, Code: "missing_card_token_id", Message: "card_token_id is required for card executePayment", Retryable: false}
 		}

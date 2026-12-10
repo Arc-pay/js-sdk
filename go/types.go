@@ -463,9 +463,9 @@ type CardBillingAddress struct {
 	Country string `json:"country"`
 }
 
-// CardExecutePaymentRequest executes bank_card or a card payment method of a payment
-// provider (for example card_direct_az) with a card token. It never carries
-// wallet_interaction; a provider card method usually answers pending with RedirectURL.
+// CardExecutePaymentRequest executes bank_card with a card token. Provider card routes are
+// routes of bank_card, not separate methods. It never carries wallet_interaction; a provider
+// card route can answer pending with RedirectURL.
 type CardExecutePaymentRequest struct {
 	PaymentMethod PaymentMethod `json:"payment_method"`
 	CardTokenID   string        `json:"card_token_id"`
@@ -473,11 +473,11 @@ type CardExecutePaymentRequest struct {
 	BrowserInfo *CardBrowserInfo `json:"browser_info,omitempty"`
 	// PayerCountry replaces the payment's own payer country (upper-case ISO alpha-2).
 	PayerCountry string `json:"payer_country,omitempty"`
-	// CustomerName is the cardholder name, for a provider card method that requires it.
+	// CustomerName is the cardholder name, for a provider card route that requires it.
 	CustomerName string `json:"customer_name,omitempty"`
-	// CustomerPhone overrides the payment's customer phone; provider card methods only.
+	// CustomerPhone overrides the payment's customer phone; provider card routes only.
 	CustomerPhone string `json:"customer_phone,omitempty"`
-	// Billing is the cardholder address, for a provider card method that requires it.
+	// Billing is the cardholder address, for a provider card route that requires it.
 	Billing *CardBillingAddress `json:"billing,omitempty"`
 }
 

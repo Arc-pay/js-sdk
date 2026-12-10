@@ -515,12 +515,12 @@ describe("3DS next action helpers", () => {
       redirect_url: "https://pay.provider.example/p/abc?x=1",
     };
 
-    it("sends a provider card method with buyer fields only when set", async () => {
+    it("sends a provider card route with buyer fields only when set", async () => {
       const requests: unknown[] = [];
       await confirmPayment({
         paymentId: "pay_1",
         cardTokenId: "tok_1",
-        paymentMethod: "card_direct_az",
+        paymentMethod: "bank_card",
         payerCountry: "AZ",
         customerName: "Aysel Mammadova",
         customerPhone: "+994501234567",
@@ -537,7 +537,7 @@ describe("3DS next action helpers", () => {
         },
       });
       expect(requests[0]).toStrictEqual({
-        payment_method: "card_direct_az",
+        payment_method: "bank_card",
         card_token_id: "tok_1",
         browser_info: browserInfo,
         payer_country: "AZ",
