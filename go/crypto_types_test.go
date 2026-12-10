@@ -26,20 +26,22 @@ func TestPaymentCryptoFieldsDecodeAndEncode(t *testing.T) {
 		t.Fatal(err)
 	}
 	var m map[string]any
-	if err := json.Unmarshal(out, &m); err != nil {
-		t.Fatal(err)
+	if unmarshalErr := json.Unmarshal(out, &m); unmarshalErr != nil {
+		t.Fatal(unmarshalErr)
 	}
 	pa, ok := m["payer_asset"].(map[string]any)
 	if !ok || pa["code"] != "USDT" || pa["network"] != "tron" {
 		t.Fatalf("request payer_asset: %s", out)
 	}
-	out, _ = json.Marshal(CreatePaymentRequest{})
-	if _, present := func() (any, bool) {
-		var mm map[string]any
-		_ = json.Unmarshal(out, &mm)
-		v, ok := mm["payer_asset"]
-		return v, ok
-	}(); present {
-		t.Fatalf("payer_asset must be omitted: %s", out)
+	empty, err := json.Marshal(CreatePaymentRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var emptyFields map[string]any
+	if err = json.Unmarshal(empty, &emptyFields); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := emptyFields["payer_asset"]; present {
+		t.Fatalf("payer_asset must be omitted: %s", empty)
 	}
 }
