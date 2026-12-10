@@ -413,7 +413,17 @@ func validateExecutePaymentRequest(body ExecutePaymentRequest) error {
 		}
 	case BankCardRouteExecutePaymentRequest:
 		return nil
+	case WalletTokenExecutePaymentRequest:
+		if request.PaymentMethod != ApplePay && request.PaymentMethod != GooglePay {
+			return &Error{Type: ValidationError, Code: "invalid_request", Message: "WalletTokenExecutePaymentRequest takes payment_method applepay or googlepay", Param: "payment_method", Retryable: false}
+		}
+		if request.WalletTokenID == "" {
+			return &Error{Type: ValidationError, Code: "invalid_request", Message: "wallet_token_id is required for applepay and googlepay executePayment", Param: "wallet_token_id", Retryable: false}
+		}
 	case WalletExecutePaymentRequest:
+		if request.PaymentMethod == ApplePay || request.PaymentMethod == GooglePay {
+			return &Error{Type: ValidationError, Code: "invalid_request", Message: "applepay and googlepay take WalletTokenExecutePaymentRequest with wallet_token_id, not wallet_interaction", Param: "payment_method", Retryable: false}
+		}
 		if request.PaymentMethod == "" {
 			return &Error{Type: ValidationError, Code: "invalid_request", Message: "payment_method is required", Retryable: false}
 		}

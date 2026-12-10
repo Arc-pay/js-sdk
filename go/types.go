@@ -520,6 +520,61 @@ type WalletExecutePaymentRequest struct {
 
 func (WalletExecutePaymentRequest) executePaymentRequest() {}
 
+// Error codes of the wallet-token flow (Error.Code).
+const (
+	// ErrorCodeWalletTokenInvalid: the token cannot be verified or decrypted (HTTP 400).
+	ErrorCodeWalletTokenInvalid = "wallet_token_invalid"
+	// ErrorCodeWalletTokenExpired: the token expired or was already used (HTTP 409). Ask the
+	// payer to authorize again and request a new ticket.
+	ErrorCodeWalletTokenExpired = "wallet_token_expired"
+	// ErrorCodeWalletNotConfigured: the merchant has no wallet keys for the provider (HTTP 503).
+	ErrorCodeWalletNotConfigured = "wallet_not_configured"
+)
+
+// WalletTokenProvider names the wallet that produced a token in the card-entry request.
+type WalletTokenProvider string
+
+const (
+	WalletTokenProviderApplePay  WalletTokenProvider = "apple_pay"
+	WalletTokenProviderGooglePay WalletTokenProvider = "google_pay"
+)
+
+// CardEntryWalletTokenRequest is the body the payer's browser sends to the card-entry host
+// (POST /card-entry/wallet-token, header X-Card-Entry-Ticket). It is browser-only: a server
+// never receives or forwards a wallet token. The type documents the contract.
+type CardEntryWalletTokenRequest struct {
+	Provider WalletTokenProvider `json:"provider"`
+	// Token is the wallet's payment token as returned (a JSON object, or the JSON string
+	// Google Pay returns). Up to 16 KiB in total. Never log it.
+	Token json.RawMessage `json:"token"`
+}
+
+// CardEntryWalletTokenResponse is the answer of card-entry; pass WalletTokenID to
+// ExecutePayment in a WalletTokenExecutePaymentRequest.
+type CardEntryWalletTokenResponse struct {
+	WalletTokenID string `json:"wallet_token_id"`
+	CardMask      string `json:"card_mask"`
+	CardScheme    string `json:"card_scheme"`
+	CardBIN       string `json:"card_bin"`
+	ExpiresIn     int    `json:"expires_in"`
+	ExpiresAt     string `json:"expires_at"`
+}
+
+// WalletTokenExecutePaymentRequest executes applepay or googlepay with the wallet_token_id
+// the payer's browser got from card-entry. It never carries card_token_id or
+// wallet_interaction. The token is single-use and short-lived.
+type WalletTokenExecutePaymentRequest struct {
+	// PaymentMethod is applepay or googlepay.
+	PaymentMethod PaymentMethod `json:"payment_method"`
+	WalletTokenID string        `json:"wallet_token_id"`
+	// PayerCountry replaces the payment's own payer country (upper-case ISO alpha-2).
+	PayerCountry string `json:"payer_country,omitempty"`
+	// CustomerName is the cardholder name from the payment sheet; the bank requires it.
+	CustomerName string `json:"customer_name,omitempty"`
+}
+
+func (WalletTokenExecutePaymentRequest) executePaymentRequest() {}
+
 type ExecutePaymentResponse struct {
 	PaymentID        string        `json:"payment_id"`
 	Status           PaymentStatus `json:"status"`

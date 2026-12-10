@@ -42,6 +42,7 @@ import type {
   BankCardRouteExecutePaymentRequest,
   CardExecutePaymentRequest,
   WalletExecutePaymentRequest,
+  WalletTokenExecutePaymentRequest,
   CaptureRequest,
   ChargeSavedCardRequest,
   CheckoutSession,
@@ -276,6 +277,31 @@ const normalizeExecutePaymentRequest = (body: ExecutePaymentInput): ExecutePayme
   // bank_card: card_token_id, no wallet_interaction.
   const card = body as CardExecutePaymentRequest;
   const wallet = body as WalletExecutePaymentRequest;
+  const walletToken = body as WalletTokenExecutePaymentRequest;
+  const invalidRequest = (message: string, param?: string): ArcPayError =>
+    new ArcPayError({ type: "validation_error", code: "invalid_request", message, param, retryable: false });
+  // Apple Pay / Google Pay: the payer's token went to card-entry, only its id comes here.
+  if (body.payment_method === "applepay" || body.payment_method === "googlepay") {
+    if (typeof walletToken.wallet_token_id !== "string" || walletToken.wallet_token_id === "") {
+      throw invalidRequest(
+        `wallet_token_id is required for ${body.payment_method} executePayment; get it from submitWalletToken()`,
+        "wallet_token_id",
+      );
+    }
+    if (card.card_token_id !== undefined) {
+      throw invalidRequest(`card_token_id is not accepted for ${body.payment_method}`, "card_token_id");
+    }
+    if (wallet.wallet_interaction !== undefined) {
+      throw invalidRequest(
+        `wallet_interaction is not accepted for ${body.payment_method}; send wallet_token_id`,
+        "wallet_interaction",
+      );
+    }
+    return body;
+  }
+  if ((body as { wallet_token_id?: unknown }).wallet_token_id !== undefined) {
+    throw invalidRequest("wallet_token_id is accepted only for applepay and googlepay", "wallet_token_id");
+  }
   const isCard =
     body.payment_method === "bank_card" ||
     (wallet.wallet_interaction === undefined && card.card_token_id !== undefined);

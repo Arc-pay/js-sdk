@@ -803,6 +803,51 @@ entry is refused with `missing_card_token_id`; a token on a redirect-only route
 with `payment_not_routable`, cause `card_entry_not_supported`. A route that needs a
 payer country refuses a payment without one with cause `payer_country_required`.
 
+### Apple Pay / Google Pay
+
+`applepay` and `googlepay` are paid with a wallet token, not with `card_token_id` and not with
+`wallet_interaction`. The flow:
+
+1. **Ticket (server).** Create the payment with `payment_method: "applepay"` or `"googlepay"` and ask
+   for a card-entry ticket (`POST /payments/{id}/card-entry-ticket`, or the hosted-session one). The
+   answer carries `ticket` and a `card_entry_url` that points to `/v1/card-entry/wallet-token`.
+2. **Wallet token (browser).** The payer authorizes in Apple Pay or Google Pay on your page. Pass the
+   token exactly as the wallet returned it to `submitWalletToken`; it goes only to the card-entry host:
+
+   ```ts
+   import { submitWalletToken } from "@thavguard/arc-pay";
+
+   // applePayToken: event.payment.token (paymentData); Google Pay: paymentMethodData.tokenizationData.token
+   const { wallet_token_id } = await submitWalletToken(ticket, "apple_pay", applePayToken);
+   // provider is "apple_pay" or "google_pay"; the answer also has card_mask, card_scheme, card_bin, expires_at
+   ```
+
+   `submitWalletToken` refuses any `card_entry_url` that is not the https wallet-token endpoint of an
+   Arc Pay card-entry host (`cardEntryHosts` option for your own host), sends no API key, uses
+   `no-store`, a timeout (default 15 s) and never logs or keeps the token.
+3. **Execute (server).** Send only the opaque id:
+
+   ```ts
+   await client.executePayment(
+     paymentId,
+     { payment_method: "applepay", wallet_token_id },
+     { idempotencyKey },
+   );
+   ```
+
+   `wallet_token_id` is required for these two methods and refused for all others; `card_token_id` and
+   `wallet_interaction` are refused for them. In Go use `WalletTokenExecutePaymentRequest`; the browser
+   call is not part of the Go SDK (a wallet token is never sent from a server), only the
+   `CardEntryWalletTokenRequest` / `CardEntryWalletTokenResponse` types and error codes are.
+
+The token is single-use and lives a few minutes (`expires_in`). Errors: `wallet_token_invalid` (400),
+`wallet_token_expired` and `ticket_already_used` (409; get a new ticket and a new authorization),
+`wallet_not_configured` (503). Keys and certificates (Apple merchant identity and domain
+verification, Google Pay merchant id and decryption key) are configured by the merchant for their
+own account; without them these methods answer `wallet_not_configured` and are not offered.
+`ExecutePaymentRequest` now includes `WalletTokenExecutePaymentRequest`, so a `switch` over the union
+should handle `wallet_token_id` next to `card_token_id`.
+
 ### Payment mode and bank pages
 
 There are no payment modes: `payment_mode` is not part of the API. Do not send it in
@@ -838,6 +883,9 @@ Branch on `code`, never on the message. Every one is an `ArcPayError` from the s
 | 409 | `refund_not_supported` | the method cannot be refunded through the API | refund outside the API with the provider |
 | 409 | `payment_void_not_supported` | the payment is not an authorized card hold | for a pending payment use `cancelPayment` |
 | 409 | `partial_refund_not_supported`, `partial_capture_not_supported`, `payment_already_captured` | see above | |
+| 400 | `wallet_token_invalid` | Apple Pay / Google Pay: the token cannot be verified or decrypted | authorize again in the wallet; do not retry the same token |
+| 409 | `wallet_token_expired` | the wallet token expired or was already used (also `ticket_already_used` for a ticket used with another token) | request a new ticket and a new wallet authorization |
+| 503 | `wallet_not_configured` | the merchant has no wallet keys for this provider | configure Apple Pay / Google Pay for the merchant; not retryable |
 
 ### Go: payout card entry host
 

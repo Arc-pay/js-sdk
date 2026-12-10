@@ -506,6 +506,7 @@ export interface CardExecutePaymentRequest {
   /** Cardholder billing address, for a provider card route that requires it. */
   billing?: CardBillingAddress;
   wallet_interaction?: never;
+  wallet_token_id?: never;
 }
 
 /** Wallet or APM execution (`sbp`, `sberpay`, provider methods such as `airtel_gh`). */
@@ -515,9 +516,35 @@ export interface WalletExecutePaymentRequest {
   /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
   payer_country?: string;
   card_token_id?: never;
+  wallet_token_id?: never;
 }
 
-export type ExecutePaymentRequest = CardExecutePaymentRequest | WalletExecutePaymentRequest;
+/** Methods paid with a wallet token from `submitWalletToken()` (Apple Pay, Google Pay). */
+export type WalletTokenPaymentMethod = "applepay" | "googlepay";
+
+/**
+ * Apple Pay / Google Pay execution. The payer authorizes in the wallet in the browser, the
+ * encrypted token goes to card-entry with `submitWalletToken()`, and only the opaque
+ * `wallet_token_id` it returns is sent here. Never `card_token_id` or `wallet_interaction`.
+ * The token is single-use and short-lived (`wallet_token_invalid`, `wallet_token_expired`);
+ * a merchant without wallet keys gets `wallet_not_configured`.
+ */
+export interface WalletTokenExecutePaymentRequest {
+  payment_method: WalletTokenPaymentMethod;
+  /** `wallet_token_id` of `submitWalletToken()`. */
+  wallet_token_id: string;
+  /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
+  payer_country?: string;
+  /** Cardholder name from the payment sheet: the bank requires it for a wallet payment. */
+  customer_name?: string;
+  card_token_id?: never;
+  wallet_interaction?: never;
+}
+
+export type ExecutePaymentRequest =
+  | CardExecutePaymentRequest
+  | WalletExecutePaymentRequest
+  | WalletTokenExecutePaymentRequest;
 
 /**
  * `bank_card` execution when the route may be a provider-hosted page. `card_token_id` is optional:
@@ -540,6 +567,7 @@ export interface BankCardRouteExecutePaymentRequest {
   customer_phone?: string;
   billing?: CardBillingAddress;
   wallet_interaction?: never;
+  wallet_token_id?: never;
 }
 
 export interface ExecutePaymentResponse {

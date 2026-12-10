@@ -80,6 +80,8 @@ export type {
   PayerInputField,
   WalletAction,
   WalletExecutePaymentRequest,
+  WalletTokenExecutePaymentRequest,
+  WalletTokenPaymentMethod,
   WalletInteraction,
   WalletActionType,
   WalletInteractionAction,

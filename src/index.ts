@@ -15,6 +15,14 @@ export type { ArcPayErrorType } from "./core/errors";
 export type { Environment } from "./core/env";
 export { isIdempotencyKey, newIdempotencyKey } from "./core/idempotency";
 export type { TokenizeResult } from "./tokenize/tokenize";
+export { submitWalletToken } from "./tokenize/wallet-token";
+export type {
+  SubmitWalletTokenOptions,
+  WalletCardEntryTicket,
+  WalletTokenProvider,
+  WalletTokenRequest,
+  WalletTokenResponse,
+} from "./tokenize/wallet-token";
 export type { CardScheme } from "./tokenize/scheme";
 export {
   buildThreeDSAutoSubmitHtml,
