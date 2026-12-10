@@ -51,7 +51,7 @@ const transfer: WalletAction = {
   params: { account_number: "1" },
 };
 const future: WalletAction = { provider: "x_method", action: "something_new" };
-const executed: Pick<ExecutePaymentResponse, "payment_method"> = { payment_method: "card_direct_az" };
+const executed: Pick<ExecutePaymentResponse, "payment_method"> = { payment_method: "bank_card" };
 
 void [transfer, future, executed, needsInput, cardMethod, fromKnown, pix, airtel, available, action, wallet, card, numeric, notKnown];
 

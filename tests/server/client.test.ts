@@ -1428,14 +1428,14 @@ describe("server ArcPayClient", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("executes a provider card method such as card_direct_az with card data, not wallet_interaction", async () => {
+  it("executes a provider card route of bank_card with card data, not wallet_interaction", async () => {
     fetchMock.mockResolvedValue(
       ok({
         payment_id: "pay_az_1",
         status: "pending",
         redirect_url: "https://provider.example/3ds/abc",
         wallet_action: {
-          provider: "card_direct_az",
+          provider: "bank_card",
           action: "redirect",
           url: "https://provider.example/3ds/abc",
         },
@@ -1449,7 +1449,7 @@ describe("server ArcPayClient", () => {
     const result = await client.executePayment(
       "pay_az_1",
       {
-        payment_method: "card_direct_az",
+        payment_method: "bank_card",
         card_token_id: "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a40",
         payer_country: "AZ",
         customer_name: "Aysel Mammadova",
@@ -1463,7 +1463,7 @@ describe("server ArcPayClient", () => {
     const [, init] = fetchMock.mock.calls[0]!;
     const sent = JSON.parse(init.body as string);
     expect(sent).toMatchObject({
-      payment_method: "card_direct_az",
+      payment_method: "bank_card",
       card_token_id: "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a40",
       payer_country: "AZ",
       billing: { country: "AZ" },
@@ -1487,7 +1487,7 @@ describe("server ArcPayClient", () => {
     await expect(
       client.executePayment(
         "pay_az_1",
-        { payment_method: "card_direct_az", card_token_id: "" },
+        { payment_method: "bank_card", card_token_id: "" },
         { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
       ),
     ).rejects.toMatchObject({ code: "missing_card_token_id" });

@@ -486,25 +486,24 @@ export interface CardBillingAddress {
 }
 
 /**
- * Card execution: `bank_card`, or a card payment method of a payment provider (for example
- * `card_direct_az`). Tokenize the card with a card-entry ticket and pass `card_token_id`; never
- * `wallet_interaction`. A provider card method usually answers `pending` with `redirect_url`.
+ * Card execution with `bank_card`. Provider card routes are routes of `bank_card`, not separate
+ * methods. Tokenize the card with a card-entry ticket and pass `card_token_id`; never
+ * `wallet_interaction`. A provider card route can answer `pending` with `redirect_url`.
  */
 export interface CardExecutePaymentRequest {
-  /** `bank_card` or a provider card method returned by `listAvailablePaymentMethods()`. */
-  payment_method: PaymentMethod;
+  payment_method: "bank_card";
   card_token_id: string;
   browser_info?: CardBrowserInfo;
   /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
   payer_country?: string;
   /**
-   * Cardholder full name, for a provider card method that requires it (a missing value is refused
+   * Cardholder full name, for a provider card route that requires it (a missing value is refused
    * with `payment_missing_buyer_field`). Not accepted for other methods.
    */
   customer_name?: string;
-  /** Buyer phone in international format; overrides the payment's `customer_phone`. Provider card methods only. */
+  /** Buyer phone in international format; overrides the payment's `customer_phone`. Provider card routes only. */
   customer_phone?: string;
-  /** Cardholder billing address, for a provider card method that requires it. */
+  /** Cardholder billing address, for a provider card route that requires it. */
   billing?: CardBillingAddress;
   wallet_interaction?: never;
 }

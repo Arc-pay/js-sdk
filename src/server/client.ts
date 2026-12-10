@@ -272,8 +272,8 @@ const normalizeExecutePaymentRequest = (body: ExecutePaymentInput): ExecutePayme
       retryable: false,
     });
   }
-  // PaymentMethod is an open string, so the request union does not narrow on it. A provider card
-  // method (for example card_direct_az) is executed like bank_card: card_token_id, no wallet_interaction.
+  // PaymentMethod is an open string, so the request union does not narrow on it. Card payments use
+  // bank_card: card_token_id, no wallet_interaction.
   const card = body as CardExecutePaymentRequest;
   const wallet = body as WalletExecutePaymentRequest;
   const isCard =

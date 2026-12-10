@@ -571,7 +571,7 @@ configured for SBP at the acquiring bank.
 
 ## Provider methods: discovery, card and wallet execution
 
-`PaymentMethod` is an open string: `KnownPaymentMethod` lists the nine built-in codes for autocomplete, and provider methods such as `pix`, `airtel_gh` or `card_direct_az` are accepted too. New codes can appear without an API version change, so tolerate unknown values in responses and webhooks, and send only a method returned by `listAvailablePaymentMethods()`. Show a method by its `display_name`.
+`PaymentMethod` is an open string: `KnownPaymentMethod` lists the nine built-in codes for autocomplete, and provider methods such as `pix` or `airtel_gh` are accepted too. New codes can appear without an API version change, so tolerate unknown values in responses and webhooks, and send only a method returned by `listAvailablePaymentMethods()`. Show a method by its `display_name`.
 
 Ask discovery for the payer's country and currency, then execute the method in
 the shape of its class. `supported_countries` and `any_country` say which payer
@@ -615,11 +615,11 @@ wallet action name. Use it to recover the payer step when the execute response w
 lost; executing again with a new idempotency key answers `409 invalid_state`.
 `redirect_url` is a secret payer link: hand it to the payer only and never log it.
 
-### Card methods of a provider (Hosted Fields)
+### Provider card routes of `bank_card` (Hosted Fields)
 
-When `listAvailablePaymentMethods()` returns `card_entry` for a method (for example `card_direct_az`, EUR, payer country `AZ`), pay it like `bank_card`: tokenize the card with Hosted Fields, then call `executePayment()` with `card_token_id` and the buyer fields listed in `card_entry.required_buyer_fields` (`customer_name`, `customer_phone`, `billing`; `customer_email` goes on the payment). Never send `wallet_interaction`. The result is `captured`, `declined` or `pending` with `redirect_url` for 3-D Secure. In the browser, `confirmPayment()` can run it for you: pass `paymentMethod`, `cardTokenId` and the buyer fields (`customerName`, `customerPhone`, `billing`, `payerCountry`; each is sent only when set), and `followRedirect: true` to send the browser to `redirect_url` (see [Provider pages with confirmPayment](#provider-pages-with-confirmpayment)). Missing token: `missing_card_token_id`; missing buyer field: `payment_missing_buyer_field`. Read `capabilities` first: a provider card method usually reports `refund: "none"` and `two_stage: "none"`.
+Card payments use only `bank_card`; provider card routes are routes of `bank_card`, not separate methods. When `listAvailablePaymentMethods()` returns a `card_entry` for `bank_card` (for example EUR, payer country `AZ`), tokenize the card with Hosted Fields, then call `executePayment()` with `card_token_id` and the buyer fields listed in `card_entry.required_buyer_fields` (`customer_name`, `customer_phone`, `billing`; `customer_email` goes on the payment). Never send `wallet_interaction`. The result is `captured`, `declined` or `pending` with `redirect_url` for 3-D Secure. In the browser, `confirmPayment()` can run it for you: pass `cardTokenId` and the buyer fields (`customerName`, `customerPhone`, `billing`, `payerCountry`; each is sent only when set), and `followRedirect: true` to send the browser to `redirect_url` (see [Provider pages with confirmPayment](#provider-pages-with-confirmpayment)). Missing token: `missing_card_token_id`; missing buyer field: `payment_missing_buyer_field`. Read `capabilities` first: a provider card route usually reports `refund: "none"` and `two_stage: "none"`.
 
-1. Backend: `createPayment` with `payment_method: "card_direct_az"`, `currency: "EUR"`, `payer_country: "AZ"`, `customer_email`, `capture_mode: "one_stage"` and `success_url` / `fail_url` (the method needs a return address).
+1. Backend: `createPayment` with `payment_method: "bank_card"`, `currency: "EUR"`, `payer_country: "AZ"`, `customer_email`, `capture_mode: "one_stage"` and `success_url` / `fail_url` (the route needs a return address).
 2. Browser: mount Hosted Fields with the publishable key from an allowed origin and call `elements.tokenize(paymentId, idempotencyKey)`. The ticket request is made for you (publishable key plus the page `Origin`); the card goes only to the card-entry host.
 3. Backend: `executePayment` with the token and buyer data; send the buyer's browser to `redirect_url` when the answer is `pending`.
 
@@ -627,9 +627,9 @@ When `listAvailablePaymentMethods()` returns `card_entry` for a method (for exam
 // 1. Backend
 const payment = await client.createPayment(
   {
-    amount: 100, // 1.00 EUR; the minimum of this method is 0.50 EUR
+    amount: 100, // 1.00 EUR; the minimum of this route is 0.50 EUR
     currency: "EUR",
-    payment_method: "card_direct_az",
+    payment_method: "bank_card",
     payer_country: "AZ",
     customer_email: "buyer@example.com",
     external_id: "order-124",
@@ -646,7 +646,7 @@ const payment = await client.createPayment(
 const result = await client.executePayment(
   payment.id,
   {
-    payment_method: "card_direct_az",
+    payment_method: "bank_card",
     card_token_id: cardTokenId,
     customer_name: "Aysel Mammadova",
     customer_phone: "+994501234567",
@@ -761,15 +761,15 @@ if (result.status === "pending" && result.redirect_url) redirectBuyer(result.red
 
 ### Provider pages with confirmPayment
 
-`confirmPayment()` handles both provider cases in the browser: a provider card
-method (`paymentMethod: "card_direct_az"` with `cardTokenId` and buyer fields) and
-a provider-page `bank_card` route (leave `cardTokenId` out). Following the page is
+`confirmPayment()` handles both `bank_card` provider routes in the browser: a
+card-entry route (`cardTokenId` and buyer fields) and a provider-page route
+(leave `cardTokenId` out). Following the page is
 opt-in:
 
 ```ts
 const result = await confirmPayment({
   paymentId,
-  paymentMethod: "card_direct_az", // omit for bank_card
+  paymentMethod: "bank_card", // default; may be omitted
   cardTokenId, // omit for a provider-page bank_card route
   customerName,
   customerPhone,
@@ -917,10 +917,10 @@ a request that still sends `payment_mode` fails with `400 invalid_request` on ex
 
 ### Upgrading to 0.1.61
 
-`CardExecutePaymentRequest` now covers every card method, not only
-`bank_card`: `payment_method` is an open `PaymentMethod`, so
-`card_direct_az` and other provider card methods type-check with
-`card_token_id`, `customer_name`, `customer_phone` and `billing`. As a result,
+`CardExecutePaymentRequest` (`payment_method: "bank_card"`) carries
+`card_token_id`, `customer_name`, `customer_phone` and `billing` for provider
+card routes of `bank_card`; provider card routes are not separate methods. As the
+wallet request keeps an open `PaymentMethod`,
 neither `'card_token_id' in request` nor `payment_method === "bank_card"`
 narrows an `ExecutePaymentRequest` to the card shape any more. Branch on
 `wallet_interaction` instead:

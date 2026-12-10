@@ -122,8 +122,8 @@ export interface ConfirmPaymentOptions extends Omit<HandleNextActionOptions, "re
   paymentId: string;
   /** Hosted Fields card token. Omit it only for a `bank_card` route served by a provider page. */
   cardTokenId?: string;
-  /** `bank_card` (default) or a provider card method from discovery, for example `card_direct_az`. */
-  paymentMethod?: PaymentMethod;
+  /** `bank_card` (default); provider card routes are routes of `bank_card`. */
+  paymentMethod?: "bank_card";
   /** The buyer fields below are sent only when set; see `card_entry.required_buyer_fields`. */
   payerCountry?: string;
   customerName?: string;

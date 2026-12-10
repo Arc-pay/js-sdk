@@ -14,16 +14,16 @@ import type {
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const expectType = <T extends true>(): T => true as T;
 
-// A provider card method is a card request: card data, no wallet_interaction.
-const cardDirectAz: CardExecutePaymentRequest = {
-  payment_method: "card_direct_az",
+// A provider card route is a bank_card request: card data, no wallet_interaction.
+const providerCardRoute: CardExecutePaymentRequest = {
+  payment_method: "bank_card",
   card_token_id: "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a40",
   payer_country: "AZ",
   customer_name: "Aysel Mammadova",
   customer_phone: "+994501234567",
   billing: { line1: "Nizami 10", city: "Baku", post_code: "AZ1000", country: "AZ" },
 };
-const viaUnion: ExecutePaymentRequest = cardDirectAz;
+const viaUnion: ExecutePaymentRequest = providerCardRoute;
 
 // A local wallet method keeps wallet_interaction, with an optional payer country.
 const localWallet: ExecutePaymentRequest = {
@@ -62,22 +62,22 @@ const noWalletOnBankCard: BankCardRouteExecutePaymentRequest = {
   // @ts-expect-error A bank_card request never takes wallet_interaction.
   wallet_interaction: { provider: "bank_card", surface: "merchant_web", action: "redirect" },
 };
-// @ts-expect-error The tokenless variant is bank_card only; other card methods need card_token_id.
-const tokenlessOther: BankCardRouteExecutePaymentRequest = { payment_method: "card_direct_az" };
+// @ts-expect-error The tokenless variant is bank_card only.
+const tokenlessOther: BankCardRouteExecutePaymentRequest = { payment_method: "pix" };
 
 // The request narrows on wallet_interaction.
 const describe = (request: ExecutePaymentRequest): string =>
   request.wallet_interaction ? request.wallet_interaction.action : request.card_token_id;
 
 const cardWithWallet: ExecutePaymentRequest = {
-  payment_method: "card_direct_az",
+  payment_method: "bank_card",
   card_token_id: "tok_1",
-  // @ts-expect-error A card method never takes wallet_interaction together with card data.
-  wallet_interaction: { provider: "card_direct_az", surface: "merchant_web", action: "redirect" },
+  // @ts-expect-error A card request never takes wallet_interaction together with card data.
+  wallet_interaction: { provider: "bank_card", surface: "merchant_web", action: "redirect" },
 };
 
 // @ts-expect-error Neither card data nor wallet_interaction.
-const neither: ExecutePaymentRequest = { payment_method: "card_direct_az" };
+const neither: ExecutePaymentRequest = { payment_method: "bank_card" };
 
 const walletWithBilling: WalletExecutePaymentRequest = {
   payment_method: "airtel_gh",
