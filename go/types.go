@@ -492,10 +492,13 @@ type BrowserPostField struct {
 }
 
 type ChargeSavedCardRequest struct {
-	Amount        int64             `json:"amount"`
-	Currency      Currency          `json:"currency"`
-	CardTokenID   string            `json:"card_token_id"`
-	CustomerID    string            `json:"customer_id"`
+	Amount      int64    `json:"amount"`
+	Currency    Currency `json:"currency"`
+	CardTokenID string   `json:"card_token_id"`
+	CustomerID  string   `json:"customer_id"`
+	// CaptureMode is OneStage (default, debits at once) or TwoStage (only holds the
+	// amount until capture or void; an uncaptured hold is voided after 72 hours).
+	CaptureMode   CaptureMode       `json:"capture_mode,omitempty"`
 	ExternalID    string            `json:"external_id,omitempty"`
 	Description   string            `json:"description,omitempty"`
 	Metadata      map[string]string `json:"metadata,omitempty"`

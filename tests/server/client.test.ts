@@ -122,6 +122,27 @@ describe("server ArcPayClient", () => {
     });
   });
 
+  it("sends capture_mode two_stage on a saved-card hold", async () => {
+    fetchMock.mockResolvedValue(ok({ payment_id: "pay_1", status: "authorized" }));
+    const client = new ArcPayClient({
+      secretKey: "sk_test_fixture",
+      apiBase: "https://dev-api.arcpay.space",
+      fetch: fetchMock,
+    });
+    await client.chargeSavedCard(
+      {
+        amount: 10000,
+        currency: "RUB",
+        card_token_id: "card_tok_1",
+        customer_id: "cust_1",
+        capture_mode: "two_stage",
+      },
+      { idempotencyKey: CAPTURE_IDEMPOTENCY_KEY },
+    );
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(init.body)).toMatchObject({ capture_mode: "two_stage" });
+  });
+
   it("sends the documented customer transfer limit and cursor", async () => {
     fetchMock.mockResolvedValue(ok({ disbursements: [], next_cursor: "next" }));
     const client = new ArcPayClient({

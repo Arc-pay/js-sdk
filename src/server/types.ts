@@ -514,6 +514,12 @@ export interface ChargeSavedCardRequest {
   currency: Currency;
   card_token_id: string;
   customer_id: string;
+  /**
+   * `one_stage` (default) debits at once. `two_stage` only holds the amount:
+   * the payment is `authorized` until `capture` or `void`; an uncaptured hold is
+   * voided by Arc Pay 72 hours after authorization.
+   */
+  capture_mode?: CaptureMode;
   external_id?: string;
   description?: string;
   metadata?: Record<string, string>;
