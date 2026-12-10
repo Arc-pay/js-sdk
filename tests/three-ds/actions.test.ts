@@ -246,7 +246,6 @@ describe("3DS next action helpers", () => {
       executePayment: async (request) => {
         expect(request).toMatchObject({
           payment_method: "bank_card",
-          payment_mode: "h2h",
           card_token_id: "card_token_1",
         });
         return {
@@ -330,7 +329,6 @@ describe("3DS next action helpers", () => {
       executePayment: async (request) => {
         expect(request).toEqual({
           payment_method: "sbp",
-          payment_mode: "h2h",
           wallet_interaction: {
             provider: "sbp",
             surface: "merchant_web",
@@ -341,7 +339,6 @@ describe("3DS next action helpers", () => {
         return {
           payment_id: "pay_sbp_1",
           status: "pending",
-          payment_mode: "h2h",
           wallet_action: {
             provider: "sbp",
             action: "qr",
@@ -363,7 +360,6 @@ describe("3DS next action helpers", () => {
       response: {
         payment_id: "pay_sbp_1",
         status: "pending",
-        payment_mode: "h2h",
         wallet_action: {
           provider: "sbp",
           action: "qr",
@@ -542,7 +538,6 @@ describe("3DS next action helpers", () => {
       });
       expect(requests[0]).toStrictEqual({
         payment_method: "card_direct_az",
-        payment_mode: "h2h",
         card_token_id: "tok_1",
         browser_info: browserInfo,
         payer_country: "AZ",
@@ -569,7 +564,7 @@ describe("3DS next action helpers", () => {
         },
       });
       expect(JSON.stringify(requests[0])).toBe(
-        '{"payment_method":"bank_card","payment_mode":"h2h","card_token_id":"tok_1","browser_info":{"language":"en-US"}}',
+        '{"payment_method":"bank_card","card_token_id":"tok_1","browser_info":{"language":"en-US"}}',
       );
     });
 
@@ -612,7 +607,6 @@ describe("3DS next action helpers", () => {
       });
       expect(requests[0]).toStrictEqual({
         payment_method: "bank_card",
-        payment_mode: "h2h",
         browser_info: browserInfo,
       });
       expect(navigate).toHaveBeenCalledWith("https://pay.provider.example/p/abc?x=1");

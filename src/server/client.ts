@@ -60,7 +60,6 @@ import type {
   ListPaymentsQuery,
   Payment,
   PaymentMethodsSummary,
-  PaymentFlowMode,
   PaymentList,
   Refund,
   TerminalPaymentStatus,
@@ -111,7 +110,6 @@ export type {
   ListPaymentsQuery,
   Payment,
   PaymentMethodsSummary,
-  PaymentFlowMode,
   PaymentList,
   PaymentMethod,
   KnownPaymentMethod,
@@ -175,7 +173,7 @@ export interface RequestOptions {
 
 const DEFAULT_API_BASE = "https://api.arcpay.space/v1";
 const API_VERSION = "2026-05-06";
-const SERVER_SDK_VERSION = "0.3.2";
+const SERVER_SDK_VERSION = "0.4.0";
 const DEFAULT_TIMEOUT_MS = 30_000;
 // Cancel waits for the bank before answering.
 const CANCEL_MIN_TIMEOUT_MS = 60_000;
@@ -292,15 +290,6 @@ const normalizeExecutePaymentRequest = (body: ExecutePaymentInput): ExecutePayme
       retryable: false,
     });
   }
-  // payment_mode is deprecated and optional; the API still refuses any other value on execute.
-  if (body.payment_mode !== undefined && body.payment_mode !== "h2h") {
-    throw new ArcPayError({
-      type: "validation_error",
-      code: "invalid_payment_mode",
-      message: "payment_mode is deprecated: omit it or send h2h",
-      retryable: false,
-    });
-  }
   if (!isCard) {
     if (!wallet.wallet_interaction) {
       throw new ArcPayError({
@@ -320,22 +309,8 @@ const normalizeExecutePaymentRequest = (body: ExecutePaymentInput): ExecutePayme
       });
     }
   }
-  return withWireMode(body);
+  return body;
 };
-
-/**
- * Fills the deprecated `payment_mode` with `h2h` when the caller omits it: API deployments that
- * predate its removal still require the field, newer ones accept and ignore it.
- */
-const withWireMode = <T extends { payment_mode?: PaymentFlowMode }>(value: T): T =>
-  value.payment_mode ? value : { ...value, payment_mode: "h2h" };
-
-const withMethodWireModes = <T extends CreateLinkRequest | CreateCheckoutSessionRequest>(
-  body: T,
-): T =>
-  body.payment_methods
-    ? { ...body, payment_methods: body.payment_methods.map((entry) => withWireMode(entry)) }
-    : body;
 
 const requirePositiveMinorUnits = (value: unknown, param: string): number => {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
@@ -414,11 +389,11 @@ const normalizeCreateLinkRequest = (body: CreateLinkRequest): CreateLinkRequest 
             "billing_config.trial_price",
           ),
         };
-  return withMethodWireModes({
+  return {
     ...body,
     amount,
     ...(billingConfig ? { billing_config: billingConfig } : {}),
-  });
+  };
 };
 
 const normalizeCreateSubscriptionRequest = (
@@ -938,7 +913,7 @@ export class ArcPayClient {
     return this.request<CheckoutSession>(
       "POST",
       "/checkout/sessions",
-      withMethodWireModes(normalizeAmountRequest(body)),
+      normalizeAmountRequest(body),
       opts,
       true,
     );

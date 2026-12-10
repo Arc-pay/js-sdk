@@ -31,12 +31,10 @@ const cardMethod: Pick<AvailablePaymentMethod, "card_entry"> = {
 };
 const wallet: ExecutePaymentRequest = {
   payment_method: "airtel_gh",
-  payment_mode: "h2h",
   wallet_interaction: interaction,
 };
 const card: ExecutePaymentRequest = {
   payment_method: "bank_card",
-  payment_mode: "h2h",
   card_token_id: "tok_1",
 };
 

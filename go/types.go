@@ -40,19 +40,6 @@ const (
 	TwoStage CaptureMode = "two_stage"
 )
 
-// PaymentFlowMode is the value of the deprecated payment_mode field.
-//
-// Deprecated: payment modes no longer exist. Responses always carry H2H.
-type PaymentFlowMode string
-
-const (
-	// Deprecated: leave PaymentMode empty in requests.
-	H2H PaymentFlowMode = "h2h"
-	// Deprecated: payment link and checkout session requests ignore it and
-	// ExecutePayment refuses it.
-	Redirect PaymentFlowMode = "redirect"
-)
-
 type PaymentStatus string
 
 const (
@@ -164,9 +151,7 @@ type Payment struct {
 	// BankPageURL is a read-only, informational bank-hosted page of the unpaid order,
 	// present only when the bank returned one while the payment was executed. Never
 	// present for direct card payments and never a 3-D Secure page.
-	BankPageURL string `json:"bank_page_url,omitempty"`
-	// Deprecated: always H2H once the payment has been executed.
-	PaymentMode PaymentFlowMode           `json:"payment_mode,omitempty"`
+	BankPageURL string                    `json:"bank_page_url,omitempty"`
 	CaptureMode CaptureMode               `json:"capture_mode,omitempty"`
 	CreatedAt   string                    `json:"created_at"`
 	UpdatedAt   string                    `json:"updated_at"`
@@ -409,8 +394,6 @@ type CardBillingAddress struct {
 type CardExecutePaymentRequest struct {
 	PaymentMethod PaymentMethod `json:"payment_method"`
 	CardTokenID   string        `json:"card_token_id"`
-	// Deprecated: leave empty; the only accepted value is H2H.
-	PaymentMode PaymentFlowMode `json:"payment_mode,omitempty"`
 	// BrowserInfo is optional; nil omits the field and Arc Pay uses its defaults.
 	BrowserInfo *CardBrowserInfo `json:"browser_info,omitempty"`
 	// PayerCountry replaces the payment's own payer country (upper-case ISO alpha-2).
@@ -432,8 +415,6 @@ func (CardExecutePaymentRequest) executePaymentRequest() {}
 // resolved route needs them (payment_missing_buyer_field). PaymentMethod is always
 // bank_card; the field is not part of the struct.
 type BankCardRouteExecutePaymentRequest struct {
-	// Deprecated: leave empty; the only accepted value is H2H.
-	PaymentMode  PaymentFlowMode  `json:"payment_mode,omitempty"`
 	CardTokenID  string           `json:"card_token_id,omitempty"`
 	BrowserInfo  *CardBrowserInfo `json:"browser_info,omitempty"`
 	PayerCountry string           `json:"payer_country,omitempty"`
@@ -456,9 +437,7 @@ func (r BankCardRouteExecutePaymentRequest) MarshalJSON() ([]byte, error) {
 }
 
 type WalletExecutePaymentRequest struct {
-	PaymentMethod PaymentMethod `json:"payment_method"`
-	// Deprecated: leave empty; the only accepted value is H2H.
-	PaymentMode       PaymentFlowMode   `json:"payment_mode,omitempty"`
+	PaymentMethod     PaymentMethod     `json:"payment_method"`
 	WalletInteraction WalletInteraction `json:"wallet_interaction"`
 	// PayerCountry replaces the payment's own payer country (upper-case ISO alpha-2).
 	PayerCountry string `json:"payer_country,omitempty"`
@@ -471,10 +450,8 @@ type ExecutePaymentResponse struct {
 	Status           PaymentStatus `json:"status"`
 	AuthorizedAmount *int64        `json:"authorized_amount,omitempty"`
 	PaymentMethod    PaymentMethod `json:"payment_method,omitempty"` // the executed method
-	// Deprecated: always H2H.
-	PaymentMode      PaymentFlowMode `json:"payment_mode,omitempty"`
-	LiabilityShifted *bool           `json:"liability_shifted,omitempty"`
-	CardTokenID      string          `json:"card_token_id,omitempty"`
+	LiabilityShifted *bool         `json:"liability_shifted,omitempty"`
+	CardTokenID      string        `json:"card_token_id,omitempty"`
 	// RedirectURL is the provider-hosted page to send the buyer to (same address as
 	// WalletAction.URL). Use it as returned, for this payment only.
 	RedirectURL string `json:"redirect_url,omitempty"`
@@ -544,13 +521,11 @@ type CompleteThreeDSMethodRequest struct {
 }
 
 type AvailablePaymentMethod struct {
-	Method PaymentMethod `json:"method"`
-	// Deprecated: always H2H.
-	PaymentMode       PaymentFlowMode `json:"payment_mode"`
-	DisplayName       string          `json:"display_name"`
-	IsActive          bool            `json:"is_active"`
-	UnavailableReason string          `json:"unavailable_reason,omitempty"`
-	IconURL           string          `json:"icon_url,omitempty"`
+	Method            PaymentMethod `json:"method"`
+	DisplayName       string        `json:"display_name"`
+	IsActive          bool          `json:"is_active"`
+	UnavailableReason string        `json:"unavailable_reason,omitempty"`
+	IconURL           string        `json:"icon_url,omitempty"`
 	// SupportedCurrencies are the currencies the method can be paid in right now
 	// (sorted), computed from the routes that can run at this moment. Empty when
 	// IsActive is false. A payment in another currency is refused with
@@ -660,10 +635,8 @@ type BillingConfig struct {
 }
 
 type LinkPaymentMethod struct {
-	Method PaymentMethod `json:"method"`
-	// Deprecated: leave empty in requests (the API ignores it); responses carry H2H.
-	PaymentMode PaymentFlowMode `json:"payment_mode,omitempty"`
-	DisplayName string          `json:"display_name,omitempty"`
+	Method      PaymentMethod `json:"method"`
+	DisplayName string        `json:"display_name,omitempty"`
 }
 
 type LinkItem struct {
@@ -811,12 +784,10 @@ type ListAvailablePaymentMethodsQuery struct {
 
 // PaymentMethodsSummaryMethod is one payment method inside the summary.
 type PaymentMethodsSummaryMethod struct {
-	Method PaymentMethod `json:"method"`
-	// Deprecated: always H2H.
-	PaymentMode PaymentFlowMode `json:"payment_mode"`
-	DisplayName string          `json:"display_name"`
-	IsActive    bool            `json:"is_active"`
-	Interaction string          `json:"interaction,omitempty"`
+	Method      PaymentMethod `json:"method"`
+	DisplayName string        `json:"display_name"`
+	IsActive    bool          `json:"is_active"`
+	Interaction string        `json:"interaction,omitempty"`
 }
 
 // PaymentMethodsSummaryCountry lists the methods of one payer country.

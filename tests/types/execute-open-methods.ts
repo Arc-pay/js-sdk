@@ -17,7 +17,6 @@ const expectType = <T extends true>(): T => true as T;
 // A provider card method is a card request: card data, no wallet_interaction.
 const cardDirectAz: CardExecutePaymentRequest = {
   payment_method: "card_direct_az",
-  payment_mode: "h2h",
   card_token_id: "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a40",
   payer_country: "AZ",
   customer_name: "Aysel Mammadova",
@@ -29,7 +28,6 @@ const viaUnion: ExecutePaymentRequest = cardDirectAz;
 // A local wallet method keeps wallet_interaction, with an optional payer country.
 const localWallet: ExecutePaymentRequest = {
   payment_method: "airtel_gh",
-  payment_mode: "h2h",
   payer_country: "GH",
   wallet_interaction: { provider: "airtel_gh", surface: "merchant_web", action: "phone_push" },
 };
@@ -37,26 +35,22 @@ const localWallet: ExecutePaymentRequest = {
 // Existing literal callers still compile.
 const bankCard: ExecutePaymentRequest = {
   payment_method: "bank_card",
-  payment_mode: "h2h",
   card_token_id: "tok_1",
 };
 const sbp: WalletExecutePaymentRequest = {
   payment_method: "sbp",
-  payment_mode: "h2h",
   wallet_interaction: { provider: "sbp", surface: "merchant_web", action: "qr" },
 };
 
 // A bank_card route can be a provider page: no token, buyer fields optional.
 const tokenlessBankCard: BankCardRouteExecutePaymentRequest = {
   payment_method: "bank_card",
-  payment_mode: "h2h",
   customer_name: "Aysel Mammadova",
   customer_phone: "+994501234567",
   billing: { line1: "Nizami 10", city: "Baku", post_code: "AZ1000", country: "AZ" },
 };
 const bankCardWithToken: BankCardRouteExecutePaymentRequest = {
   payment_method: "bank_card",
-  payment_mode: "h2h",
   card_token_id: "tok_1",
 };
 type ExecuteBody = Parameters<ArcPayClient["executePayment"]>[1];
@@ -65,12 +59,11 @@ const tokenlessAccepted: ExecuteBody = tokenlessBankCard;
 expectType<Equal<CardExecutePaymentRequest["card_token_id"], string>>();
 const noWalletOnBankCard: BankCardRouteExecutePaymentRequest = {
   payment_method: "bank_card",
-  payment_mode: "h2h",
   // @ts-expect-error A bank_card request never takes wallet_interaction.
   wallet_interaction: { provider: "bank_card", surface: "merchant_web", action: "redirect" },
 };
 // @ts-expect-error The tokenless variant is bank_card only; other card methods need card_token_id.
-const tokenlessOther: BankCardRouteExecutePaymentRequest = { payment_method: "card_direct_az", payment_mode: "h2h" };
+const tokenlessOther: BankCardRouteExecutePaymentRequest = { payment_method: "card_direct_az" };
 
 // The request narrows on wallet_interaction.
 const describe = (request: ExecutePaymentRequest): string =>
@@ -78,27 +71,24 @@ const describe = (request: ExecutePaymentRequest): string =>
 
 const cardWithWallet: ExecutePaymentRequest = {
   payment_method: "card_direct_az",
-  payment_mode: "h2h",
   card_token_id: "tok_1",
   // @ts-expect-error A card method never takes wallet_interaction together with card data.
   wallet_interaction: { provider: "card_direct_az", surface: "merchant_web", action: "redirect" },
 };
 
 // @ts-expect-error Neither card data nor wallet_interaction.
-const neither: ExecutePaymentRequest = { payment_method: "card_direct_az", payment_mode: "h2h" };
+const neither: ExecutePaymentRequest = { payment_method: "card_direct_az" };
 
 const walletWithBilling: WalletExecutePaymentRequest = {
   payment_method: "airtel_gh",
-  payment_mode: "h2h",
   wallet_interaction: { provider: "airtel_gh", surface: "merchant_web", action: "phone_push" },
   // @ts-expect-error Billing is accepted only for card methods.
   billing: { line1: "x", city: "y", post_code: "z", country: "GH" },
 };
 
-// payment_mode is deprecated and optional; h2h stays the only value execute accepts.
-const withoutMode: ExecutePaymentRequest = { payment_method: "bank_card", card_token_id: "tok_1" };
-// @ts-expect-error Execute never takes the redirect value.
-const redirectMode: ExecutePaymentRequest = { payment_method: "bank_card", card_token_id: "tok_1", payment_mode: "redirect" };
+// payment_mode no longer exists: execute refuses the unknown field.
+// @ts-expect-error payment_mode was removed from the execute request.
+const withMode: ExecutePaymentRequest = { payment_method: "bank_card", card_token_id: "tok_1", payment_mode: "h2h" };
 expectType<Equal<ExecutePaymentResponse["bank_page_url"], string | undefined>>();
 
 const create: Pick<CreatePaymentRequest, "payer_country"> = { payer_country: "GH" };
@@ -125,7 +115,6 @@ const readmePhoneMethod = async (client: ArcPayClient, paymentId: string, phone:
     paymentId,
     {
       payment_method: "airtel_gh",
-      payment_mode: "h2h",
       wallet_interaction: {
         provider: "airtel_gh",
         surface: "merchant_web",
@@ -153,8 +142,7 @@ void [
   noWalletOnBankCard,
   tokenlessOther,
   walletWithBilling,
-  withoutMode,
-  redirectMode,
+  withMode,
   create,
   payment,
   discovery,

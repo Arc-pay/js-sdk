@@ -26,7 +26,6 @@ export type {
   KnownPaymentMethod,
   PaymentMethod,
   CaptureMode,
-  PaymentFlowMode,
   Locale,
   PaymentStatus,
   PaymentOperationType,

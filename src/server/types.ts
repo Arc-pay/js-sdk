@@ -32,11 +32,6 @@ export type KnownPaymentMethod =
 export type PaymentMethod = KnownPaymentMethod | (string & {});
 
 export type CaptureMode = "one_stage" | "two_stage";
-/**
- * @deprecated Payment modes no longer exist. Responses always carry `h2h`; payment link and
- * checkout session requests accept either value and ignore it.
- */
-export type PaymentFlowMode = "h2h" | "redirect";
 export type Locale =
   | "ru"
   | "en"
@@ -167,8 +162,6 @@ export interface Payment {
    * payments and never a 3-D Secure page. A visit to it is not proof of payment.
    */
   bank_page_url?: string;
-  /** @deprecated Always `h2h` once the payment has been executed, absent before that. */
-  payment_mode?: PaymentFlowMode;
   capture_mode?: CaptureMode;
   preparation_error?: PaymentPreparationError;
   /**
@@ -422,8 +415,6 @@ export interface CardExecutePaymentRequest {
   /** `bank_card` or a provider card method returned by `listAvailablePaymentMethods()`. */
   payment_method: PaymentMethod;
   card_token_id: string;
-  /** @deprecated Omit it. The only accepted value is `h2h`. */
-  payment_mode?: "h2h";
   browser_info?: CardBrowserInfo;
   /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
   payer_country?: string;
@@ -442,8 +433,6 @@ export interface CardExecutePaymentRequest {
 /** Wallet or APM execution (`sbp`, `sberpay`, provider methods such as `airtel_gh`). */
 export interface WalletExecutePaymentRequest {
   payment_method: Exclude<PaymentMethod, "bank_card">;
-  /** @deprecated Omit it. The only accepted value is `h2h`. */
-  payment_mode?: "h2h";
   wallet_interaction: WalletInteraction;
   /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
   payer_country?: string;
@@ -464,8 +453,6 @@ export type ExecutePaymentRequest = CardExecutePaymentRequest | WalletExecutePay
  */
 export interface BankCardRouteExecutePaymentRequest {
   payment_method: "bank_card";
-  /** @deprecated Omit it. The only accepted value is `h2h`. */
-  payment_mode?: "h2h";
   /** Only for a `card_entry` route (from a card-entry ticket); omit for a provider page. */
   card_token_id?: string;
   browser_info?: CardBrowserInfo;
@@ -483,8 +470,6 @@ export interface ExecutePaymentResponse {
   payment_method?: PaymentMethod;
   status: "authorized" | "captured" | "pending" | "pending_3ds" | "failed" | "declined" | "timeout";
   authorized_amount?: number;
-  /** @deprecated Always `h2h`. */
-  payment_mode?: PaymentFlowMode;
   liability_shifted?: boolean;
   card_token_id?: string;
   /**
@@ -654,8 +639,6 @@ export interface MethodCapabilities {
 
 export interface AvailablePaymentMethod {
   method: PaymentMethod;
-  /** @deprecated Always `h2h`; each method appears once. */
-  payment_mode: PaymentFlowMode;
   display_name: string;
   is_active: boolean;
   unavailable_reason?: string;
@@ -773,8 +756,6 @@ export interface CreateLinkRequest {
   locale?: Locale;
   payment_methods: {
     method: PaymentMethod;
-    /** @deprecated Ignored by the API; omit it. */
-    payment_mode?: PaymentFlowMode;
   }[];
   /**
    * Receipt lines. An invoice link takes its amount from them, so each of its items needs a
@@ -815,8 +796,6 @@ export interface Link {
   external_order_id?: string;
   payment_methods: {
     method: PaymentMethod;
-    /** @deprecated Always `h2h`. */
-    payment_mode: PaymentFlowMode;
     display_name?: string;
   }[];
   redirect_url?: string;
@@ -851,8 +830,6 @@ export interface CreateCheckoutSessionRequest {
   /** Omit to offer every available method. An empty list is rejected. */
   payment_methods?: {
     method: PaymentMethod;
-    /** @deprecated Ignored by the API; omit it. */
-    payment_mode?: PaymentFlowMode;
   }[];
   capture_mode: CaptureMode;
   success_url?: string;
@@ -968,8 +945,6 @@ export interface ListAvailablePaymentMethodsQuery {
 
 export interface PaymentMethodsSummaryMethod {
   method: PaymentMethod;
-  /** @deprecated Always `h2h`. */
-  payment_mode: PaymentFlowMode;
   display_name: string;
   is_active: boolean;
   /** How the payer completes the method; absent when unknown. Fields and limits are in `listAvailablePaymentMethods()`. */

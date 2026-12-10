@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,7 +20,7 @@ import (
 const (
 	defaultAPIBase           = "https://api.arcpay.space/v1"
 	apiVersion               = "2026-05-06"
-	goSDKVersion             = "0.3.2"
+	goSDKVersion             = "0.4.0"
 	defaultTimeout           = 30 * time.Second
 	defaultMaxNetworkRetries = 1
 	defaultPollInterval      = 1500 * time.Millisecond
@@ -299,7 +298,6 @@ func (c *Client) ExecutePayment(ctx context.Context, paymentID string, body Exec
 	if err := validateExecutePaymentRequest(body); err != nil {
 		return ExecutePaymentResponse{}, err
 	}
-	body = executeWithWireMode(body)
 	var out ExecutePaymentResponse
 	err := c.request(ctx, http.MethodPost, "/payments/"+url.PathEscape(paymentID)+"/execute", body, opts.IdempotencyKey, opts.Timeout, &out)
 	return out, err
@@ -357,7 +355,6 @@ func (c *Client) CreateLink(ctx context.Context, body CreateLinkRequest, opts Id
 	if err := validateCreateLinkRequest(body); err != nil {
 		return Link{}, err
 	}
-	body.PaymentMethods = methodsWithWireMode(body.PaymentMethods)
 	var out Link
 	err := c.request(ctx, http.MethodPost, "/links", body, opts.IdempotencyKey, opts.Timeout, &out)
 	return out, err
@@ -384,7 +381,6 @@ func (c *Client) GetCheckoutSession(ctx context.Context, sessionID string, opts 
 }
 
 func (c *Client) CreateCheckoutSession(ctx context.Context, body CreateCheckoutSessionRequest, opts IdempotencyOptions) (CheckoutSession, error) {
-	body.PaymentMethods = methodsWithWireMode(body.PaymentMethods)
 	var out CheckoutSession
 	err := c.request(ctx, http.MethodPost, "/checkout/sessions", body, opts.IdempotencyKey, opts.Timeout, &out)
 	return out, err
@@ -415,22 +411,14 @@ func validateExecutePaymentRequest(body ExecutePaymentRequest) error {
 		if request.CardTokenID == "" {
 			return &Error{Type: ValidationError, Code: "missing_card_token_id", Message: "card_token_id is required for card executePayment", Retryable: false}
 		}
-		if !allowedExecuteMode(request.PaymentMode) {
-			return &Error{Type: ValidationError, Code: "invalid_payment_mode", Message: "payment_mode is deprecated: leave it empty or send h2h", Retryable: false}
-		}
 	case BankCardRouteExecutePaymentRequest:
-		if !allowedExecuteMode(request.PaymentMode) {
-			return &Error{Type: ValidationError, Code: "invalid_payment_mode", Message: "payment_mode is deprecated: leave it empty or send h2h", Retryable: false}
-		}
+		return nil
 	case WalletExecutePaymentRequest:
 		if request.PaymentMethod == "" {
 			return &Error{Type: ValidationError, Code: "invalid_request", Message: "payment_method is required", Retryable: false}
 		}
 		if request.PaymentMethod == BankCard {
 			return &Error{Type: ValidationError, Code: "invalid_request", Message: "WalletExecutePaymentRequest cannot use payment_method=bank_card", Retryable: false}
-		}
-		if !allowedExecuteMode(request.PaymentMode) {
-			return &Error{Type: ValidationError, Code: "invalid_payment_mode", Message: "payment_mode is deprecated: leave it empty or send h2h", Retryable: false}
 		}
 		if request.WalletInteraction.Provider != request.PaymentMethod {
 			return &Error{Type: ValidationError, Code: "invalid_request", Message: "wallet_interaction.provider must match payment_method", Retryable: false}
@@ -439,44 +427,6 @@ func validateExecutePaymentRequest(body ExecutePaymentRequest) error {
 		return &Error{Type: ValidationError, Code: "invalid_request", Message: "unsupported executePayment request", Retryable: false}
 	}
 	return nil
-}
-
-// allowedExecuteMode reports whether the API accepts the deprecated payment_mode
-// value on execute: empty or H2H.
-func allowedExecuteMode(mode PaymentFlowMode) bool { return mode == "" || mode == H2H }
-
-// wireMode fills the deprecated payment_mode: API deployments that predate its
-// removal still require the field, newer ones accept and ignore it.
-func wireMode(mode PaymentFlowMode) PaymentFlowMode {
-	if mode == "" {
-		return H2H
-	}
-	return mode
-}
-
-func executeWithWireMode(body ExecutePaymentRequest) ExecutePaymentRequest {
-	switch request := body.(type) {
-	case CardExecutePaymentRequest:
-		request.PaymentMode = wireMode(request.PaymentMode)
-		return request
-	case BankCardRouteExecutePaymentRequest:
-		request.PaymentMode = wireMode(request.PaymentMode)
-		return request
-	case WalletExecutePaymentRequest:
-		request.PaymentMode = wireMode(request.PaymentMode)
-		return request
-	default:
-		return body
-	}
-}
-
-// methodsWithWireMode returns a copy, so the caller's slice is not modified.
-func methodsWithWireMode(methods []LinkPaymentMethod) []LinkPaymentMethod {
-	filled := slices.Clone(methods)
-	for i := range filled {
-		filled[i].PaymentMode = wireMode(filled[i].PaymentMode)
-	}
-	return filled
 }
 
 // request sends a read or a keyed mutation: every non-GET call needs an Idempotency-Key.
