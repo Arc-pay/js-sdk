@@ -9,6 +9,7 @@ import type {
   ListAvailablePaymentMethodsQuery,
   Payment,
   WalletExecutePaymentRequest,
+  WalletTokenExecutePaymentRequest,
 } from "../../src/server";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -67,7 +68,7 @@ const tokenlessOther: BankCardRouteExecutePaymentRequest = { payment_method: "pi
 
 // The request narrows on wallet_interaction.
 const describe = (request: ExecutePaymentRequest): string =>
-  request.wallet_interaction ? request.wallet_interaction.action : request.card_token_id;
+  request.wallet_interaction ? request.wallet_interaction.action : (request.card_token_id ?? request.wallet_token_id);
 
 const cardWithWallet: ExecutePaymentRequest = {
   payment_method: "bank_card",
@@ -147,4 +148,61 @@ void [
   payment,
   discovery,
   readmePhoneMethod,
+];
+
+// Apple Pay / Google Pay: wallet_token_id is required; no card_token_id, no wallet_interaction.
+const applePay: ExecutePaymentRequest = {
+  payment_method: "applepay",
+  wallet_token_id: "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a50",
+};
+const googlePay: WalletTokenExecutePaymentRequest = {
+  payment_method: "googlepay",
+  wallet_token_id: "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a50",
+  payer_country: "RU",
+};
+const walletTokenAccepted: ExecuteBody = googlePay;
+// @ts-expect-error wallet_token_id is required for applepay.
+const applePayWithoutToken: WalletTokenExecutePaymentRequest = { payment_method: "applepay" };
+// @ts-expect-error The wallet-token variant is for applepay and googlepay only.
+const walletTokenOtherMethod: WalletTokenExecutePaymentRequest = { payment_method: "sbp", wallet_token_id: "x" };
+const walletTokenWithInteraction: WalletTokenExecutePaymentRequest = {
+  payment_method: "applepay",
+  wallet_token_id: "x",
+  // @ts-expect-error wallet_interaction is not accepted with a wallet token.
+  wallet_interaction: { provider: "applepay", surface: "merchant_web", action: "redirect" },
+};
+const walletTokenWithCard: WalletTokenExecutePaymentRequest = {
+  payment_method: "applepay",
+  wallet_token_id: "x",
+  // @ts-expect-error card_token_id is not accepted with a wallet token.
+  card_token_id: "tok_1",
+};
+const cardWithWalletToken: CardExecutePaymentRequest = {
+  payment_method: "bank_card",
+  card_token_id: "tok_1",
+  // @ts-expect-error Other methods do not take wallet_token_id.
+  wallet_token_id: "x",
+};
+const walletWithWalletToken: WalletExecutePaymentRequest = {
+  payment_method: "sbp",
+  wallet_interaction: { provider: "sbp", surface: "merchant_web", action: "qr" },
+  // @ts-expect-error Other methods do not take wallet_token_id.
+  wallet_token_id: "x",
+};
+const routeWithWalletToken: BankCardRouteExecutePaymentRequest = {
+  payment_method: "bank_card",
+  // @ts-expect-error Other methods do not take wallet_token_id.
+  wallet_token_id: "x",
+};
+
+void [
+  applePay,
+  walletTokenAccepted,
+  applePayWithoutToken,
+  walletTokenOtherMethod,
+  walletTokenWithInteraction,
+  walletTokenWithCard,
+  cardWithWalletToken,
+  walletWithWalletToken,
+  routeWithWalletToken,
 ];

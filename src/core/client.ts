@@ -1,7 +1,7 @@
 import { ArcPayError } from "./errors";
 import { isIdempotencyKey } from "./idempotency";
 
-const API_VERSION = "2026-05-06";
+export const API_VERSION = "2026-05-06";
 
 interface ClientConfig {
   apiBase: string;
@@ -88,7 +88,7 @@ const parseRetryAfterSeconds = (value: string | null): number | undefined => {
   return undefined;
 };
 
-const parseErrorResponse = async (res: Response): Promise<ArcPayError> => {
+export const parseErrorResponse = async (res: Response): Promise<ArcPayError> => {
   let body: ApiErrorBody = {};
   try {
     body = (await res.json()) as ApiErrorBody;
@@ -113,7 +113,7 @@ const parseErrorResponse = async (res: Response): Promise<ArcPayError> => {
   });
 };
 
-const parseSuccessResponse = async <T>(res: Response): Promise<T> => {
+export const parseSuccessResponse = async <T>(res: Response): Promise<T> => {
   if (res.status === 204 || res.headers.get("content-length") === "0") {
     return undefined as T;
   }

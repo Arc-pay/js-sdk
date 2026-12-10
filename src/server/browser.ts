@@ -62,6 +62,8 @@ export type {
   BankCardRouteExecutePaymentRequest,
   CardExecutePaymentRequest,
   WalletExecutePaymentRequest,
+  WalletTokenExecutePaymentRequest,
+  WalletTokenPaymentMethod,
   ExecutePaymentRequest,
   ExecutePaymentResponse,
   PaymentNextAction,
