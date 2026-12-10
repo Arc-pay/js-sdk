@@ -714,6 +714,37 @@ func TestChargeSavedCardSendsStoredCredentialFields(t *testing.T) {
 	}
 }
 
+func TestChargeSavedCardSendsCaptureModeAndOmitsItByDefault(t *testing.T) {
+	var seen map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&seen); err != nil {
+			t.Fatal(err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"payment_id":"11111111-1111-1111-1111-111111111111","status":"authorized"}`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123", APIBase: server.URL + "/v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := ChargeSavedCardRequest{Amount: 10000, Currency: RUB, CardTokenID: "22222222-2222-2222-2222-222222222222", CustomerID: "customer-1"}
+	if _, err = client.ChargeSavedCard(context.Background(), req, IdempotencyOptions{IdempotencyKey: testIdempotencyKey}); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := seen["capture_mode"]; present {
+		t.Fatalf("capture_mode must be omitted by default: %#v", seen)
+	}
+	req.CaptureMode = TwoStage
+	if _, err = client.ChargeSavedCard(context.Background(), req, IdempotencyOptions{IdempotencyKey: testIdempotencyKey}); err != nil {
+		t.Fatal(err)
+	}
+	if seen["capture_mode"] != "two_stage" {
+		t.Fatalf("capture_mode was not serialized: %#v", seen)
+	}
+}
+
 func TestChargeSavedCardOmitsStoredCredentialFieldsByDefault(t *testing.T) {
 	raw, err := json.Marshal(ChargeSavedCardRequest{Amount: 1, Currency: RUB, CardTokenID: "t", CustomerID: "c"})
 	if err != nil {
