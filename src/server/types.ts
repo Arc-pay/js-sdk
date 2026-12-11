@@ -18,8 +18,8 @@ export type KnownPaymentMethod =
   | "alfapay"
   | "dolyami"
   | "mirpay"
-  | "applepay"
-  | "googlepay";
+  | "apple_pay"
+  | "google_pay";
 
 /**
  * Payment method code: 2-64 lowercase letters, digits and `_`, starting with a
@@ -519,20 +519,22 @@ export interface WalletExecutePaymentRequest {
   wallet_token_id?: never;
 }
 
-/** Methods paid with a wallet token from `submitWalletToken()` (Apple Pay, Google Pay). */
-export type WalletTokenPaymentMethod = "applepay" | "googlepay";
+/** Apple Pay and Google Pay: one method each. A wallet token is optional for them. */
+export type WalletTokenPaymentMethod = "apple_pay" | "google_pay";
 
 /**
  * Apple Pay / Google Pay execution. The payer authorizes in the wallet in the browser, the
  * encrypted token goes to card-entry with `submitWalletToken()`, and only the opaque
- * `wallet_token_id` it returns is sent here. Never `card_token_id` or `wallet_interaction`.
- * The token is single-use and short-lived (`wallet_token_invalid`, `wallet_token_expired`);
+ * `wallet_token_id` it returns is sent here (the `wallet_token` route). Without a token the
+ * payment asks for the provider's payment page (`redirect` interaction: `redirect_url`), and is
+ * refused with `wallet_token_required` when the merchant has no such route. Never `card_token_id`
+ * or `wallet_interaction`. The token is single-use and short-lived (`wallet_token_invalid`, `wallet_token_expired`);
  * a merchant without wallet keys gets `wallet_not_configured`.
  */
 export interface WalletTokenExecutePaymentRequest {
   payment_method: WalletTokenPaymentMethod;
-  /** `wallet_token_id` of `submitWalletToken()`. */
-  wallet_token_id: string;
+  /** `wallet_token_id` of `submitWalletToken()`; omit it for the provider payment page. */
+  wallet_token_id?: string;
   /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
   payer_country?: string;
   /** Cardholder name from the payment sheet: the bank requires it for a wallet payment. */

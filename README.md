@@ -805,10 +805,13 @@ payer country refuses a payment without one with cause `payer_country_required`.
 
 ### Apple Pay / Google Pay
 
-`applepay` and `googlepay` are paid with a wallet token, not with `card_token_id` and not with
-`wallet_interaction`. The flow:
+`apple_pay` and `google_pay` are one public method each (the old `applepay` / `googlepay` codes are
+retired and refused with 422). With a wallet token the payment runs on the `wallet_token` route; without
+one it asks for a provider payment page (`status: "pending"` + `redirect_url`) and is refused with
+`400 wallet_token_required` when the merchant has no such route. Never `card_token_id` or
+`wallet_interaction`. The wallet-token flow:
 
-1. **Ticket (server).** Create the payment with `payment_method: "applepay"` or `"googlepay"` and ask
+1. **Ticket (server).** Create the payment with `payment_method: "apple_pay"` or `"google_pay"` and ask
    for a card-entry ticket (`POST /payments/{id}/card-entry-ticket`, or the hosted-session one). The
    answer carries `ticket` and a `card_entry_url` that points to `/v1/card-entry/wallet-token`.
 2. **Wallet token (browser).** The payer authorizes in Apple Pay or Google Pay on your page. Pass the
@@ -830,12 +833,12 @@ payer country refuses a payment without one with cause `payer_country_required`.
    ```ts
    await client.executePayment(
      paymentId,
-     { payment_method: "applepay", wallet_token_id },
+     { payment_method: "apple_pay", wallet_token_id },
      { idempotencyKey },
    );
    ```
 
-   `wallet_token_id` is required for these two methods and refused for all others; `card_token_id` and
+   `wallet_token_id` is optional for these two methods (omit it for the provider payment page; a malformed one is refused) and refused for all others; `card_token_id` and
    `wallet_interaction` are refused for them. In Go use `WalletTokenExecutePaymentRequest`; the browser
    call is not part of the Go SDK (a wallet token is never sent from a server), only the
    `CardEntryWalletTokenRequest` / `CardEntryWalletTokenResponse` types and error codes are.

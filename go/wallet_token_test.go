@@ -33,7 +33,7 @@ func TestExecutePaymentWalletTokenValidation(t *testing.T) {
 	client, requests := recordingClient(t, 200, `{}`)
 	key := IdempotencyOptions{IdempotencyKey: testIdempotencyKey}
 	cases := map[string]ExecutePaymentRequest{
-		"empty id":        WalletTokenExecutePaymentRequest{PaymentMethod: ApplePay},
+		"malformed id":    WalletTokenExecutePaymentRequest{PaymentMethod: ApplePay, WalletTokenID: " " + testWalletTokenID},
 		"other method":    WalletTokenExecutePaymentRequest{PaymentMethod: SBP, WalletTokenID: testWalletTokenID},
 		"wallet variant":  WalletExecutePaymentRequest{PaymentMethod: GooglePay, WalletInteraction: WalletInteraction{Provider: GooglePay, Surface: "merchant_web", Action: "redirect"}},
 		"empty method":    WalletTokenExecutePaymentRequest{WalletTokenID: testWalletTokenID},
@@ -48,6 +48,20 @@ func TestExecutePaymentWalletTokenValidation(t *testing.T) {
 	}
 	if len(*requests) != 0 {
 		t.Fatalf("invalid requests must not be sent, got %d", len(*requests))
+	}
+}
+
+func TestExecutePaymentWalletWithoutTokenIsAccepted(t *testing.T) {
+	for _, method := range []PaymentMethod{ApplePay, GooglePay} {
+		client, requests := recordingClient(t, 200, `{"payment_id":"pay_1","status":"pending","redirect_url":"https://pay.example/p"}`)
+		out, err := client.ExecutePayment(context.Background(), "pay_1", WalletTokenExecutePaymentRequest{PaymentMethod: method}, IdempotencyOptions{IdempotencyKey: testIdempotencyKey})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.RedirectURL == "" {
+			t.Fatal("redirect_url must be returned")
+		}
+		assertJSONBody(t, (*requests)[0].body, `{"payment_method":"`+string(method)+`"}`)
 	}
 }
 
