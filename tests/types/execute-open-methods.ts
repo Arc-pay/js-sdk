@@ -87,7 +87,7 @@ const walletWithBilling: WalletExecutePaymentRequest = {
   billing: { line1: "x", city: "y", post_code: "z", country: "GH" },
 };
 
-// payment_mode no longer exists: execute refuses the unknown field.
+// payment_mode no longer exists in the types (the API still accepts and ignores it from old clients).
 // @ts-expect-error payment_mode was removed from the execute request.
 const withMode: ExecutePaymentRequest = { payment_method: "bank_card", card_token_id: "tok_1", payment_mode: "h2h" };
 expectType<Equal<ExecutePaymentResponse["bank_page_url"], string | undefined>>();
