@@ -854,8 +854,9 @@ should handle `wallet_token_id` next to `card_token_id`.
 ### Payment mode and bank pages
 
 There are no payment modes: `payment_mode` is not part of the API. Do not send it in
-execute, payment link or checkout session requests (execute answers `400` to an unknown
-field); responses no longer carry it.
+execute, payment link or checkout session requests. Older SDK releases (0.3.x and
+earlier) still send `payment_mode: "h2h"`; the API accepts and ignores it, so those
+integrations keep working until they upgrade. Responses no longer carry it.
 
 Arc Pay does not offer a bank-hosted card page as a choice. Take card payments
 with the direct (H2H) API, Hosted Fields or the Arc Pay hosted payment page. A
@@ -964,7 +965,8 @@ entries of link and checkout session requests) and in responses (`Payment`,
 session methods). The client no longer fills `h2h` into requests and no longer refuses other
 values locally (`invalid_payment_mode` is not returned by the SDK or the API); `confirmPayment()`
 and `confirmWalletPayment()` stop sending it. Remove the field and the type import from your code;
-a request that still sends `payment_mode` fails with `400 invalid_request` on execute.
+the API still accepts and ignores `payment_mode` from older clients, so an integration that
+has not upgraded yet does not break; it is only a type error in your code after the upgrade.
 
 ### Upgrading to 0.1.61
 
