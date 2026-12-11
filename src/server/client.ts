@@ -281,10 +281,15 @@ const normalizeExecutePaymentRequest = (body: ExecutePaymentInput): ExecutePayme
   const invalidRequest = (message: string, param?: string): ArcPayError =>
     new ArcPayError({ type: "validation_error", code: "invalid_request", message, param, retryable: false });
   // Apple Pay / Google Pay: the payer's token went to card-entry, only its id comes here.
-  if (body.payment_method === "applepay" || body.payment_method === "googlepay") {
-    if (typeof walletToken.wallet_token_id !== "string" || walletToken.wallet_token_id === "") {
+  if (body.payment_method === "apple_pay" || body.payment_method === "google_pay") {
+    // The token is optional: without one the server asks for a provider payment page (or refuses
+    // with wallet_token_required). A present one must be a non-empty string.
+    if (
+      walletToken.wallet_token_id !== undefined &&
+      (typeof walletToken.wallet_token_id !== "string" || walletToken.wallet_token_id === "")
+    ) {
       throw invalidRequest(
-        `wallet_token_id is required for ${body.payment_method} executePayment; get it from submitWalletToken()`,
+        `wallet_token_id must be a non-empty string for ${body.payment_method}; get it from submitWalletToken()`,
         "wallet_token_id",
       );
     }
@@ -293,14 +298,14 @@ const normalizeExecutePaymentRequest = (body: ExecutePaymentInput): ExecutePayme
     }
     if (wallet.wallet_interaction !== undefined) {
       throw invalidRequest(
-        `wallet_interaction is not accepted for ${body.payment_method}; send wallet_token_id`,
+        `wallet_interaction is not accepted for ${body.payment_method}; send wallet_token_id or omit it`,
         "wallet_interaction",
       );
     }
     return body;
   }
   if ((body as { wallet_token_id?: unknown }).wallet_token_id !== undefined) {
-    throw invalidRequest("wallet_token_id is accepted only for applepay and googlepay", "wallet_token_id");
+    throw invalidRequest("wallet_token_id is accepted only for apple_pay and google_pay", "wallet_token_id");
   }
   const isCard =
     body.payment_method === "bank_card" ||

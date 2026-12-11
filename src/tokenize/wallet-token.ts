@@ -27,7 +27,7 @@ export interface WalletTokenResponse {
 
 /**
  * Ticket from `POST /payments/{id}/card-entry-ticket` (or the HPP session one) of a payment
- * with method `applepay` or `googlepay`. `ticket` is a secret: do not log it.
+ * with method `apple_pay` or `google_pay`. `ticket` is a secret: do not log it.
  */
 export interface WalletCardEntryTicket {
   ticket: string;

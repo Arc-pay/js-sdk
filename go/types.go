@@ -28,8 +28,8 @@ const (
 	AlfaPay   PaymentMethod = "alfapay"
 	Dolyami   PaymentMethod = "dolyami"
 	MirPay    PaymentMethod = "mirpay"
-	ApplePay  PaymentMethod = "applepay"
-	GooglePay PaymentMethod = "googlepay"
+	ApplePay  PaymentMethod = "apple_pay"
+	GooglePay PaymentMethod = "google_pay"
 	BNPL      PaymentMethod = "bnpl"
 )
 
@@ -560,13 +560,14 @@ type CardEntryWalletTokenResponse struct {
 	ExpiresAt     string `json:"expires_at"`
 }
 
-// WalletTokenExecutePaymentRequest executes applepay or googlepay with the wallet_token_id
-// the payer's browser got from card-entry. It never carries card_token_id or
-// wallet_interaction. The token is single-use and short-lived.
+// WalletTokenExecutePaymentRequest executes apple_pay or google_pay. With the wallet_token_id the
+// payer's browser got from card-entry the payment runs on the wallet_token route; without it the
+// payment asks for a provider payment page (RedirectURL) or is refused with wallet_token_required.
+// It never carries card_token_id or wallet_interaction. The token is single-use and short-lived.
 type WalletTokenExecutePaymentRequest struct {
-	// PaymentMethod is applepay or googlepay.
+	// PaymentMethod is apple_pay or google_pay.
 	PaymentMethod PaymentMethod `json:"payment_method"`
-	WalletTokenID string        `json:"wallet_token_id"`
+	WalletTokenID string        `json:"wallet_token_id,omitempty"`
 	// PayerCountry replaces the payment's own payer country (upper-case ISO alpha-2).
 	PayerCountry string `json:"payer_country,omitempty"`
 	// CustomerName is the cardholder name from the payment sheet; the bank requires it.

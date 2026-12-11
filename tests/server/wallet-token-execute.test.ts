@@ -23,7 +23,7 @@ describe("executePayment with a wallet token", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it.each(["applepay", "googlepay"] as const)("sends wallet_token_id for %s without wallet_interaction", async (method) => {
+  it.each(["apple_pay", "google_pay"] as const)("sends wallet_token_id for %s without wallet_interaction", async (method) => {
     const { fetchMock, client } = setup();
     await client.executePayment(
       "pay_1",
@@ -38,17 +38,33 @@ describe("executePayment with a wallet token", () => {
     expect(body).not.toHaveProperty("card_token_id");
   });
 
-  it("refuses a missing or empty wallet_token_id before any request", async () => {
+  it.each(["apple_pay", "google_pay"] as const)("accepts %s without a token (provider payment page)", async (method) => {
+    const { fetchMock, client } = setup();
+    await client.executePayment("pay_1", { payment_method: method }, { idempotencyKey: KEY });
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(init.body as string)).toEqual({ payment_method: method });
+  });
+
+  it("refuses a malformed wallet_token_id before any request", async () => {
     const { fetchMock, client } = setup();
     for (const body of [
-      { payment_method: "applepay" },
-      { payment_method: "googlepay", wallet_token_id: "" },
+      { payment_method: "apple_pay", wallet_token_id: "" },
+      { payment_method: "google_pay", wallet_token_id: 42 },
     ]) {
       await expect(
         client.executePayment("pay_1", body as never, { idempotencyKey: KEY }),
-      ).rejects.toThrow(/wallet_token_id is required/);
+      ).rejects.toThrow(/wallet_token_id must be a non-empty string/);
     }
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("retired codes applepay and googlepay get no wallet treatment", async () => {
+    const { client } = setup();
+    await expect(
+      client.executePayment("pay_1", { payment_method: "applepay", wallet_token_id: WALLET_TOKEN_ID } as never, {
+        idempotencyKey: KEY,
+      }),
+    ).rejects.toThrow(/only for apple_pay and google_pay/);
   });
 
   it("refuses wallet_interaction and card_token_id for wallet-token methods", async () => {
@@ -57,9 +73,9 @@ describe("executePayment with a wallet token", () => {
       client.executePayment(
         "pay_1",
         {
-          payment_method: "applepay",
+          payment_method: "apple_pay",
           wallet_token_id: WALLET_TOKEN_ID,
-          wallet_interaction: { provider: "applepay", surface: "merchant_web", action: "redirect" },
+          wallet_interaction: { provider: "apple_pay", surface: "merchant_web", action: "redirect" },
         } as never,
         { idempotencyKey: KEY },
       ),
@@ -67,7 +83,7 @@ describe("executePayment with a wallet token", () => {
     await expect(
       client.executePayment(
         "pay_1",
-        { payment_method: "googlepay", wallet_token_id: WALLET_TOKEN_ID, card_token_id: "tok_1" } as never,
+        { payment_method: "google_pay", wallet_token_id: WALLET_TOKEN_ID, card_token_id: "tok_1" } as never,
         { idempotencyKey: KEY },
       ),
     ).rejects.toThrow(/card_token_id is not accepted/);
@@ -86,7 +102,7 @@ describe("executePayment with a wallet token", () => {
     ]) {
       await expect(
         client.executePayment("pay_1", body as never, { idempotencyKey: KEY }),
-      ).rejects.toThrow(/only for applepay and googlepay/);
+      ).rejects.toThrow(/only for apple_pay and google_pay/);
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });
