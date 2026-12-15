@@ -263,6 +263,21 @@ func serverOperations() []operation {
 			},
 		},
 		{
+			name: "create sbp disbursement", method: http.MethodPost, path: "/customer-disbursements/sbp", keyed: true,
+			body: `{"amount":100,"currency":"RUB","recipient_bank_member_id":"100000000111","recipient_phone":"+79011234567","recipient_pam":"И Иванов"}`,
+			call: func(ctx context.Context, c *Client) error {
+				return discard(c.CreateCustomerSbpDisbursement(ctx, CreateCustomerSbpDisbursementRequest{
+					Amount: 100, Currency: RUB, RecipientBankMemberID: "100000000111", RecipientPhone: "+79011234567", RecipientPAM: "И Иванов",
+				}, key))
+			},
+		},
+		{
+			name: "list sbp banks", method: http.MethodGet, path: "/customer-disbursements/sbp/banks",
+			call: func(ctx context.Context, c *Client) error {
+				return discard(c.ListCustomerSbpBanks(ctx, none))
+			},
+		},
+		{
 			name: "get disbursement", method: http.MethodGet, path: "/customer-disbursements/d%2F1",
 			call: func(ctx context.Context, c *Client) error {
 				return discard(c.GetCustomerDisbursement(ctx, "d/1", none))
