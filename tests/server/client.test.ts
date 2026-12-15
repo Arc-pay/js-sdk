@@ -220,6 +220,45 @@ describe("server ArcPayClient", () => {
     expect(JSON.parse(request.body)).not.toHaveProperty("bank_terminal_id");
   });
 
+  it("submits a direct SBP transfer with idempotency and reads the bank list", async () => {
+    fetchMock
+      .mockResolvedValueOnce(ok({ banks: [{ member_id: "100000000111", member_name: "Sberbank" }] }))
+      .mockResolvedValueOnce(ok({ disbursement_id: "disb-2", amount: 100, status: "failed", recipient_pam: "И Иванов" }));
+    const client = createArcPayClient({
+      secretKey: "sk_test_fixture",
+      apiBase: "https://dev-api.arcpay.space/v1",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    const banks = await client.listCustomerSbpBanks();
+    expect(banks.banks[0]!.member_id).toBe("100000000111");
+    const [bankUrl, bankRequest] = fetchMock.mock.calls[0]!;
+    expect(bankUrl).toBe("https://dev-api.arcpay.space/v1/customer-disbursements/sbp/banks");
+    expect(bankRequest.method).toBe("GET");
+
+    const transfer = await client.createCustomerSbpDisbursement(
+      {
+        amount: 100,
+        currency: "RUB",
+        recipient_bank_member_id: "100000000111",
+        recipient_phone: "+79011234567",
+        recipient_pam: "И Иванов",
+      },
+      { idempotencyKey: CUSTOMER_TRANSFER_IDEMPOTENCY_KEY },
+    );
+    expect(transfer.recipient_pam).toBe("И Иванов");
+    const [url, request] = fetchMock.mock.calls[1]!;
+    expect(url).toBe("https://dev-api.arcpay.space/v1/customer-disbursements/sbp");
+    expect(request.headers["Idempotency-Key"]).toBe(CUSTOMER_TRANSFER_IDEMPOTENCY_KEY);
+    expect(JSON.parse(request.body)).toEqual({
+      amount: 100,
+      currency: "RUB",
+      recipient_bank_member_id: "100000000111",
+      recipient_phone: "+79011234567",
+      recipient_pam: "И Иванов",
+    });
+  });
+
   it("cancels a direct customer transfer using the current API version", async () => {
     fetchMock
       .mockResolvedValueOnce(ok({ disbursement_id: "disb-1", status: "reserved", version: 2 }))

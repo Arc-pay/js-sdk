@@ -913,6 +913,28 @@ than `h2h` with `invalid_payment_mode`. `PaymentFlowMode` (Go: `H2H`,
 `Redirect`) is deprecated. `Payment` and `ExecutePaymentResponse` gain
 `bank_page_url` (Go: `BankPageURL`).
 
+### Direct SBP transfer to a phone number
+
+`listCustomerSbpBanks` (Go: `ListCustomerSbpBanks`) returns the banks the SBP payout
+route of your account can pay to; pass the `member_id` of the chosen bank as
+`recipient_bank_member_id` to `createCustomerSbpDisbursement` (Go:
+`CreateCustomerSbpDisbursement`), together with `amount` in kopecks, `currency: "RUB"`
+and `recipient_phone` in E.164 form. An `Idempotency-Key` is required.
+
+```ts
+const { banks } = await client.listCustomerSbpBanks();
+const transfer = await client.createCustomerSbpDisbursement(
+  { amount: 10_000, currency: "RUB", recipient_bank_member_id: banks[0].member_id, recipient_phone: "+79011234567" },
+  { idempotencyKey },
+);
+```
+
+`recipient_pam` is optional. A payout route whose provider asks you to confirm the
+recipient before paying (4pmts) answers a transfer sent without it with status
+`failed`, nothing paid, and returns the recipient name mask as `recipient_pam` of the
+transfer: show it to the payer and, once confirmed, create a new transfer with that
+value as `recipient_pam`. Other providers ignore it.
+
 ### Upgrading to 0.3.0: tokenize removal and payment warnings
 
 **BREAKING.** `POST /v1/customer-disbursements/tokenize` no longer exists in the
@@ -1076,7 +1098,7 @@ The Go client covers the same server operations as the TypeScript server client.
 | Discovery, links, checkout | `ListAvailablePaymentMethods`, `GetPaymentMethodsSummary`, `CreateLink`, `GetLink`, `CancelLink`, `CreateCheckoutSession` |
 | Saved cards | `CreateCardSetup`, `ListSavedCards`, `DeleteSavedCard` |
 | Subscriptions | `CreateSubscription`, `GetSubscription`, `ListSubscriptions`, `CancelSubscription`, `UncancelSubscription`, `PauseSubscription`, `ResumeSubscription`, `RetrySubscriptionBilling`, `CreateBillingHold`, `BindBillingHoldPayment`, `ReleaseBillingHold`, `PaySubscription`, `UpdateSubscriptionTerms`, `CancelPendingSubscriptionUpdate`, `ListSubscriptionBillingCycles` |
-| Customer transfers | `CreateCustomerTransferSession`, `CreateCustomerDisbursement`, `GetCustomerDisbursement`, `ListCustomerDisbursements`, `RefreshCustomerDisbursement`, `CancelCustomerDisbursement` |
+| Customer transfers | `CreateCustomerTransferSession`, `CreateCustomerDisbursement`, `CreateCustomerSbpDisbursement`, `ListCustomerSbpBanks`, `GetCustomerDisbursement`, `ListCustomerDisbursements`, `RefreshCustomerDisbursement`, `CancelCustomerDisbursement` |
 | Payout recipient cards | `CreateCustomerDisbursementCardEntryTicket`, `SubmitCustomerDisbursementCard`, `ListCustomerTransferCards`, `GetCustomerTransferCard`, `CreateCustomerTransferCardSetup`, `GetCustomerTransferCardSetup` |
 
 Methods that take `IdempotencyOptions` require a UUID key and are retried on

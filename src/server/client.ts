@@ -13,6 +13,8 @@ import type {
   CustomerTransferCardSetup,
   CreateCustomerDisbursementCardEntryTicketRequest,
   CustomerDisbursementCardEntryTicket,
+  CreateCustomerSbpDisbursementRequest,
+  CustomerSbpBankList,
 } from "./customer-transfers";
 export type {
   CreateCustomerTransferSessionRequest,
@@ -33,6 +35,9 @@ export type {
   CustomerTransferCardSetupStatus,
   CreateCustomerDisbursementCardEntryTicketRequest,
   CustomerDisbursementCardEntryTicket,
+  CreateCustomerSbpDisbursementRequest,
+  CustomerSbpBank,
+  CustomerSbpBankList,
 } from "./customer-transfers";
 import { ArcPayError, type ArcPayErrorType } from "../core/errors";
 import { isIdempotencyKey } from "../core/idempotency";
@@ -979,6 +984,23 @@ export class ArcPayClient {
     opts: RequestOptionsInput,
   ): Promise<CustomerDisbursement> {
     return this.request("POST", "/customer-disbursements", body, opts, true);
+  }
+
+  /** SBP transfer to a phone number; take `recipient_bank_member_id` from `listCustomerSbpBanks`. */
+  async createCustomerSbpDisbursement(
+    body: CreateCustomerSbpDisbursementRequest,
+    opts: IdempotencyOptions,
+  ): Promise<CustomerDisbursement>;
+  async createCustomerSbpDisbursement(
+    body: CreateCustomerSbpDisbursementRequest,
+    opts: RequestOptionsInput,
+  ): Promise<CustomerDisbursement> {
+    return this.request("POST", "/customer-disbursements/sbp", body, opts, true);
+  }
+
+  /** Banks the SBP payout route of your account can pay to. */
+  async listCustomerSbpBanks(opts?: RequestOptions): Promise<CustomerSbpBankList> {
+    return this.request("GET", "/customer-disbursements/sbp/banks", undefined, opts);
   }
 
   async getCustomerDisbursement(id: string, opts?: RequestOptions): Promise<CustomerDisbursement> {

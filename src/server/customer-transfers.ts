@@ -135,6 +135,46 @@ export interface CreateCustomerDisbursementRequest {
   sender_profile?: PayoutPartyProfile;
 }
 
+/** Direct API SBP transfer to a phone number. The route, source and payer authority are server-owned. */
+export interface CreateCustomerSbpDisbursementRequest {
+  /** Positive amount in kopecks (minor units of RUB). */
+  amount: number;
+  currency: "RUB";
+  /** The `member_id` of `listCustomerSbpBanks`, sent as returned. */
+  recipient_bank_member_id: string;
+  /** E.164: a leading `+` and 10 to 15 digits. */
+  recipient_phone: string;
+  /**
+   * Masked recipient name as the bank shows it. Send it only when your payout route's provider asks you to
+   * confirm the recipient before paying (4pmts): such a route answers a transfer sent without it with
+   * `failed`, nothing paid, and returns the mask as `recipient_pam` of the transfer.
+   */
+  recipient_pam?: string;
+  /** Optional; stored and returned on reads, not sent to the bank. */
+  purpose_code?: string;
+  external_reference?: string;
+  customer_reference?: string;
+  /** Payment purpose text for the bank, when the bank takes one. */
+  description?: string;
+  recipient_profile?: PayoutPartyProfile;
+}
+
+/** A bank the SBP payout route of your account can pay to. */
+export interface CustomerSbpBank {
+  /** Pass it as `recipient_bank_member_id`. */
+  member_id: string;
+  member_name: string;
+  member_name_rus?: string;
+  bic?: string;
+  effective_date?: string;
+  scenarios?: string[];
+}
+
+export interface CustomerSbpBankList {
+  banks: CustomerSbpBank[];
+  last_updated?: string;
+}
+
 export interface TokenizeCustomerDisbursementCardResponse {
   /** Confirmed token owner for customer-scoped deletion; older deployments may omit it. */
   customer_reference?: string;
@@ -177,6 +217,10 @@ export interface CustomerDisbursement {
   bank_auth_code?: string;
   /** Masked recipient card (first six and last four digits) for card rails. */
   card_mask?: string;
+  /** Recipient name mask the bank returned for an SBP transfer, when it returns one. */
+  recipient_pam?: string;
+  /** Masked recipient phone, wallet or account of a non-card rail; only the last digits are visible. */
+  recipient_destination_mask?: string;
   created_at: string;
   updated_at: string;
   completed_at?: string;

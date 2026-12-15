@@ -124,4 +124,7 @@ export type {
   CustomerTransferCardSetupStatus,
   CreateCustomerDisbursementCardEntryTicketRequest,
   CustomerDisbursementCardEntryTicket,
+  CreateCustomerSbpDisbursementRequest,
+  CustomerSbpBank,
+  CustomerSbpBankList,
 } from "./customer-transfers";
