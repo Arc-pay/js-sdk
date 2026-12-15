@@ -147,9 +147,9 @@ type CreateCustomerSbpDisbursementRequest struct {
 	RecipientBankMemberID string `json:"recipient_bank_member_id"`
 	// RecipientPhone is E.164: a leading plus and 10 to 15 digits.
 	RecipientPhone string `json:"recipient_phone"`
-	// RecipientPAM is the masked recipient name as the bank shows it. Send it only when your payout
-	// route's provider asks you to confirm the recipient before paying (4pmts): such a route answers a
-	// transfer sent without it with a failed transfer, nothing paid, and returns the mask as RecipientPAM.
+	// RecipientPAM is the masked recipient name as the bank shows it. Optional: a transfer is paid without
+	// it. When sent it is checked against the mask the bank returns for the phone, and a mismatch refuses
+	// the transfer before any money moves. The transfer carries the bank's mask as RecipientPAM.
 	RecipientPAM      string              `json:"recipient_pam,omitempty"`
 	PurposeCode       string              `json:"purpose_code,omitempty"`
 	ExternalReference string              `json:"external_reference,omitempty"`

@@ -145,9 +145,9 @@ export interface CreateCustomerSbpDisbursementRequest {
   /** E.164: a leading `+` and 10 to 15 digits. */
   recipient_phone: string;
   /**
-   * Masked recipient name as the bank shows it. Send it only when your payout route's provider asks you to
-   * confirm the recipient before paying (4pmts): such a route answers a transfer sent without it with
-   * `failed`, nothing paid, and returns the mask as `recipient_pam` of the transfer.
+   * Masked recipient name as the bank shows it. Optional: a transfer is paid without it. When sent it is
+   * checked against the mask the bank returns for the phone, and a mismatch refuses the transfer before
+   * any money moves. The transfer carries the bank's mask as `recipient_pam`, for information.
    */
   recipient_pam?: string;
   /** Optional; stored and returned on reads, not sent to the bank. */
