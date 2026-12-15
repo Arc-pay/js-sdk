@@ -929,11 +929,10 @@ const transfer = await client.createCustomerSbpDisbursement(
 );
 ```
 
-`recipient_pam` is optional. A payout route whose provider asks you to confirm the
-recipient before paying (4pmts) answers a transfer sent without it with status
-`failed`, nothing paid, and returns the recipient name mask as `recipient_pam` of the
-transfer: show it to the payer and, once confirmed, create a new transfer with that
-value as `recipient_pam`. Other providers ignore it.
+`recipient_pam` is optional and never an extra step: a transfer is paid without it. If
+you send it, it is checked against the mask the bank returns for the phone and a
+mismatch refuses the transfer before any money moves. The transfer carries the mask the
+bank returned as `recipient_pam`, for information.
 
 ### Upgrading to 0.3.0: tokenize removal and payment warnings
 
