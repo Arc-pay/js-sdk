@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach , type Mock } from "vitest";
 import { SDK_VERSION } from "../../src";
 import { ArcPayClient, createArcPayClient } from "../../src/server";
 import { ArcPayError } from "../../src/core/errors";
@@ -16,7 +16,8 @@ const ok = (body: unknown, status = 200): Response =>
   });
 
 describe("server ArcPayClient", () => {
-  let fetchMock: ReturnType<typeof vi.fn>;
+  // Typed as fetch, so that async implementations are not reported as void callbacks.
+  let fetchMock: Mock<(url: string, init: RequestInit) => Promise<Response>>;
   let windowDescriptor: PropertyDescriptor | undefined;
   let documentDescriptor: PropertyDescriptor | undefined;
 
@@ -31,7 +32,7 @@ describe("server ArcPayClient", () => {
       configurable: true,
       value: undefined,
     });
-    fetchMock = vi.fn();
+    fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
   });
 
   afterEach(() => {

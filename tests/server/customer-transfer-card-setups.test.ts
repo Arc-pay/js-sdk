@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { createArcPayClient } from "../../src/server";
 import type { ArcPayClient } from "../../src/server/client";
 import type {
@@ -27,7 +27,8 @@ const SETUP: CustomerTransferCardSetup = {
 };
 
 describe("server ArcPayClient customer transfer card setups", () => {
-  let fetchMock: ReturnType<typeof vi.fn>;
+  // Typed as fetch, so that async implementations are not reported as void callbacks.
+  let fetchMock: Mock<(url: string, init: RequestInit) => Promise<Response>>;
   let client: ArcPayClient;
   let windowDescriptor: PropertyDescriptor | undefined;
   let documentDescriptor: PropertyDescriptor | undefined;
@@ -37,7 +38,9 @@ describe("server ArcPayClient customer transfer card setups", () => {
     documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, "document");
     Object.defineProperty(globalThis, "window", { configurable: true, value: undefined });
     Object.defineProperty(globalThis, "document", { configurable: true, value: undefined });
-    fetchMock = vi.fn().mockImplementation(async () => ok(SETUP));
+    fetchMock = vi
+      .fn<(url: string, init: RequestInit) => Promise<Response>>()
+      .mockImplementation(async () => ok(SETUP));
     client = createArcPayClient({
       secretKey: "sk_test_fixture",
       apiBase: API,
