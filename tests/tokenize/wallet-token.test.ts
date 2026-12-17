@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach , type Mock } from "vitest";
 import { submitWalletToken } from "../../src/tokenize/wallet-token";
 import { ArcPayError } from "../../src/core/errors";
 
@@ -28,9 +28,10 @@ const fail = async (promise: Promise<unknown>): Promise<ArcPayError> => {
 };
 
 describe("submitWalletToken", () => {
-  let fetchMock: ReturnType<typeof vi.fn>;
+  // Typed as fetch, so that async implementations are not reported as void callbacks.
+  let fetchMock: Mock<(url: string, init: RequestInit) => Promise<Response>>;
   beforeEach(() => {
-    fetchMock = vi.fn();
+    fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
     globalThis.fetch = fetchMock as unknown as typeof fetch;
   });
   afterEach(() => vi.restoreAllMocks());
