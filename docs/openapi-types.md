@@ -4,8 +4,10 @@
 from the private `Arc-pay/openapi` repository; `openapi/SOURCE` names the
 commit it came from. Two files are generated from it and committed:
 
-- `src/server/generated/openapi.ts` (openapi-typescript). Nothing in `src/`
-  imports it, so it is not part of the published bundles or declarations.
+- `tests/types/generated/openapi.ts` (openapi-typescript, then Prettier with
+  the frontend workspace options). It lives outside `src/`, so it is not part
+  of the published bundles or declarations, and the frontend workspace `knip`
+  and `prettier --check` accept it.
 - `go/internal/apispec/openapi.gen.go` (oapi-codegen, types only), in a
   separate Go module so the SDK module keeps no dependencies.
 

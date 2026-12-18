@@ -9,7 +9,7 @@
 //   node scripts/openapi.mjs sync --check [--ref dev] [--from <checkout>]
 //       Fails when the vendored spec differs from the upstream one.
 //   node scripts/openapi.mjs generate [--ts] [--go]
-//       Regenerates src/server/generated/openapi.ts (openapi-typescript) and
+//       Regenerates tests/types/generated/openapi.ts (openapi-typescript) and
 //       go/internal/apispec/openapi.gen.go (oapi-codegen, types only).
 //   node scripts/openapi.mjs check [--ts] [--go]
 //       Fails when a generated file differs from what the vendored spec gives.
@@ -17,17 +17,34 @@
 //
 // Without --ts/--go both generators run.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const upstreamRepo = "Arc-pay/openapi";
 const specFile = "openapi.bundled.yaml";
 const spec = join(root, "openapi", specFile);
 const source = join(root, "openapi", "SOURCE");
-const tsOut = join(root, "src", "server", "generated", "openapi.ts");
+// Outside src/: only the type-level contract test reads it, so it never reaches
+// the published bundles, and the frontend workspace knip (project src/**) does
+// not report it as an unused file.
+const tsOut = join(root, "tests", "types", "generated", "openapi.ts");
+// The frontend workspace runs `prettier --check` over this package with
+// frontend/.prettierrc.json; the generated file is formatted with the same
+// options, set here explicitly so a standalone checkout gives the same bytes.
+const prettierOptions = {
+  parser: "typescript",
+  semi: true,
+  singleQuote: false,
+  tabWidth: 2,
+  trailingComma: "all",
+  printWidth: 100,
+  bracketSpacing: true,
+  arrowParens: "always",
+  endOfLine: "lf",
+};
 const goModule = join(root, "go", "internal", "apispec");
 const goOut = join(goModule, "openapi.gen.go");
 
@@ -56,17 +73,17 @@ function parseArgs(argv) {
   return flags;
 }
 
-function generateTs(out) {
-  run("pnpm", [
-    "exec",
-    "openapi-typescript",
-    spec,
-    "--output",
-    out,
-    "--default-non-nullable",
-    "false",
-    "--alphabetize",
-  ]);
+async function generateTs(out) {
+  // Loaded here: the CI go job runs `check --go` without node_modules.
+  const { default: openapiTS, astToString, COMMENT_HEADER } = await import("openapi-typescript");
+  const { format } = await import("prettier");
+  const ast = await openapiTS(pathToFileURL(spec), {
+    alphabetize: true,
+    defaultNonNullable: false,
+    silent: true,
+  });
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, await format(`${COMMENT_HEADER}${astToString(ast)}`, prettierOptions));
 }
 
 function generateGo(out) {
@@ -92,12 +109,12 @@ function upstream(flags) {
   return { body, sha };
 }
 
-function generate(flags) {
-  if (flags.ts) generateTs(tsOut);
+async function generate(flags) {
+  if (flags.ts) await generateTs(tsOut);
   if (flags.go) generateGo(goOut);
 }
 
-function check(flags) {
+async function check(flags) {
   const dir = mkdtempSync(join(tmpdir(), "arcpay-openapi-"));
   const stale = [];
   try {
@@ -107,7 +124,7 @@ function check(flags) {
     ].filter(Boolean);
     for (const { file, gen, name } of targets) {
       const fresh = join(dir, name);
-      gen(fresh);
+      await gen(fresh);
       if (readFileSync(fresh, "utf8") !== readFileSync(file, "utf8")) stale.push(file);
     }
   } finally {
@@ -121,7 +138,7 @@ function check(flags) {
   console.log("generated API types match openapi/openapi.bundled.yaml");
 }
 
-function sync(flags) {
+async function sync(flags) {
   const { body, sha } = upstream(flags);
   if (flags.check) {
     if (body !== readFileSync(spec, "utf8")) {
@@ -135,15 +152,15 @@ function sync(flags) {
   }
   writeFileSync(spec, body);
   writeFileSync(source, `${upstreamRepo}@${sha} ${specFile}\n`);
-  generate({ ts: true, go: true });
+  await generate({ ts: true, go: true });
   console.log(`synced ${upstreamRepo}@${sha}`);
 }
 
 const [command, ...rest] = process.argv.slice(2);
 const flags = parseArgs(rest);
-if (command === "sync") sync(flags);
-else if (command === "generate") generate(flags);
-else if (command === "check") check(flags);
+if (command === "sync") await sync(flags);
+else if (command === "generate") await generate(flags);
+else if (command === "check") await check(flags);
 else {
   console.error("usage: node scripts/openapi.mjs sync|generate|check [--ts] [--go]");
   process.exit(2);

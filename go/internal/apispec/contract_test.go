@@ -238,7 +238,11 @@ func compare(sdk, spec reflect.Type, dir direction, path string, problems *[]str
 	}
 	switch sdk.Kind() {
 	case reflect.Slice, reflect.Array, reflect.Map:
-		compare(sdk.Elem(), spec.Elem(), dir, path+"[]", problems)
+		// A spec object with properties and additionalProperties is a struct;
+		// an SDK map cannot be checked field by field against it.
+		if spec.Kind() == reflect.Slice || spec.Kind() == reflect.Array || spec.Kind() == reflect.Map {
+			compare(sdk.Elem(), spec.Elem(), dir, path+"[]", problems)
+		}
 		return
 	case reflect.Struct:
 	default:
