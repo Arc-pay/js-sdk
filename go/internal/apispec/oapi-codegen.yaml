@@ -1,0 +1,84 @@
+# oapi-codegen configuration: types only, from the vendored public spec.
+# Regenerate with `go generate ./...` in this module (or `pnpm generate:api`).
+package: apispec
+generate:
+  models: true
+output-options:
+  skip-prune: true
+  # Formats map to string: the contract test compares JSON shapes, and the
+  # generated package stays free of uuid/time dependencies.
+  type-mapping:
+    string:
+      formats:
+        uuid: {type: string}
+        email: {type: string}
+        date: {type: string}
+        date-time: {type: string}
+        uri: {type: string}
+  # The spec keeps PascalCase aliases (Payment -> payment) of its kebab-case
+  # schemas. Both map to one Go name, so the alias is skipped and its $ref
+  # resolves to the type generated from the kebab-case schema. A new alias that
+  # collides shows up as "invalid recursive type" at compile time: add it here.
+  exclude-schemas:
+    - Payment
+    - PaymentList
+    - PaymentReceiptList
+    - PaymentReceipt
+    - CreatePaymentRequest
+    - CreateCardSetupRequest
+    - CaptureRequest
+    - VoidRequest
+    - CancelPaymentRequest
+    - PaymentCancellation
+    - CreateRefundRequest
+    - Refund
+    - Money
+    - PaymentMethod
+    - PaymentStatus
+    - ExecutePaymentStatus
+    - AnalyticsPaymentStage
+    - CaptureMode
+    - PaymentNextAction
+    - AvailablePaymentMethod
+    - Error
+    - ErrorDetail
+    - WebhookEvent
+    - TokenizeCardResponse
+    - ExecutePaymentRequest
+    - ExecutePaymentResponse
+    - ChargeSavedCardRequest
+    - SavedCard
+    - SavedCardList
+    - CreateLinkRequest
+    - Link
+    - CreateSubscriptionRequest
+    - SubscriptionV2
+    - SubscriptionListV2
+    - Subscription
+    - SubscriptionList
+    - CancelSubscriptionRequest
+    - PauseSubscriptionRequest
+    - BillingCycle
+    - BillingCycleList
+    - PayerBillingAddress
+    - CreateCheckoutSessionRequest
+    - CheckoutSession
+    - CheckoutSessionDetails
+    - PaymentForm
+    - PaymentFormList
+    - ForeignPosMoney
+    - ForeignPosSaleItem
+    - CreateForeignPosSaleRequest
+    - CreateForeignPosQrRequest
+    - CreateForeignPosRefundRequest
+    - ForeignPosRefund
+    - ForeignPosFeeBreakdown
+    - ForeignPosSale
+    - ForeignPosSaleList
+    - ForeignPosQr
+    - ForeignPosStore
+    - ForeignPosProduct
+    - ForeignPosProductList
+    - ImportForeignPosProductsRequest
+    - ImportForeignPosProductsResponse
+    - ImportForeignPosProductRowError
