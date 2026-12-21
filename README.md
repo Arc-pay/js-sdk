@@ -59,8 +59,8 @@ Card data never goes to the API host. When card data is posted straight from the
 page (for example the customer-transfer session client), the page must also
 allow the card-entry origin in `connect-src`. The host comes from the
 `card_entry_url` in the ticket response: `https://cards.arcpay.space` in
-production, `https://dev-cards.arcpay.space:30444` on dev and
-`https://debug-cards.arcpay.space:30444` on debug. Hosted Fields keep card data
+production, `https://dev-cards.arcpay.space` on dev and
+`https://debug-cards.arcpay.space` on debug. Hosted Fields keep card data
 inside the `https://sdk.arcpay.space` iframe, so the merchant page needs only
 the `frame-src` and API `connect-src` entries above.
 
