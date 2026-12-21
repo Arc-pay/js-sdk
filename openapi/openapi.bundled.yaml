@@ -1570,7 +1570,7 @@ paths:
   /card-entry/payment:
     servers:
       - url: https://cards.arcpay.space/v1
-        description: Card-entry host (CDE), shared by live and sandbox; the ticket carries the environment. Dev - https://dev-cards.arcpay.space:30444, debug - https://debug-cards.arcpay.space:30444.
+        description: Card-entry host (CDE), shared by live and sandbox; the ticket carries the environment. Dev - https://dev-cards.arcpay.space, debug - https://debug-cards.arcpay.space.
     post:
       operationId: cardEntryPayment
       tags:
@@ -1705,7 +1705,7 @@ paths:
   /card-entry/wallet-token:
     servers:
       - url: https://cards.arcpay.space/v1
-        description: Card-entry host (CDE), shared by live and sandbox; the ticket carries the environment. Dev - https://dev-cards.arcpay.space:30444, debug - https://debug-cards.arcpay.space:30444.
+        description: Card-entry host (CDE), shared by live and sandbox; the ticket carries the environment. Dev - https://dev-cards.arcpay.space, debug - https://debug-cards.arcpay.space.
     post:
       operationId: cardEntryWalletToken
       tags:
@@ -1832,7 +1832,7 @@ paths:
   /card-entry/transfer-pan:
     servers:
       - url: https://cards.arcpay.space/v1
-        description: Card-entry host (CDE), shared by live and sandbox; the ticket carries the environment. Dev - https://dev-cards.arcpay.space:30444, debug - https://debug-cards.arcpay.space:30444.
+        description: Card-entry host (CDE), shared by live and sandbox; the ticket carries the environment. Dev - https://dev-cards.arcpay.space, debug - https://debug-cards.arcpay.space.
     post:
       operationId: cardEntryTransferPan
       tags:
@@ -1967,7 +1967,7 @@ paths:
   /card-entry/disbursement-pan:
     servers:
       - url: https://cards.arcpay.space/v1
-        description: Card-entry host (CDE), shared by live and sandbox; the ticket carries the environment. Dev - https://dev-cards.arcpay.space:30444, debug - https://debug-cards.arcpay.space:30444.
+        description: Card-entry host (CDE), shared by live and sandbox; the ticket carries the environment. Dev - https://dev-cards.arcpay.space, debug - https://debug-cards.arcpay.space.
     post:
       operationId: cardEntryDisbursementPan
       tags:
