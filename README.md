@@ -55,14 +55,9 @@ and API connections to `https://api.arcpay.space`. If your Content Security
 Policy also governs telemetry, allow connections to your configured Sentry ingest
 host or disable browser telemetry at your application layer.
 
-Card data never goes to the API host. When card data is posted straight from the
-page (for example the customer-transfer session client), the page must also
-allow the card-entry origin in `connect-src`. The host comes from the
-`card_entry_url` in the ticket response: `https://cards.arcpay.space` in
-production, `https://dev-cards.arcpay.space` on dev and
-`https://debug-cards.arcpay.space` on debug. Hosted Fields keep card data
-inside the `https://sdk.arcpay.space` iframe, so the merchant page needs only
-the `frame-src` and API `connect-src` entries above.
+Hosted Fields keep card data inside the `https://sdk.arcpay.space` iframe, so the
+merchant page needs only the `frame-src` and API `connect-src` entries above. You do
+not call the card host yourself and do not set an `Origin` header: the browser does.
 
 Hosted Fields performs a browser settings check against Arc Pay API before
 mounting fields. That check is internal to the SDK; merchants should configure
@@ -70,12 +65,8 @@ CSP for the public origins above, not call the settings endpoint directly.
 Client-side validation can reject a card before any request with the local
 codes `invalid_card_number`, `invalid_cvv`, `invalid_expiry` and `card_expired`
 (expiry month already past); these are raised by the SDK, not returned by the API.
-Tokenization is two requests from `https://sdk.arcpay.space`: a ticket request to the
-public API (`POST /payments/{id}/card-entry-ticket`, no card data, with the
-publishable key in `X-Api-Key` and the `X-Arc-Pay-API-Version` header), then the
-card itself straight to the card-entry endpoint named in the ticket response
-(`X-Card-Entry-Ticket` and `Content-Type` headers only). Card data never reaches
-the public API host or the merchant page.
+The iframe sends the card to Arc Pay itself. Your page receives only the result of
+`elements.tokenize()`; card data never reaches the merchant page or the public API host.
 
 Hosted Fields formats buyer input inside the secure iframe: card numbers are
 grouped with spaces and expiry dates are displayed as `MM/YY`. The tokenization
@@ -620,7 +611,7 @@ lost; executing again with a new idempotency key answers `409 invalid_state`.
 Card payments use only `bank_card`; provider card routes are routes of `bank_card`, not separate methods. When `listAvailablePaymentMethods()` returns a `card_entry` for `bank_card` (for example EUR, payer country `AZ`), tokenize the card with Hosted Fields, then call `executePayment()` with `card_token_id` and the buyer fields listed in `card_entry.required_buyer_fields` (`customer_name`, `customer_phone`, `billing`; `customer_email` goes on the payment). Never send `wallet_interaction`. The result is `captured`, `declined` or `pending` with `redirect_url` for 3-D Secure. In the browser, `confirmPayment()` can run it for you: pass `cardTokenId` and the buyer fields (`customerName`, `customerPhone`, `billing`, `payerCountry`; each is sent only when set), and `followRedirect: true` to send the browser to `redirect_url` (see [Provider pages with confirmPayment](#provider-pages-with-confirmpayment)). Missing token: `missing_card_token_id`; missing buyer field: `payment_missing_buyer_field`. Read `capabilities` first: a provider card route usually reports `refund: "none"` and `two_stage: "none"`.
 
 1. Backend: `createPayment` with `payment_method: "bank_card"`, `currency: "EUR"`, `payer_country: "AZ"`, `customer_email`, `capture_mode: "one_stage"` and `success_url` / `fail_url` (the route needs a return address).
-2. Browser: mount Hosted Fields with the publishable key from an allowed origin and call `elements.tokenize(paymentId, idempotencyKey)`. The ticket request is made for you (publishable key plus the page `Origin`); the card goes only to the card-entry host.
+2. Browser: mount Hosted Fields with the publishable key from an allowed origin and call `elements.tokenize(paymentId, idempotencyKey)`. The iframe sends the card to Arc Pay; you get a `cardTokenId`.
 3. Backend: `executePayment` with the token and buyer data; send the buyer's browser to `redirect_url` when the answer is `pending`.
 
 ```ts
@@ -806,50 +797,18 @@ payer country refuses a payment without one with cause `payer_country_required`.
 ### Apple Pay / Google Pay
 
 `apple_pay` and `google_pay` are one public method each (the old `applepay` / `googlepay` codes are
-retired and refused with 422). With a wallet token the payment runs on the `wallet_token` route; without
-one it asks for a provider payment page (`status: "pending"` + `redirect_url`) and is refused with
-`400 wallet_token_required` when the merchant has no such route. Never `card_token_id` or
-`wallet_interaction`. The wallet-token flow:
+retired and refused with 422). There are two ways to accept them:
 
-1. **Ticket (server).** Create the payment with `payment_method: "apple_pay"` or `"google_pay"` and ask
-   for a card-entry ticket (`POST /payments/{id}/card-entry-ticket`, or the hosted-session one). The
-   answer carries `ticket` and a `card_entry_url` that points to `/v1/card-entry/wallet-token`.
-2. **Wallet token (browser).** The payer authorizes in Apple Pay or Google Pay on your page. Pass the
-   token exactly as the wallet returned it to `submitWalletToken`; it goes only to the card-entry host:
+- **Hosted checkout or a payment link.** The Arc Pay page shows the wallet button and handles the
+  token; you write no wallet code.
+- **Provider page.** Call `executePayment()` with `payment_method` only. The answer is
+  `status: "pending"` with `redirect_url`: send the payer there. Without such a route the API answers
+  `400 wallet_token_required`.
 
-   ```ts
-   import { submitWalletToken } from "@thavguard/arc-pay";
-
-   // applePayToken: event.payment.token (paymentData); Google Pay: paymentMethodData.tokenizationData.token
-   const { wallet_token_id } = await submitWalletToken(ticket, "apple_pay", applePayToken);
-   // provider is "apple_pay" or "google_pay"; the answer also has card_mask, card_scheme, card_bin, expires_at
-   ```
-
-   `submitWalletToken` refuses any `card_entry_url` that is not the https wallet-token endpoint of an
-   Arc Pay card-entry host (`cardEntryHosts` option for your own host), sends no API key, uses
-   `no-store`, a timeout (default 15 s) and never logs or keeps the token.
-3. **Execute (server).** Send only the opaque id:
-
-   ```ts
-   await client.executePayment(
-     paymentId,
-     { payment_method: "apple_pay", wallet_token_id },
-     { idempotencyKey },
-   );
-   ```
-
-   `wallet_token_id` is optional for these two methods (omit it for the provider payment page; a malformed one is refused) and refused for all others; `card_token_id` and
-   `wallet_interaction` are refused for them. In Go use `WalletTokenExecutePaymentRequest`; the browser
-   call is not part of the Go SDK (a wallet token is never sent from a server), only the
-   `CardEntryWalletTokenRequest` / `CardEntryWalletTokenResponse` types and error codes are.
-
-The token is single-use and lives a few minutes (`expires_in`). Errors: `wallet_token_invalid` (400),
-`wallet_token_expired` and `ticket_already_used` (409; get a new ticket and a new authorization),
-`wallet_not_configured` (503). Keys and certificates (Apple merchant identity and domain
-verification, Google Pay merchant id and decryption key) are configured by the merchant for their
-own account; without them these methods answer `wallet_not_configured` and are not offered.
-`ExecutePaymentRequest` now includes `WalletTokenExecutePaymentRequest`, so a `switch` over the union
-should handle `wallet_token_id` next to `card_token_id`.
+You cannot embed an Apple Pay or Google Pay button in your own page: Arc Pay accepts a wallet token
+only from its own pages. `submitWalletToken` and `wallet_token_id` exist for those pages; a call from
+a merchant page is refused with `401 ticket_invalid`. Never send `card_token_id` or
+`wallet_interaction` for these two methods.
 
 ### Payment mode and bank pages
 
@@ -887,9 +846,6 @@ Branch on `code`, never on the message. Every one is an `ArcPayError` from the s
 | 409 | `refund_not_supported` | the method cannot be refunded through the API | refund outside the API with the provider |
 | 409 | `payment_void_not_supported` | the payment is not an authorized card hold | for a pending payment use `cancelPayment` |
 | 409 | `partial_refund_not_supported`, `partial_capture_not_supported`, `payment_already_captured` | see above | |
-| 400 | `wallet_token_invalid` | Apple Pay / Google Pay: the token cannot be verified or decrypted | authorize again in the wallet; do not retry the same token |
-| 409 | `wallet_token_expired` | the wallet token expired or was already used (also `ticket_already_used` for a ticket used with another token) | request a new ticket and a new wallet authorization |
-| 503 | `wallet_not_configured` | the merchant has no wallet keys for this provider | configure Apple Pay / Google Pay for the merchant; not retryable |
 
 ### Go: payout card entry host
 
