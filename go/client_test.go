@@ -3,6 +3,7 @@ package arcpay
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -825,6 +826,36 @@ func TestWalletInteractionCarriesPaymentMethodData(t *testing.T) {
 	}
 	if decoded.WalletInteraction.PaymentMethodData["phone_number"] != "+233000000000" {
 		t.Fatalf("payment_method_data missing from request: %s", body)
+	}
+}
+
+// wallet_interaction is optional: the server decides whether the method's route needs it.
+// A zero WalletInteraction is not sent, empty fields are not sent, and only a sent
+// provider that differs from payment_method is refused locally.
+func TestWalletExecuteWalletInteractionIsOptional(t *testing.T) {
+	client, requests := recordingClient(t, http.StatusOK, `{"payment_id":"pay_1","status":"pending"}`)
+	key := IdempotencyOptions{IdempotencyKey: testIdempotencyKey}
+	ctx := context.Background()
+	if _, err := client.ExecutePayment(ctx, "pay_1", WalletExecutePaymentRequest{PaymentMethod: PaymentMethod("airtel_gh")}, key); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.ExecutePayment(ctx, "pay_1", WalletExecutePaymentRequest{PaymentMethod: SBP, WalletInteraction: WalletInteraction{Action: "qr"}}, key); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := (*requests)[0].body, `{"payment_method":"airtel_gh"}`; got != want {
+		t.Fatalf("body = %s, want %s", got, want)
+	}
+	if got, want := (*requests)[1].body, `{"payment_method":"sbp","wallet_interaction":{"action":"qr"}}`; got != want {
+		t.Fatalf("body = %s, want %s", got, want)
+	}
+
+	_, err := client.ExecutePayment(ctx, "pay_1", WalletExecutePaymentRequest{PaymentMethod: SBP, WalletInteraction: WalletInteraction{Provider: SberPay}}, key)
+	var apiErr *Error
+	if !errors.As(err, &apiErr) || apiErr.Code != "invalid_request" {
+		t.Fatalf("mismatched provider: err = %v, want invalid_request", err)
+	}
+	if len(*requests) != 2 {
+		t.Fatalf("mismatched provider was sent: %d requests", len(*requests))
 	}
 }
 

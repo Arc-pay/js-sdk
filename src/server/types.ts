@@ -414,10 +414,17 @@ export interface Refund {
 export type WalletInteractionAction = "redirect" | "deeplink" | "qr" | "sdk" | "phone_push";
 export type WalletInteractionSurface = "merchant_web" | "merchant_app" | "native_app";
 
+/**
+ * Optional for `executePayment()`: whether a route needs one is the server's decision. An absent
+ * field takes the server default (`provider` = `payment_method`, `surface: "merchant_web"`,
+ * `action: "redirect"`); a sent `provider` must match `payment_method`. A provider wallet method
+ * whose route needs a merchant choice is refused with `invalid_request` when the object or a field
+ * it needs is missing.
+ */
 export interface WalletInteraction {
-  provider: PaymentMethod;
-  surface: WalletInteractionSurface;
-  action: WalletInteractionAction;
+  provider?: PaymentMethod;
+  surface?: WalletInteractionSurface;
+  action?: WalletInteractionAction;
   back_url?: string;
   app_deep_link?: string;
   phone?: string;
@@ -512,7 +519,8 @@ export interface CardExecutePaymentRequest {
 /** Wallet or APM execution (`sbp`, `sberpay`, provider methods such as `airtel_gh`). */
 export interface WalletExecutePaymentRequest {
   payment_method: Exclude<PaymentMethod, "bank_card">;
-  wallet_interaction: WalletInteraction;
+  /** Optional: omit it when the method's route needs no merchant choice (see {@link WalletInteraction}). */
+  wallet_interaction?: WalletInteraction;
   /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
   payer_country?: string;
   card_token_id?: never;

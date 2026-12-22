@@ -672,8 +672,13 @@ A bank-transfer method that takes `payer_input` answers `pending` with `wallet_a
 
 The values are personal data: do not log them. Arc Pay checks them against the method's rules and does not echo them back (`payment_method_input_invalid`).
 
-Wallet and APM methods (`sbp`, `airtel_gh`, ...) keep `wallet_interaction`
-(`WalletExecutePaymentRequest`). `payer_country` is optional on `createPayment`
+Wallet and APM methods (`sbp`, `airtel_gh`, ...) use `WalletExecutePaymentRequest`.
+Its `wallet_interaction` and every field in it are optional: the SDK sends only what you
+set, and the server decides whether the method's route needs a merchant choice. An absent
+field takes the server default (`provider` = `payment_method`, `surface: "merchant_web"`,
+`action: "redirect"`); a route that needs one (for example `phone_push` with
+`payment_method_data`) refuses a request without it with `invalid_request`. A `provider`
+that is sent must equal `payment_method`. `payer_country` is optional on `createPayment`
 and `executePayment`; an execute value replaces the payment's own.
 
 ### Route capabilities
@@ -930,6 +935,17 @@ request per value.
 `CreateLinkRequest.items` fields are now optional and `vat_rate` is any integer
 percent; `trial_items` is available on links. `CreatePaymentRequest` gains
 `split_execution_mode`, `split_template_id` and `split_rules`.
+
+### Upgrading: optional wallet_interaction
+
+`WalletExecutePaymentRequest.wallet_interaction` and the `provider`, `surface` and
+`action` fields of `WalletInteraction` are optional, as in the API; the SDK no longer
+refuses a wallet execute without them and leaves that decision to the server.
+`ConfirmWalletPaymentOptions.walletInteraction` is optional too. Code that reads
+`request.wallet_interaction.action` from a request now gets `string | undefined`. In
+Go, `WalletExecutePaymentRequest.WalletInteraction` keeps its type: a zero value is not
+sent (`omitzero`), and empty `Provider`, `Surface` and `Action` are omitted instead of
+being sent as `""`.
 
 ### Upgrading to 0.4.0: payment_mode removed
 
