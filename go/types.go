@@ -419,10 +419,15 @@ type CardBrowserInfo struct {
 	WindowSize            string `json:"window_size,omitempty"`
 }
 
+// WalletInteraction is the merchant's choice for a wallet/APM execution. Every field is
+// optional: an empty one is not sent and the server applies its default (Provider =
+// payment_method, Surface "merchant_web", Action "redirect"); a sent Provider must match
+// payment_method. A provider wallet method whose route needs a merchant choice is refused
+// by the server with invalid_request when the field it needs is missing.
 type WalletInteraction struct {
-	Provider    PaymentMethod `json:"provider"`
-	Surface     string        `json:"surface"`
-	Action      string        `json:"action"`
+	Provider    PaymentMethod `json:"provider,omitempty"`
+	Surface     string        `json:"surface,omitempty"`
+	Action      string        `json:"action,omitempty"`
 	BackURL     string        `json:"back_url,omitempty"`
 	AppDeepLink string        `json:"app_deep_link,omitempty"`
 	Phone       string        `json:"phone,omitempty"`
@@ -511,9 +516,12 @@ func (r BankCardRouteExecutePaymentRequest) MarshalJSON() ([]byte, error) {
 	}{PaymentMethod: BankCard, plain: plain(r)})
 }
 
+// WalletExecutePaymentRequest executes a wallet or APM method. WalletInteraction is
+// optional: a zero value is not sent, and whether the method's route needs one is the
+// server's decision (invalid_request names it).
 type WalletExecutePaymentRequest struct {
 	PaymentMethod     PaymentMethod     `json:"payment_method"`
-	WalletInteraction WalletInteraction `json:"wallet_interaction"`
+	WalletInteraction WalletInteraction `json:"wallet_interaction,omitzero"`
 	// PayerCountry replaces the payment's own payer country (upper-case ISO alpha-2).
 	PayerCountry string `json:"payer_country,omitempty"`
 }

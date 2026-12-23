@@ -66,9 +66,11 @@ const noWalletOnBankCard: BankCardRouteExecutePaymentRequest = {
 // @ts-expect-error The tokenless variant is bank_card only.
 const tokenlessOther: BankCardRouteExecutePaymentRequest = { payment_method: "pix" };
 
-// The request narrows on wallet_interaction.
+// The request narrows on wallet_interaction; its fields are optional (server defaults).
 const describe = (request: ExecutePaymentRequest): string =>
-  request.wallet_interaction ? request.wallet_interaction.action : (request.card_token_id ?? request.wallet_token_id ?? "");
+  request.wallet_interaction
+    ? (request.wallet_interaction.action ?? "redirect")
+    : (request.card_token_id ?? request.wallet_token_id ?? "");
 
 const cardWithWallet: ExecutePaymentRequest = {
   payment_method: "bank_card",
@@ -77,8 +79,12 @@ const cardWithWallet: ExecutePaymentRequest = {
   wallet_interaction: { provider: "bank_card", surface: "merchant_web", action: "redirect" },
 };
 
-// @ts-expect-error Neither card data nor wallet_interaction.
-const neither: ExecutePaymentRequest = { payment_method: "bank_card" };
+// wallet_interaction is optional: whether the route needs a merchant choice is the server's decision.
+const walletWithoutInteraction: WalletExecutePaymentRequest = { payment_method: "airtel_gh" };
+const walletWithPartialInteraction: WalletExecutePaymentRequest = {
+  payment_method: "sbp",
+  wallet_interaction: { action: "qr" },
+};
 
 const walletWithBilling: WalletExecutePaymentRequest = {
   payment_method: "airtel_gh",
@@ -136,7 +142,8 @@ void [
   sbp,
   describe,
   cardWithWallet,
-  neither,
+  walletWithoutInteraction,
+  walletWithPartialInteraction,
   tokenlessBankCard,
   bankCardWithToken,
   tokenlessAccepted,

@@ -384,6 +384,12 @@ describe("3DS next action helpers", () => {
     });
   });
 
+  it("executes a wallet payment without walletInteraction when none is given", async () => {
+    const executePayment = vi.fn(async () => ({ payment_id: "pay_w", status: "failed" as const }));
+    await confirmWalletPayment({ paymentId: "pay_w", paymentMethod: "airtel_gh", executePayment });
+    expect(executePayment).toHaveBeenCalledWith({ payment_method: "airtel_gh" });
+  });
+
   it("treats failed SBP execute responses as terminal wallet results", async () => {
     const result = await confirmWalletPayment({
       paymentId: "pay_sbp_failed",

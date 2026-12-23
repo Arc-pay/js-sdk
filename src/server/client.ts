@@ -326,24 +326,12 @@ const normalizeExecutePaymentRequest = (body: ExecutePaymentInput): ExecutePayme
       retryable: false,
     });
   }
-  if (!isCard) {
-    if (!wallet.wallet_interaction) {
-      throw new ArcPayError({
-        type: "validation_error",
-        code: "invalid_request",
-        message:
-          "wallet_interaction is required for wallet executePayment; card methods take card_token_id",
-        retryable: false,
-      });
-    }
-    if (wallet.wallet_interaction.provider !== wallet.payment_method) {
-      throw new ArcPayError({
-        type: "validation_error",
-        code: "invalid_request",
-        message: "wallet_interaction.provider must match payment_method",
-        retryable: false,
-      });
-    }
+  // wallet_interaction is optional: whether the method's route needs one is the server's
+  // decision (`invalid_request` names it). Only what is sent is checked: a sent provider must
+  // match payment_method (the server enforces the same), an omitted one takes payment_method.
+  const provider = isCard ? undefined : wallet.wallet_interaction?.provider;
+  if (provider !== undefined && provider !== wallet.payment_method) {
+    throw invalidRequest("wallet_interaction.provider must match payment_method", "wallet_interaction.provider");
   }
   return body;
 };

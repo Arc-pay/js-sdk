@@ -431,7 +431,9 @@ func validateExecutePaymentRequest(body ExecutePaymentRequest) error {
 		if request.PaymentMethod == BankCard {
 			return &Error{Type: ValidationError, Code: "invalid_request", Message: "WalletExecutePaymentRequest cannot use payment_method=bank_card", Retryable: false}
 		}
-		if request.WalletInteraction.Provider != request.PaymentMethod {
+		// WalletInteraction is optional (the server decides whether the route needs it); a
+		// sent provider must match payment_method, as on the server.
+		if request.WalletInteraction.Provider != "" && request.WalletInteraction.Provider != request.PaymentMethod {
 			return &Error{Type: ValidationError, Code: "invalid_request", Message: "wallet_interaction.provider must match payment_method", Retryable: false}
 		}
 	default:

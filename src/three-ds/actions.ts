@@ -154,7 +154,8 @@ export interface WalletNextAction {
 export interface ConfirmWalletPaymentOptions {
   paymentId: string;
   paymentMethod: Exclude<PaymentMethod, "bank_card">;
-  walletInteraction: WalletInteraction;
+  /** Optional: omit it when the method's route needs no merchant choice. */
+  walletInteraction?: WalletInteraction;
   executePayment: (request: ExecutePaymentRequest) => Promise<ExecutePaymentResponse>;
   waitForPaymentTerminal?: (
     request: WaitForPaymentTerminalRequest,
@@ -685,15 +686,17 @@ export const confirmPayment = async (
 export const confirmWalletPayment = async (
   options: ConfirmWalletPaymentOptions,
 ): Promise<ConfirmWalletPaymentResult> => {
-  if (options.walletInteraction.provider !== options.paymentMethod) {
+  const provider = options.walletInteraction?.provider;
+  if (provider !== undefined && provider !== options.paymentMethod) {
     throw new Error("walletInteraction.provider must match paymentMethod");
   }
 
   const terminalStatuses = options.terminalStatuses ?? DEFAULT_TERMINAL_STATUSES;
-  const response = await options.executePayment({
-    payment_method: options.paymentMethod,
-    wallet_interaction: options.walletInteraction,
-  });
+  const response = await options.executePayment(
+    options.walletInteraction === undefined
+      ? { payment_method: options.paymentMethod }
+      : { payment_method: options.paymentMethod, wallet_interaction: options.walletInteraction },
+  );
   const walletAction = normalizeWalletAction(response.wallet_action);
   if (walletAction) {
     return {

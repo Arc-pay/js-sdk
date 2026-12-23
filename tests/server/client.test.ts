@@ -1511,19 +1511,36 @@ describe("server ArcPayClient", () => {
     expect(sent).not.toHaveProperty("wallet_interaction");
   });
 
-  it("asks a non-card method without card_token_id for wallet_interaction", async () => {
+  it("leaves wallet_interaction to the server: sends a wallet execute without it or with a partial one", async () => {
+    fetchMock.mockImplementation(async () =>
+      ok({ payment_id: "pay_gh_1", status: "pending", wallet_action: { provider: "airtel_gh", action: "redirect" } }),
+    );
     const client = new ArcPayClient({
       secretKey: "sk_test_x",
       fetch: fetchMock as unknown as typeof fetch,
     });
 
-    await expect(
-      client.executePayment(
-        "pay_gh_1",
-        { payment_method: "airtel_gh" } as never,
-        { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
-      ),
-    ).rejects.toMatchObject({ code: "invalid_request" });
+    await client.executePayment(
+      "pay_gh_1",
+      { payment_method: "airtel_gh" },
+      { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
+    );
+    await client.executePayment(
+      "pay_sbp_1",
+      { payment_method: "sbp", wallet_interaction: { action: "qr" } },
+      { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
+    );
+    const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as { body: string }).body));
+    expect(bodies[0]).toEqual({ payment_method: "airtel_gh" });
+    expect(bodies[1]).toEqual({ payment_method: "sbp", wallet_interaction: { action: "qr" } });
+  });
+
+  it("rejects an empty card_token_id", async () => {
+    const client = new ArcPayClient({
+      secretKey: "sk_test_x",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
     await expect(
       client.executePayment(
         "pay_az_1",
