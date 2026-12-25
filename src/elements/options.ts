@@ -10,8 +10,22 @@ import { validationError } from "../core/errors";
 
 /** Languages of the secure fields; the same set as the hosted checkout. */
 const FIELD_LOCALES = [
-  "ru", "en", "kk", "uz", "az", "ky", "tg", "hy",
-  "ka", "tr", "es", "pt", "de", "fr", "zh", "ar",
+  "ru",
+  "en",
+  "kk",
+  "uz",
+  "az",
+  "ky",
+  "tg",
+  "hy",
+  "ka",
+  "tr",
+  "es",
+  "pt",
+  "de",
+  "fr",
+  "zh",
+  "ar",
 ] as const;
 
 export type HostedFieldsLocale = "auto" | (typeof FIELD_LOCALES)[number];
@@ -72,7 +86,7 @@ export interface HostedFieldsRuntimeOptions {
   autoAdvance?: boolean;
 }
 
-export const RUNTIME_OPTION_KEYS = [
+const RUNTIME_OPTION_KEYS = [
   "locale",
   "texts",
   "layout",
@@ -175,7 +189,11 @@ export const sanitizeRuntimeOptions = (
     const primary = /^([a-z]{2})(-[a-z\d]+)*$/.exec(lower)?.[1];
     const base = lower === "auto" ? lower : FIELD_LOCALES.find((code) => code === primary);
     if (base) out.locale = base as HostedFieldsLocale;
-    else if (strict) fail("invalid_hosted_fields_option", `locale must be "auto" or one of ${FIELD_LOCALES.join(", ")}`);
+    else if (strict)
+      fail(
+        "invalid_hosted_fields_option",
+        `locale must be "auto" or one of ${FIELD_LOCALES.join(", ")}`,
+      );
   }
 
   if (input.texts !== undefined) {
@@ -206,7 +224,14 @@ export const sanitizeRuntimeOptions = (
   const layout = sanitizeLayout(input.layout, strict);
   if (layout) out.layout = layout;
 
-  for (const key of ["disabled", "readOnly", "autofocus", "showBrandIcon", "maskCvv", "autoAdvance"] as const) {
+  for (const key of [
+    "disabled",
+    "readOnly",
+    "autofocus",
+    "showBrandIcon",
+    "maskCvv",
+    "autoAdvance",
+  ] as const) {
     const flag = input[key];
     if (flag === undefined) continue;
     if (typeof flag === "boolean") out[key] = flag;

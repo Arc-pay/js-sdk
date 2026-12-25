@@ -11,7 +11,7 @@ export type CustomerTransferStatus =
   | "outcome_unknown"
   | "returned";
 /** Hosted session lifecycle state. Unknown future values remain assignable. */
-export type CustomerTransferSessionStatus =
+type CustomerTransferSessionStatus =
   | "created"
   | "destination_attached"
   | "submitted"
@@ -24,19 +24,10 @@ export type CustomerTransferSessionStatus =
   | "canceled"
   | "failed"
   | (string & {});
-export type CustomerTransferSessionOtpStatus =
-  | "not_required"
-  | "pending"
-  | "verified"
-  | "locked"
-  | (string & {});
-export type CustomerTransferSessionReservationStatus =
-  | "pending"
-  | "reserved"
-  | "consumed"
-  | "released"
-  | "failed"
-  | (string & {});
+type CustomerTransferSessionOtpStatus =
+  "not_required" | "pending" | "verified" | "locked" | (string & {});
+type CustomerTransferSessionReservationStatus =
+  "pending" | "reserved" | "consumed" | "released" | "failed" | (string & {});
 export type CustomerTransferEnvironment = "sandbox" | "live";
 export interface CreateCustomerTransferSessionRequest {
   amount: number;

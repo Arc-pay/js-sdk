@@ -16,12 +16,6 @@ export interface HostedFieldHelp {
   brand?: string;
 }
 
-export interface HostedFieldError {
-  code: string;
-  reason: string;
-  retryable: boolean;
-}
-
 // Parent → iframe
 export type ParentToIframe =
   | { type: "arcpay:hello"; origin: string; publishableKey: string; channelId: string }
@@ -327,7 +321,10 @@ export const postToIframe = (
     throw validationError("wildcard_origin_forbidden", "postToIframe: targetOrigin cannot be '*'");
   }
   if (!iframe.contentWindow) {
-    throw validationError("iframe_not_loaded", "postToIframe: iframe.contentWindow is null (iframe not mounted)");
+    throw validationError(
+      "iframe_not_loaded",
+      "postToIframe: iframe.contentWindow is null (iframe not mounted)",
+    );
   }
   if (transfer && transfer.length > 0) {
     iframe.contentWindow.postMessage(message, targetOrigin, transfer);

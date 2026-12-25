@@ -8,7 +8,7 @@ interface ClientConfig {
   publishableKey?: string;
 }
 
-export interface RequestOptions {
+interface RequestOptions {
   idempotencyKey?: string;
   signal?: AbortSignal;
 }
