@@ -11,4 +11,4 @@ const fromKnown: Currency = known;
 // @ts-expect-error A currency code is a string, never a number.
 const numeric: Currency = 392;
 
-void [rouble, yen, dinar, rupiah, fromKnown, numeric];
+export { rouble, yen, dinar, rupiah, fromKnown, numeric };

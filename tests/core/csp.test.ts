@@ -34,6 +34,6 @@ describe("csp", () => {
 
   it("throws when connect-src present but api host missing", () => {
     setMetaCsp("default-src 'self'; connect-src 'self'");
-    expect(() => verifyCspAllowsApiBase("https://api.arcpay.space")).toThrowError(ArcPayError);
+    expect(() => verifyCspAllowsApiBase("https://api.arcpay.space")).toThrow(ArcPayError);
   });
 });

@@ -40,7 +40,7 @@ describe("submitWalletToken", () => {
     fetchMock.mockImplementation(async () => json(RESPONSE, 200));
     const out = await submitWalletToken(ticket, "apple_pay", TOKEN);
     expect(out).toEqual(RESPONSE);
-    const [url, init] = fetchMock.mock.calls[0]!;
+    const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(URL_OK);
     expect(init.method).toBe("POST");
     expect(init.headers["X-Card-Entry-Ticket"]).toBe("tkt_secret");
@@ -55,7 +55,7 @@ describe("submitWalletToken", () => {
   it("accepts a Google Pay token as a JSON string", async () => {
     fetchMock.mockImplementation(async () => json(RESPONSE, 200));
     await submitWalletToken(ticket, "google_pay", JSON.stringify(TOKEN));
-    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
       provider: "google_pay",
       token: JSON.stringify(TOKEN),
     });
@@ -129,8 +129,11 @@ describe("submitWalletToken", () => {
   it("reports a timeout as a non-retryable api_error", async () => {
     fetchMock.mockImplementation(
       (_url: string, init: RequestInit) =>
-        new Promise((_resolve, reject) => {
-          init.signal!.addEventListener("abort", () => reject(init.signal!.reason));
+        new Promise<void>((resolve) => {
+          init.signal!.addEventListener("abort", () => resolve());
+        }).then(() => {
+          init.signal!.throwIfAborted();
+          throw new Error("the request was not aborted");
         }),
     );
     const err = await fail(submitWalletToken(ticket, "apple_pay", TOKEN, { timeoutMs: 5 }));

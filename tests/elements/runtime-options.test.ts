@@ -6,6 +6,8 @@ import { parseIncoming } from "../../src/elements/postmessage";
 import { sanitizeRuntimeOptions } from "../../src/elements/options";
 import { buildStyleFromAppearance, sanitizeStyle } from "../../src/elements/style";
 
+type PostMessage = (message: Record<string, unknown>, ...rest: unknown[]) => void;
+
 const IFRAME_ORIGIN = "https://sdk.arcpay.space";
 const CHANNEL_ID = "channel-runtime-options";
 const ctx: ElementContext = {
@@ -15,7 +17,7 @@ const ctx: ElementContext = {
 };
 
 function mockWindow(iframe: HTMLIFrameElement) {
-  const mock = { postMessage: vi.fn() };
+  const mock = { postMessage: vi.fn<PostMessage>() };
   Object.defineProperty(iframe, "contentWindow", { configurable: true, get: () => mock });
   return mock;
 }
@@ -29,7 +31,7 @@ function fromIframe(data: Record<string, unknown>, source: object, channelId = C
   window.dispatchEvent(event);
 }
 
-const sentOfType = (mock: { postMessage: ReturnType<typeof vi.fn> }, type: string) =>
+const sentOfType = (mock: { postMessage: ReturnType<typeof vi.fn<PostMessage>> }, type: string) =>
   mock.postMessage.mock.calls.map((call) => call[0]).filter((m) => m.type === type);
 
 describe("sanitizeRuntimeOptions", () => {
@@ -348,7 +350,7 @@ describe("Elements factory options", () => {
     const seen: string[] = [];
     els.on("tokenizing", (event) => seen.push(event.type));
     els.on("tokenizeerror", (event) => {
-      if (event.type === "tokenizeerror") seen.push(`${event.type}:${event.error.code}`);
+      if (event.type === "tokenizeerror") seen.push(`${event.type}:${String(event.error.code)}`);
     });
     const attempt = els.tokenize("pay_1", "idem_1", { timeoutMs: 5000 });
     fromIframe(

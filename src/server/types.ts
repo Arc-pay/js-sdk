@@ -770,11 +770,11 @@ export interface AvailablePaymentMethod {
    */
   supported_currencies?: Currency[];
   /** Payer-country coverage per supported currency. */
-  currency_coverage?: Array<{
+  currency_coverage?: {
     currency: Currency;
     supported_countries: string[];
     any_country: boolean;
-  }>;
+  }[];
   /**
    * Payer countries (ISO 3166-1 alpha-2, upper case, sorted) served by the country-restricted
    * routes of this method. Read it together with `any_country`.

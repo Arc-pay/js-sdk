@@ -7,6 +7,7 @@ import {
   fetchMock,
   useServerRuntime,
 } from "./client-harness";
+import { requestBody } from "../fetch-mock";
 
 describe("server ArcPayClient", () => {
   useServerRuntime();
@@ -175,7 +176,7 @@ describe("server ArcPayClient", () => {
       { idempotencyKey: CAPTURE_IDEMPOTENCY_KEY },
     );
 
-    const [, init] = fetchMock.mock.calls[0]!;
+    const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init.body as string)).toMatchObject({
       billing_config: {
         trial_price: 0,
@@ -207,7 +208,7 @@ describe("server ArcPayClient", () => {
       { idempotencyKey: IDEMPOTENCY_KEY },
     );
 
-    const [, init] = fetchMock.mock.calls[0]!;
+    const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init.body as string)).toMatchObject({ amount: 0 });
   });
 
@@ -260,7 +261,7 @@ describe("server ArcPayClient", () => {
       { idempotencyKey: IDEMPOTENCY_KEY },
     );
 
-    const [, init] = fetchMock.mock.calls[0]!;
-    expect(JSON.parse(init.body as string).fiscal_items).toEqual(fiscalItems);
+    const [, init] = fetchMock.mock.calls[0];
+    expect(requestBody(init)).toHaveProperty("fiscal_items", fiscalItems);
   });
 });

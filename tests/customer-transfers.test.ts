@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { CustomerTransferSession } from "../src/server/customer-transfers";
 import { createCustomerTransferSessionClient } from "../src/customer-transfers/index";
+import { createFetchMock, requestBody } from "./fetch-mock";
 
 afterEach(() => vi.unstubAllGlobals());
 const jsonResponse = (body: unknown, status = 200) =>
@@ -10,8 +11,7 @@ const jsonResponse = (body: unknown, status = 200) =>
   });
 const CARD_ENTRY = "https://cards.example.test/v1/card-entry/transfer-pan";
 const transferFetch = () =>
-  vi
-    .fn()
+  createFetchMock()
     .mockResolvedValueOnce(
       jsonResponse({ ticket: "tkt", card_entry_url: CARD_ENTRY, expires_at: "2030-01-01T00:00:00Z" }),
     )
@@ -26,22 +26,22 @@ it("sends the PAN only to card-entry and attaches the token without merchant cre
     pan: "4532015112830366",
     recipient_email: "recipient@example.test",
   });
-  const [ticketUrl, ticketRequest] = fetchSpy.mock.calls[0]!;
+  const [ticketUrl, ticketRequest] = fetchSpy.mock.calls[0];
   expect(ticketUrl).toBe(
     "https://dev-api.arcpay.space/v1/customer-transfer-sessions/session/card-entry-ticket",
   );
-  expect(JSON.parse(ticketRequest.body)).toEqual({});
+  expect(requestBody(ticketRequest)).toEqual({});
 
-  const [cardUrl, cardRequest] = fetchSpy.mock.calls[1]!;
+  const [cardUrl, cardRequest] = fetchSpy.mock.calls[1];
   expect(cardUrl).toBe(CARD_ENTRY);
-  expect(JSON.parse(cardRequest.body)).toEqual({ pan: "4532015112830366" });
+  expect(requestBody(cardRequest)).toEqual({ pan: "4532015112830366" });
   expect(cardRequest.headers).toMatchObject({ "X-Card-Entry-Ticket": "tkt" });
   expect(cardRequest.headers).not.toHaveProperty("Authorization");
 
-  const [attachUrl, attachRequest] = fetchSpy.mock.calls[2]!;
+  const [attachUrl, attachRequest] = fetchSpy.mock.calls[2];
   expect(attachUrl).toBe("https://dev-api.arcpay.space/v1/customer-transfer-sessions/session/card");
   expect(attachRequest.headers).not.toHaveProperty("Authorization");
-  const payload = JSON.parse(attachRequest.body);
+  const payload = requestBody(attachRequest);
   expect(payload).toEqual({ recipient_email: "recipient@example.test", card_token_id: "token" });
   expect(payload).not.toHaveProperty("pan");
   expect(payload).not.toHaveProperty("cvv");
@@ -65,8 +65,8 @@ it("omits blank optional metadata from the attach step", async () => {
     sender_name: " Merchant LLC ",
     recipient_profile: { first_name: " ", city: " Moscow " },
   });
-  const request = fetchSpy.mock.calls[2]![1];
-  expect(JSON.parse(request.body)).toEqual({
+  const request = fetchSpy.mock.calls[2][1];
+  expect(requestBody(request)).toEqual({
     card_token_id: "token",
     sender_name: "Merchant LLC",
     recipient_profile: { city: "Moscow" },

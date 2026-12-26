@@ -1,5 +1,5 @@
 import type { StyleSubset } from "./postmessage";
-import { validationError } from "../core/errors";
+import { validationError, describeInput } from "../core/errors";
 
 export type HostedFieldsTheme = "none" | "arcpay" | "arcpay-dark";
 
@@ -188,13 +188,13 @@ const setIfPresent = (
   if (value !== undefined) block[key] = value;
 };
 
-const assertKnownTheme = (theme: HostedFieldsTheme | undefined): void => {
+const assertKnownTheme = (theme: unknown): void => {
   if (theme === undefined || theme === "none" || theme === "arcpay" || theme === "arcpay-dark") {
     return;
   }
   throw validationError(
     "invalid_hosted_fields_theme",
-    `Unsupported Hosted Fields appearance theme: ${String(theme)}`,
+    `Unsupported Hosted Fields appearance theme: ${describeInput(theme)}`,
   );
 };
 
@@ -232,29 +232,28 @@ export const sanitizeStyle = (style: StyleSubset): StyleSubset => {
   return result;
 };
 
-const VARIABLE_PROPERTIES: ReadonlyArray<readonly [keyof HostedFieldsAppearanceVariables, string]> =
-  [
-    ["fontFamily", "font-family"],
-    ["fontSize", "font-size"],
-    ["fontWeight", "font-weight"],
-    ["fontStyle", "font-style"],
-    ["fontVariantNumeric", "font-variant-numeric"],
-    ["fontFeatureSettings", "font-feature-settings"],
-    ["lineHeight", "line-height"],
-    ["letterSpacing", "letter-spacing"],
-    ["textAlign", "text-align"],
-    ["colorText", "color"],
-    ["colorPlaceholder", "--arcpay-placeholder-color"],
-    ["colorBackground", "background-color"],
-    ["caretColor", "caret-color"],
-    ["border", "border"],
-    ["borderColor", "border-color"],
-    ["borderRadius", "border-radius"],
-    ["boxShadow", "box-shadow"],
-    ["height", "height"],
-    ["padding", "padding"],
-    ["outline", "outline"],
-  ];
+const VARIABLE_PROPERTIES: readonly (readonly [keyof HostedFieldsAppearanceVariables, string])[] = [
+  ["fontFamily", "font-family"],
+  ["fontSize", "font-size"],
+  ["fontWeight", "font-weight"],
+  ["fontStyle", "font-style"],
+  ["fontVariantNumeric", "font-variant-numeric"],
+  ["fontFeatureSettings", "font-feature-settings"],
+  ["lineHeight", "line-height"],
+  ["letterSpacing", "letter-spacing"],
+  ["textAlign", "text-align"],
+  ["colorText", "color"],
+  ["colorPlaceholder", "--arcpay-placeholder-color"],
+  ["colorBackground", "background-color"],
+  ["caretColor", "caret-color"],
+  ["border", "border"],
+  ["borderColor", "border-color"],
+  ["borderRadius", "border-radius"],
+  ["boxShadow", "box-shadow"],
+  ["height", "height"],
+  ["padding", "padding"],
+  ["outline", "outline"],
+];
 
 /** The blocks the appearance variables produce, before theme and rules are merged in. */
 const styleFromVariables = (appearance?: HostedFieldsAppearance): StyleSubset => {
@@ -268,7 +267,7 @@ const styleFromVariables = (appearance?: HostedFieldsAppearance): StyleSubset =>
 
   if (
     variables.colorText !== undefined &&
-    appearance?.theme !== undefined &&
+    appearance.theme !== undefined &&
     appearance.theme !== "none"
   ) {
     variableStyle.focus = { color: variables.colorText };

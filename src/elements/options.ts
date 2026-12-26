@@ -1,4 +1,4 @@
-import { validationError } from "../core/errors";
+import { validationError, describeInput } from "../core/errors";
 
 /**
  * Runtime options of a Hosted Field. They travel from the merchant page to the
@@ -174,10 +174,10 @@ const sanitizeLayout = (value: unknown, strict: boolean): HostedFieldsLayout | u
 
 const sanitizeLocale = (locale: unknown, strict: boolean): HostedFieldsLocale | undefined => {
   if (locale === undefined) return undefined;
-  const lower = String(locale).toLowerCase();
+  const lower = describeInput(locale).toLowerCase();
   const primary = /^([a-z]{2})(-[a-z\d]+)*$/.exec(lower)?.[1];
   const base = lower === "auto" ? lower : FIELD_LOCALES.find((code) => code === primary);
-  if (base) return base as HostedFieldsLocale;
+  if (base) return base;
   if (strict)
     fail(
       "invalid_hosted_fields_option",

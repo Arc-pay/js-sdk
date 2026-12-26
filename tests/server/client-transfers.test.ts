@@ -7,6 +7,7 @@ import {
   fetchMock,
   useServerRuntime,
 } from "./client-harness";
+import { requestBody } from "../fetch-mock";
 
 describe("server ArcPayClient", () => {
   useServerRuntime();
@@ -50,15 +51,15 @@ describe("server ArcPayClient", () => {
       },
       { idempotencyKey: IDEMPOTENCY_KEY },
     );
-    const [url, request] = fetchMock.mock.calls[0]!;
+    const [url, request] = fetchMock.mock.calls[0];
     expect(url).toBe("https://dev-api.arcpay.space/v1/customer-transfer-sessions");
-    expect(request.headers["Idempotency-Key"]).toBe(IDEMPOTENCY_KEY);
-    const body = JSON.parse(request.body);
+    expect(request.headers).toHaveProperty("Idempotency-Key", IDEMPOTENCY_KEY);
+    const body = requestBody(request);
     expect(body).not.toHaveProperty("purpose_code");
-    expect(body.payer).toEqual({ payer_account: "bank-issued-account" });
-    expect(body.recipient_email).toBe("recipient@example.test");
-    expect(body.recipient_profile).toEqual({ first_name: "Ada" });
-    expect(body.sender_profile).toEqual({ first_name: "Merchant" });
+    expect(body).toHaveProperty("payer", { payer_account: "bank-issued-account" });
+    expect(body).toHaveProperty("recipient_email", "recipient@example.test");
+    expect(body).toHaveProperty("recipient_profile", { first_name: "Ada" });
+    expect(body).toHaveProperty("sender_profile", { first_name: "Merchant" });
     expect(body).not.toHaveProperty("cvv");
   });
 
@@ -80,7 +81,7 @@ describe("server ArcPayClient", () => {
       { idempotencyKey: CUSTOMER_TRANSFER_IDEMPOTENCY_KEY },
     );
 
-    const [url, request] = fetchMock.mock.calls[0]!;
+    const [url, request] = fetchMock.mock.calls[0];
     expect(url).toBe("https://dev-api.arcpay.space/v1/customer-disbursements");
     expect(request.headers["Idempotency-Key"]).toBe(CUSTOMER_TRANSFER_IDEMPOTENCY_KEY);
     expect(JSON.parse(request.body)).not.toHaveProperty("purpose_code");
@@ -103,8 +104,8 @@ describe("server ArcPayClient", () => {
     });
 
     const banks = await client.listCustomerSbpBanks();
-    expect(banks.banks[0]!.member_id).toBe("100000000111");
-    const [bankUrl, bankRequest] = fetchMock.mock.calls[0]!;
+    expect(banks.banks[0].member_id).toBe("100000000111");
+    const [bankUrl, bankRequest] = fetchMock.mock.calls[0];
     expect(bankUrl).toBe("https://dev-api.arcpay.space/v1/customer-disbursements/sbp/banks");
     expect(bankRequest.method).toBe("GET");
 
@@ -119,7 +120,7 @@ describe("server ArcPayClient", () => {
       { idempotencyKey: CUSTOMER_TRANSFER_IDEMPOTENCY_KEY },
     );
     expect(transfer.recipient_pam).toBe("И Иванов");
-    const [url, request] = fetchMock.mock.calls[1]!;
+    const [url, request] = fetchMock.mock.calls[1];
     expect(url).toBe("https://dev-api.arcpay.space/v1/customer-disbursements/sbp");
     expect(request.headers["Idempotency-Key"]).toBe(CUSTOMER_TRANSFER_IDEMPOTENCY_KEY);
     expect(JSON.parse(request.body)).toEqual({
@@ -150,7 +151,7 @@ describe("server ArcPayClient", () => {
     );
 
     expect(canceled.version).toBe(3);
-    const [url, request] = fetchMock.mock.calls[1]!;
+    const [url, request] = fetchMock.mock.calls[1];
     expect(url).toBe("https://dev-api.arcpay.space/v1/customer-disbursements/disb-1/cancel");
     expect(request.headers["Idempotency-Key"]).toBe(CUSTOMER_TRANSFER_IDEMPOTENCY_KEY);
     expect(JSON.parse(request.body)).toEqual({ expected_version: 2, reason: "operator_requested" });

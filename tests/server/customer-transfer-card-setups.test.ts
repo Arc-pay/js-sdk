@@ -58,7 +58,7 @@ describe("server ArcPayClient customer transfer card setups", () => {
   });
 
   const sent = (call = 0) => {
-    const [url, init] = fetchMock.mock.calls[call]!;
+    const [url, init] = fetchMock.mock.calls[call];
     return {
       url: String(url),
       method: init.method as string,

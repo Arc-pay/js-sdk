@@ -50,7 +50,7 @@ function compactPayoutPartyProfile(
 ): PayoutPartyProfile | undefined {
   if (!profile) return undefined;
   const compact: PayoutPartyProfile = {};
-  for (const [key, value] of Object.entries(profile)) {
+  for (const [key, value] of Object.entries<string | undefined>({ ...profile })) {
     const trimmed = value?.trim();
     if (trimmed) compact[key as keyof PayoutPartyProfile] = trimmed;
   }

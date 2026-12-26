@@ -36,7 +36,7 @@ describe("server ArcPayClient", () => {
       date_to: "2026-06-01T00:00:00Z",
     });
 
-    const [url, init] = fetchMock.mock.calls[0]!;
+    const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(
       "https://api.example.test/v1/payments?cursor=11111111-1111-4111-8111-111111111111" +
         "&page_size=50&status=captured&payment_method=bank_card&bank_code=sber" +
@@ -136,6 +136,7 @@ describe("server ArcPayClient", () => {
       fetch: fetchMock as unknown as typeof fetch,
     });
 
+    const message: unknown = expect.stringContaining("stayed pending");
     await expect(
       client.waitForPaymentTerminal("pay_1", {
         intervalMs: 1,
@@ -143,7 +144,7 @@ describe("server ArcPayClient", () => {
       }),
     ).rejects.toMatchObject({
       code: "payment_poll_timeout",
-      message: expect.stringContaining("stayed pending"),
+      message,
     });
   });
 
@@ -166,7 +167,7 @@ describe("server ArcPayClient", () => {
     const session = await client.getCheckoutSession("11111111-1111-4111-8111-111111111111");
 
     expect(session.status).toBe("pending");
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [url, init] = fetchMock.mock.calls[0];
     expect(url).toMatch(/\/checkout\/sessions\/11111111-1111-4111-8111-111111111111$/);
     expect(init.method).toBe("GET");
     expect(init.body).toBeUndefined();
@@ -250,7 +251,7 @@ describe("server ArcPayClient", () => {
       code: "timeout",
       retryable: false,
     });
-    const [, init] = fetchMock.mock.calls[0]!;
+    const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init.body as string)).toMatchObject({
       payment_method: "bank_card",
       card_token_id: "tok_1",

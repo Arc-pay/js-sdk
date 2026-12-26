@@ -8,6 +8,7 @@ import {
   fetchMock,
   useServerRuntime,
 } from "./client-harness";
+import { requestBody } from "../fetch-mock";
 
 describe("server ArcPayClient", () => {
   useServerRuntime();
@@ -42,7 +43,7 @@ describe("server ArcPayClient", () => {
       { idempotencyKey: IDEMPOTENCY_KEY },
     );
 
-    const [, init] = fetchMock.mock.calls[0]!;
+    const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init.body as string)).toMatchObject({
       payment_method: "sbp",
       return_url: "https://merchant.example/return",
@@ -78,7 +79,7 @@ describe("server ArcPayClient", () => {
       { idempotencyKey: IDEMPOTENCY_KEY },
     );
 
-    const [, init] = fetchMock.mock.calls[0]!;
+    const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init.body as string)).not.toHaveProperty("success_url");
     expect(JSON.parse(init.body as string)).not.toHaveProperty("fail_url");
     expect(JSON.parse(init.body as string)).not.toHaveProperty("return_url");
@@ -116,7 +117,7 @@ describe("server ArcPayClient", () => {
       { idempotencyKey: IDEMPOTENCY_KEY },
     );
 
-    const [url, init] = fetchMock.mock.calls[0]!;
+    const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.example.test/v1/cards/setup");
     expect(init.method).toBe("POST");
     expect(init.headers["Idempotency-Key"]).toBe(IDEMPOTENCY_KEY);
@@ -170,12 +171,12 @@ describe("server ArcPayClient", () => {
     });
     await client.listAvailablePaymentMethods({ environment: "live" });
 
-    const first = new URL(fetchMock.mock.calls[0]![0] as string);
+    const first = new URL(fetchMock.mock.calls[0][0]);
     expect(first.pathname).toMatch(/\/payment-methods\/available$/);
     expect(first.searchParams.get("environment")).toBe("sandbox");
     expect(first.searchParams.get("currency")).toBe("GHS");
     expect(first.searchParams.get("payer_country")).toBe("GH");
-    const second = new URL(fetchMock.mock.calls[1]![0] as string);
+    const second = new URL(fetchMock.mock.calls[1][0]);
     expect([...second.searchParams.keys()]).toEqual(["environment"]);
     expect(methods[0]).toMatchObject({ any_country: false, supported_countries: ["GH"] });
     expect(methods[0]?.payer_input?.fields[0]?.name).toBe("phone");
@@ -212,10 +213,10 @@ describe("server ArcPayClient", () => {
     );
 
     expect(executed.bank_page_url).toBe("https://bank.example/page");
-    const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body));
+    const bodies = fetchMock.mock.calls.map(([, init]) => requestBody(init));
     expect(bodies[0]).toEqual({ payment_method: "bank_card", card_token_id: "tok_1" });
     for (const body of bodies.slice(1)) {
-      expect(body.payment_methods).toEqual([{ method: "bank_card" }, { method: "sbp" }]);
+      expect(body).toHaveProperty("payment_methods", [{ method: "bank_card" }, { method: "sbp" }]);
     }
     expect(methods[0]).toEqual({ method: "bank_card" });
   });
@@ -242,7 +243,7 @@ describe("server ArcPayClient", () => {
       },
     );
 
-    const [, init] = fetchMock.mock.calls[0]!;
+    const [, init] = fetchMock.mock.calls[0];
     expect(init.headers["Idempotency-Key"]).toBe("019e6b4e-ae3b-7776-8a56-7c0f8db5e304");
   });
 
@@ -283,7 +284,7 @@ describe("server ArcPayClient", () => {
       { idempotencyKey: CHECKOUT_IDEMPOTENCY_KEY },
     );
 
-    const [url, init] = fetchMock.mock.calls[0]!;
+    const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.example.test/v1/checkout/sessions");
     expect(init.method).toBe("POST");
     expect(init.headers["Idempotency-Key"]).toBe(CHECKOUT_IDEMPOTENCY_KEY);
@@ -313,7 +314,7 @@ describe("server ArcPayClient", () => {
       { idempotencyKey: CHECKOUT_IDEMPOTENCY_KEY },
     );
 
-    const [, init] = fetchMock.mock.calls[0]!;
+    const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init.body as string)).toMatchObject({
       payer_country: "GH",
       merchant_inn: "7707083893",

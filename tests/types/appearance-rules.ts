@@ -20,4 +20,4 @@ const typedAppearance: HostedFieldsAppearance = {
   },
 };
 
-void typedAppearance;
+export { typedAppearance };

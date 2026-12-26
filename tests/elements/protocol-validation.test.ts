@@ -81,8 +81,7 @@ describe.each(CASES)("arcpay:$type validation", ({ type, required, optional = {}
 
   it("refuses a missing or wrongly typed required key", () => {
     for (const key of Object.keys(required)) {
-      const without: Record<string, unknown> = { ...valid };
-      delete without[key];
+      const without = Object.fromEntries(Object.entries(valid).filter(([name]) => name !== key));
       expect(accepts(without), `without ${key}`).toBe(false);
       expect(accepts({ ...valid, [key]: Symbol.for("x").description }), `string ${key}`).toBe(
         typeof required[key] === "string" && !["field", "errorType"].includes(key),

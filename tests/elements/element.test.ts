@@ -20,7 +20,7 @@ function makeContext(overrides: Partial<ElementContext> = {}): ElementContext {
 function getIframe(): HTMLIFrameElement {
   const el = document.querySelector("iframe");
   if (!el) throw new Error("No iframe found in DOM");
-  return el as HTMLIFrameElement;
+  return el;
 }
 
 function mockIframeContentWindow(iframe: HTMLIFrameElement): {
@@ -157,7 +157,7 @@ describe("Element.mount", () => {
   it("throws ArcPayError for duplicate mount and missing target", () => {
     const mounted = new Element("card", {}, makeContext());
     mounted.mount(container);
-    expect(() => mounted.mount(container)).toThrowError(ArcPayError);
+    expect(() => mounted.mount(container)).toThrow(ArcPayError);
 
     const missing = new Element("card", {}, makeContext());
     const err = (() => {

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createClient } from "../../src/core/client";
 import { ArcPayError } from "../../src/core/errors";
+import { createFetchMock } from "../fetch-mock";
 
 const IDEMPOTENCY_KEY = "00000000-0000-7000-8000-000000000001";
 
@@ -11,10 +12,10 @@ const ok = (body: unknown, status = 200): Response =>
   });
 
 describe("client", () => {
-  let fetchMock: ReturnType<typeof vi.fn>;
+  let fetchMock: ReturnType<typeof createFetchMock>;
   beforeEach(() => {
-    fetchMock = vi.fn();
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    fetchMock = createFetchMock();
+    globalThis.fetch = fetchMock;
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -23,12 +24,14 @@ describe("client", () => {
     const c = createClient({ apiBase: "https://api.arcpay.space", publishableKey: "pk_test_x" });
     await c.post("/v1/payments/pay_123/tokenize", { pan: "..." });
 
-    const [url, init] = fetchMock.mock.calls[0]!;
+    const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.arcpay.space/v1/payments/pay_123/tokenize");
     expect(init.method).toBe("POST");
-    expect(init.headers["Authorization"]).toBe("Bearer pk_test_x");
-    expect(init.headers["X-Arc-Pay-API-Version"]).toBe("2026-05-06");
-    expect(init.headers["Content-Type"]).toBe("application/json");
+    expect(init.headers).toMatchObject({
+      Authorization: "Bearer pk_test_x",
+      "X-Arc-Pay-API-Version": "2026-05-06",
+      "Content-Type": "application/json",
+    });
     expect(init.body).toBe(JSON.stringify({ pan: "..." }));
   });
 
@@ -40,8 +43,8 @@ describe("client", () => {
       { card_token_id: "t" },
       { idempotencyKey: IDEMPOTENCY_KEY },
     );
-    const [, init] = fetchMock.mock.calls[0]!;
-    expect(init.headers["Idempotency-Key"]).toBe(IDEMPOTENCY_KEY);
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.headers).toHaveProperty("Idempotency-Key", IDEMPOTENCY_KEY);
   });
 
   it("forwards UUIDv4 idempotency keys unchanged", async () => {
@@ -49,7 +52,7 @@ describe("client", () => {
     const c = createClient({ apiBase: "https://api.arcpay.space", publishableKey: "pk_test_x" });
     const key = "550e8400-e29b-41d4-a716-446655440000";
     await c.post("/v1/payments/pay_123/execute", {}, { idempotencyKey: key });
-    expect(fetchMock.mock.calls[0]![1].headers["Idempotency-Key"]).toBe(key);
+    expect(fetchMock.mock.calls[0][1].headers).toHaveProperty("Idempotency-Key", key);
   });
 
   it("rejects invalid UUID idempotency keys before sending", async () => {

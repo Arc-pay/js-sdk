@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ArcPayClient } from "../../src/server";
+import { createFetchMock, requestBody } from "../fetch-mock";
 
 const KEY = "00000000-0000-7000-8000-000000000003";
 const WALLET_TOKEN_ID = "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a50";
@@ -8,10 +9,10 @@ const ok = (body: unknown): Response =>
   new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
 const setup = () => {
-  const fetchMock = vi.fn().mockResolvedValue(ok({ payment_id: "pay_1", status: "authorized" }));
+  const fetchMock = createFetchMock().mockResolvedValue(ok({ payment_id: "pay_1", status: "authorized" }));
   const client = new ArcPayClient({
     secretKey: "sk_test_x",
-    fetch: fetchMock as unknown as typeof fetch,
+    fetch: fetchMock,
   });
   return { fetchMock, client };
 };
@@ -30,9 +31,9 @@ describe("executePayment with a wallet token", () => {
       { payment_method: method, wallet_token_id: WALLET_TOKEN_ID, payer_country: "RU" },
       { idempotencyKey: KEY },
     );
-    const [url, init] = fetchMock.mock.calls[0]!;
+    const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toContain("/payments/pay_1/execute");
-    const body = JSON.parse(init.body as string);
+    const body = requestBody(init);
     expect(body).toEqual({ payment_method: method, wallet_token_id: WALLET_TOKEN_ID, payer_country: "RU" });
     expect(body).not.toHaveProperty("wallet_interaction");
     expect(body).not.toHaveProperty("card_token_id");
@@ -41,8 +42,8 @@ describe("executePayment with a wallet token", () => {
   it.each(["apple_pay", "google_pay"] as const)("accepts %s without a token (provider payment page)", async (method) => {
     const { fetchMock, client } = setup();
     await client.executePayment("pay_1", { payment_method: method }, { idempotencyKey: KEY });
-    const [, init] = fetchMock.mock.calls[0]!;
-    expect(JSON.parse(init.body as string)).toEqual({ payment_method: method });
+    const [, init] = fetchMock.mock.calls[0];
+    expect(requestBody(init)).toEqual({ payment_method: method });
   });
 
   it("refuses a malformed wallet_token_id before any request", async () => {
