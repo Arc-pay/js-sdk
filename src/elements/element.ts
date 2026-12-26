@@ -89,7 +89,10 @@ export function emitSafely<E>(listeners: Iterable<(event: E) => void>, event: E)
 
 function assertMinHeight(value: string | undefined): void {
   if (value === undefined || MIN_HEIGHT.test(value.trim())) return;
-  throw validationError("invalid_hosted_fields_option", "minHeight must be a number with px, rem, em, vh, svh or dvh");
+  throw validationError(
+    "invalid_hosted_fields_option",
+    "minHeight must be a number with px, rem, em, vh, svh or dvh",
+  );
 }
 
 function assertMountTimeout(value: number | undefined): void {
@@ -99,7 +102,10 @@ function assertMountTimeout(value: number | undefined): void {
   ) {
     return;
   }
-  throw validationError("invalid_hosted_fields_option", `mountTimeoutMs must be an integer between ${MIN_MOUNT_TIMEOUT_MS} and ${MAX_MOUNT_TIMEOUT_MS}`);
+  throw validationError(
+    "invalid_hosted_fields_option",
+    `mountTimeoutMs must be an integer between ${MIN_MOUNT_TIMEOUT_MS} and ${MAX_MOUNT_TIMEOUT_MS}`,
+  );
 }
 
 function runtimeOptionsOf(options: object): HostedFieldsRuntimeOptions {
@@ -115,6 +121,35 @@ export interface ElementContext {
   publishableKey: string;
   channelId: string;
 }
+
+/** The element event of an iframe message about this field; other messages give none. */
+const fieldEventOf = (data: IframeToParent, field: FieldType): ElementEvent | undefined => {
+  if (!("field" in data) || data.field !== field) return undefined;
+  switch (data.type) {
+    case "arcpay:focus":
+      return { type: "focus", field, help: data.help };
+    case "arcpay:submit":
+      return { type: "submit", field };
+    case "arcpay:escape":
+      return { type: "escape", field };
+    case "arcpay:blur":
+      return { type: "blur", field, issue: data.issue };
+    case "arcpay:change":
+      return {
+        type: "change",
+        field,
+        isValid: data.isValid,
+        isEmpty: data.isEmpty,
+        isComplete: data.isComplete,
+        brand: data.brand,
+        lastFour: data.lastFour,
+        issue: data.issue,
+        help: data.help,
+      };
+    default:
+      return undefined;
+  }
+};
 
 export class Element {
   private iframe: HTMLIFrameElement | null = null;
@@ -246,26 +281,9 @@ export class Element {
         reason: data.reason,
         retryable: data.retryable ?? false,
       });
-    } else if (data.type === "arcpay:focus" && data.field === this.field) {
-      this.emit({ type: "focus", field: this.field, help: data.help });
-    } else if (data.type === "arcpay:submit" && data.field === this.field) {
-      this.emit({ type: "submit", field: this.field });
-    } else if (data.type === "arcpay:escape" && data.field === this.field) {
-      this.emit({ type: "escape", field: this.field });
-    } else if (data.type === "arcpay:blur" && data.field === this.field) {
-      this.emit({ type: "blur", field: this.field, issue: data.issue });
-    } else if (data.type === "arcpay:change" && data.field === this.field) {
-      this.emit({
-        type: "change",
-        field: this.field,
-        isValid: data.isValid,
-        isEmpty: data.isEmpty,
-        isComplete: data.isComplete,
-        brand: data.brand,
-        lastFour: data.lastFour,
-        issue: data.issue,
-        help: data.help,
-      });
+    } else {
+      const event = fieldEventOf(data, this.field);
+      if (event) this.emit(event);
     }
     // arcpay:tokenize-result / arcpay:tokenize-error handled by Elements factory (Task 9).
   }
@@ -273,7 +291,8 @@ export class Element {
   update(options: Partial<ElementOptions>): void {
     assertMinHeight(options.minHeight);
     assertMountTimeout(options.mountTimeoutMs);
-    const style = "appearance" in options ? buildStyleFromAppearance(options.appearance) : undefined;
+    const style =
+      "appearance" in options ? buildStyleFromAppearance(options.appearance) : undefined;
     const runtimeUpdate = runtimeOptionsOf(options);
     if (style || "placeholder" in options || Object.keys(runtimeUpdate).length) {
       this.assertMounted();

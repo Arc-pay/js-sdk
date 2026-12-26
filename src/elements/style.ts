@@ -31,14 +31,7 @@ export interface HostedFieldsAppearanceVariables {
 }
 
 export type HostedFieldsAppearanceRule =
-  | "base"
-  | "focus"
-  | "invalid"
-  | "complete"
-  | "empty"
-  | "disabled"
-  | "hover"
-  | "autofill";
+  "base" | "focus" | "invalid" | "complete" | "empty" | "disabled" | "hover" | "autofill";
 
 export type HostedFieldsStyleProperty =
   | "--arcpay-placeholder-color"
@@ -199,7 +192,10 @@ const assertKnownTheme = (theme: HostedFieldsTheme | undefined): void => {
   if (theme === undefined || theme === "none" || theme === "arcpay" || theme === "arcpay-dark") {
     return;
   }
-  throw validationError("invalid_hosted_fields_theme", `Unsupported Hosted Fields appearance theme: ${String(theme)}`);
+  throw validationError(
+    "invalid_hosted_fields_theme",
+    `Unsupported Hosted Fields appearance theme: ${String(theme)}`,
+  );
 };
 
 const MAX_STYLE_VALUE_LENGTH = 512;
@@ -236,49 +232,75 @@ export const sanitizeStyle = (style: StyleSubset): StyleSubset => {
   return result;
 };
 
+const VARIABLE_PROPERTIES: ReadonlyArray<readonly [keyof HostedFieldsAppearanceVariables, string]> =
+  [
+    ["fontFamily", "font-family"],
+    ["fontSize", "font-size"],
+    ["fontWeight", "font-weight"],
+    ["fontStyle", "font-style"],
+    ["fontVariantNumeric", "font-variant-numeric"],
+    ["fontFeatureSettings", "font-feature-settings"],
+    ["lineHeight", "line-height"],
+    ["letterSpacing", "letter-spacing"],
+    ["textAlign", "text-align"],
+    ["colorText", "color"],
+    ["colorPlaceholder", "--arcpay-placeholder-color"],
+    ["colorBackground", "background-color"],
+    ["caretColor", "caret-color"],
+    ["border", "border"],
+    ["borderColor", "border-color"],
+    ["borderRadius", "border-radius"],
+    ["boxShadow", "box-shadow"],
+    ["height", "height"],
+    ["padding", "padding"],
+    ["outline", "outline"],
+  ];
+
+/** The blocks the appearance variables produce, before theme and rules are merged in. */
+const styleFromVariables = (appearance?: HostedFieldsAppearance): StyleSubset => {
+  const variableStyle: StyleSubset = { base: {} };
+  const variables = appearance?.variables;
+  if (!variables) return variableStyle;
+
+  for (const [variable, property] of VARIABLE_PROPERTIES) {
+    setIfPresent(variableStyle.base, property, variables[variable]);
+  }
+
+  if (
+    variables.colorText !== undefined &&
+    appearance?.theme !== undefined &&
+    appearance.theme !== "none"
+  ) {
+    variableStyle.focus = { color: variables.colorText };
+    variableStyle.complete = { color: variables.colorText };
+    variableStyle.empty = { color: variables.colorText };
+  }
+  if (variables.colorDanger !== undefined) {
+    variableStyle.invalid = { color: variables.colorDanger };
+  }
+  if (variables.colorSuccess !== undefined) {
+    variableStyle.complete = { color: variables.colorSuccess };
+  }
+  return variableStyle;
+};
+
+const STATE_BLOCKS = [
+  "disabled",
+  "hover",
+  "autofill",
+  "focus",
+  "invalid",
+  "complete",
+  "empty",
+] as const;
+
 export const buildStyleFromAppearance = (appearance?: HostedFieldsAppearance): StyleSubset => {
   assertKnownTheme(appearance?.theme);
   const themeStyle: StyleSubset =
     appearance?.theme === undefined || appearance.theme === "none"
       ? { base: {} }
       : THEMES[appearance.theme];
-  const variableStyle: StyleSubset = { base: {} };
-  const variables = appearance?.variables;
-
-  if (variables) {
-    setIfPresent(variableStyle.base, "font-family", variables.fontFamily);
-    setIfPresent(variableStyle.base, "font-size", variables.fontSize);
-    setIfPresent(variableStyle.base, "font-weight", variables.fontWeight);
-    setIfPresent(variableStyle.base, "font-style", variables.fontStyle);
-    setIfPresent(variableStyle.base, "font-variant-numeric", variables.fontVariantNumeric);
-    setIfPresent(variableStyle.base, "font-feature-settings", variables.fontFeatureSettings);
-    setIfPresent(variableStyle.base, "line-height", variables.lineHeight);
-    setIfPresent(variableStyle.base, "letter-spacing", variables.letterSpacing);
-    setIfPresent(variableStyle.base, "text-align", variables.textAlign);
-    setIfPresent(variableStyle.base, "color", variables.colorText);
-    setIfPresent(variableStyle.base, "--arcpay-placeholder-color", variables.colorPlaceholder);
-    setIfPresent(variableStyle.base, "background-color", variables.colorBackground);
-    setIfPresent(variableStyle.base, "caret-color", variables.caretColor);
-    setIfPresent(variableStyle.base, "border", variables.border);
-    setIfPresent(variableStyle.base, "border-color", variables.borderColor);
-    setIfPresent(variableStyle.base, "border-radius", variables.borderRadius);
-    setIfPresent(variableStyle.base, "box-shadow", variables.boxShadow);
-    setIfPresent(variableStyle.base, "height", variables.height);
-    setIfPresent(variableStyle.base, "padding", variables.padding);
-    setIfPresent(variableStyle.base, "outline", variables.outline);
-
-    if (variables.colorText !== undefined && appearance?.theme !== undefined && appearance.theme !== "none") {
-      variableStyle.focus = { color: variables.colorText };
-      variableStyle.complete = { color: variables.colorText };
-      variableStyle.empty = { color: variables.colorText };
-    }
-    if (variables.colorDanger !== undefined) {
-      variableStyle.invalid = { color: variables.colorDanger };
-    }
-    if (variables.colorSuccess !== undefined) {
-      variableStyle.complete = { color: variables.colorSuccess };
-    }
-  }
+  const variableStyle = styleFromVariables(appearance);
 
   const rules = appearance?.rules;
   const combined: StyleSubset = {
@@ -289,25 +311,11 @@ export const buildStyleFromAppearance = (appearance?: HostedFieldsAppearance): S
     },
   };
 
-  const focus = mergeBlock(mergeBlock(themeStyle.focus, variableStyle.focus), rules?.focus);
-  const invalid = mergeBlock(mergeBlock(themeStyle.invalid, variableStyle.invalid), rules?.invalid);
-  const complete = mergeBlock(
-    mergeBlock(themeStyle.complete, variableStyle.complete),
-    rules?.complete,
-  );
-  const empty = mergeBlock(mergeBlock(themeStyle.empty, variableStyle.empty), rules?.empty);
-
-  const disabled = mergeBlock(themeStyle.disabled, rules?.disabled);
-  const hover = mergeBlock(themeStyle.hover, rules?.hover);
-  const autofill = mergeBlock(themeStyle.autofill, rules?.autofill);
-
-  if (disabled !== undefined) combined.disabled = disabled;
-  if (hover !== undefined) combined.hover = hover;
-  if (autofill !== undefined) combined.autofill = autofill;
-  if (focus !== undefined) combined.focus = focus;
-  if (invalid !== undefined) combined.invalid = invalid;
-  if (complete !== undefined) combined.complete = complete;
-  if (empty !== undefined) combined.empty = empty;
+  // Variables only produce the focus, invalid, complete and empty states.
+  for (const state of STATE_BLOCKS) {
+    const block = mergeBlock(mergeBlock(themeStyle[state], variableStyle[state]), rules?.[state]);
+    if (block !== undefined) combined[state] = block;
+  }
 
   return sanitizeStyle(combined);
 };

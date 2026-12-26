@@ -172,6 +172,45 @@ const sanitizeLayout = (value: unknown, strict: boolean): HostedFieldsLayout | u
   return out;
 };
 
+const sanitizeLocale = (locale: unknown, strict: boolean): HostedFieldsLocale | undefined => {
+  if (locale === undefined) return undefined;
+  const lower = String(locale).toLowerCase();
+  const primary = /^([a-z]{2})(-[a-z\d]+)*$/.exec(lower)?.[1];
+  const base = lower === "auto" ? lower : FIELD_LOCALES.find((code) => code === primary);
+  if (base) return base as HostedFieldsLocale;
+  if (strict)
+    fail(
+      "invalid_hosted_fields_option",
+      `locale must be "auto" or one of ${FIELD_LOCALES.join(", ")}`,
+    );
+  return undefined;
+};
+
+const sanitizeTexts = (value: unknown, strict: boolean): HostedFieldsTexts | undefined => {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) {
+    if (strict) fail("invalid_hosted_fields_option", "texts must be an object");
+    return undefined;
+  }
+  const texts: HostedFieldsTexts = {};
+  const placeholders = sanitizeTextMap(value.placeholders, INPUTS, "texts.placeholders", strict);
+  const labels = sanitizeTextMap(value.labels, INPUTS, "texts.labels", strict);
+  const errors = sanitizeTextMap(value.errors, HOSTED_FIELD_ISSUE_CODES, "texts.errors", strict);
+  if (placeholders) texts.placeholders = placeholders;
+  if (labels) texts.labels = labels;
+  if (errors) texts.errors = errors;
+  return texts;
+};
+
+const FLAG_OPTIONS = [
+  "disabled",
+  "readOnly",
+  "autofocus",
+  "showBrandIcon",
+  "maskCvv",
+  "autoAdvance",
+] as const;
+
 export const sanitizeRuntimeOptions = (
   input: unknown,
   { strict }: { strict: boolean },
@@ -183,55 +222,16 @@ export const sanitizeRuntimeOptions = (
   }
   const out: HostedFieldsRuntimeOptions = {};
 
-  const { locale } = input;
-  if (locale !== undefined) {
-    const lower = String(locale).toLowerCase();
-    const primary = /^([a-z]{2})(-[a-z\d]+)*$/.exec(lower)?.[1];
-    const base = lower === "auto" ? lower : FIELD_LOCALES.find((code) => code === primary);
-    if (base) out.locale = base as HostedFieldsLocale;
-    else if (strict)
-      fail(
-        "invalid_hosted_fields_option",
-        `locale must be "auto" or one of ${FIELD_LOCALES.join(", ")}`,
-      );
-  }
+  const locale = sanitizeLocale(input.locale, strict);
+  if (locale) out.locale = locale;
 
-  if (input.texts !== undefined) {
-    if (!isRecord(input.texts)) {
-      if (strict) fail("invalid_hosted_fields_option", "texts must be an object");
-    } else {
-      const texts: HostedFieldsTexts = {};
-      const placeholders = sanitizeTextMap(
-        input.texts.placeholders,
-        INPUTS,
-        "texts.placeholders",
-        strict,
-      );
-      const labels = sanitizeTextMap(input.texts.labels, INPUTS, "texts.labels", strict);
-      const errors = sanitizeTextMap(
-        input.texts.errors,
-        HOSTED_FIELD_ISSUE_CODES,
-        "texts.errors",
-        strict,
-      );
-      if (placeholders) texts.placeholders = placeholders;
-      if (labels) texts.labels = labels;
-      if (errors) texts.errors = errors;
-      out.texts = texts;
-    }
-  }
+  const texts = sanitizeTexts(input.texts, strict);
+  if (texts) out.texts = texts;
 
   const layout = sanitizeLayout(input.layout, strict);
   if (layout) out.layout = layout;
 
-  for (const key of [
-    "disabled",
-    "readOnly",
-    "autofocus",
-    "showBrandIcon",
-    "maskCvv",
-    "autoAdvance",
-  ] as const) {
+  for (const key of FLAG_OPTIONS) {
     const flag = input[key];
     if (flag === undefined) continue;
     if (typeof flag === "boolean") out[key] = flag;

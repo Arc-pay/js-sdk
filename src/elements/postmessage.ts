@@ -168,147 +168,117 @@ const isArcpayMessage = (data: unknown): data is { type: string } =>
   typeof (data as { type: unknown }).type === "string" &&
   (data as { type: string }).type.startsWith(ARCPAY_TYPE_PREFIX);
 
+type MessageData = Record<string, unknown>;
+
+/** Every key is present on the message and holds a value of the given primitive type. */
+const hasTyped = (
+  data: MessageData,
+  type: "string" | "boolean",
+  keys: readonly string[],
+): boolean => keys.every((key) => key in data && typeof data[key] === type);
+
+const hasStrings = (data: MessageData, ...keys: string[]): boolean =>
+  hasTyped(data, "string", keys);
+
+/** The key is absent, `undefined` or of the given primitive type. */
+const isOptional = (data: MessageData, key: string, type: "string" | "boolean"): boolean =>
+  !(key in data) || data[key] === undefined || typeof data[key] === type;
+
+const isHello = (data: MessageData): boolean =>
+  hasStrings(data, "origin", "publishableKey", "channelId");
+
+const isConfigure = (data: MessageData): boolean =>
+  "field" in data &&
+  "payload" in data &&
+  isField(data.field) &&
+  isStyleSubset(data.payload) &&
+  (!("placeholder" in data) || typeof data.placeholder === "string") &&
+  (!("options" in data) || data.options === undefined || isRecord(data.options));
+
+const isPlaceholder = (data: MessageData): boolean =>
+  "field" in data && isField(data.field) && hasStrings(data, "placeholder");
+
+// The parent sends a bare `focus`; the iframe's one carries its field and help.
+const isFocus = (data: MessageData): boolean => {
+  if (!("field" in data) && !("help" in data)) return true;
+  return (
+    "field" in data &&
+    "help" in data &&
+    isField(data.field) &&
+    hasRequiredRouting(data) &&
+    (data.help === null || isHostedFieldHelp(data.help))
+  );
+};
+
+const isRecipientResult = (data: MessageData): boolean =>
+  hasStrings(data, "setupId", "cardTokenId", "cardMask", "cardScheme") &&
+  isOptional(data, "expiresAt", "string") &&
+  hasRequiredRouting(data);
+
+const isRejected = (data: MessageData): boolean =>
+  hasStrings(data, "reason") &&
+  hasRequiredRouting(data) &&
+  isOptional(data, "code", "string") &&
+  isOptional(data, "retryable", "boolean");
+
+const isBlur = (data: MessageData): boolean =>
+  "field" in data &&
+  "issue" in data &&
+  isField(data.field) &&
+  hasRequiredRouting(data) &&
+  (data.issue === null || isHostedFieldIssue(data.issue));
+
+const isChange = (data: MessageData): boolean =>
+  "issue" in data &&
+  "help" in data &&
+  hasRequiredRouting(data) &&
+  hasTyped(data, "boolean", ["isValid", "isEmpty", "isComplete"]) &&
+  isOptional(data, "brand", "string") &&
+  isOptional(data, "lastFour", "string") &&
+  (data.issue === null || isHostedFieldIssue(data.issue)) &&
+  (data.help === null || isHostedFieldHelp(data.help));
+
+const isTokenizeResult = (data: MessageData): boolean =>
+  hasStrings(data, "cardTokenId", "cardMask", "cardScheme", "cardBin", "expiresAt") &&
+  "expiresIn" in data &&
+  typeof data.expiresIn === "number" &&
+  Number.isFinite(data.expiresIn) &&
+  hasRequiredRouting(data);
+
+const isTokenizeError = (data: MessageData): boolean =>
+  "errorType" in data &&
+  isTokenizeErrorType(data.errorType) &&
+  hasRequiredRouting(data) &&
+  isOptional(data, "code", "string") &&
+  hasStrings(data, "message");
+
+// Keys carry the `arcpay:` prefix, so a message type never reaches an Object.prototype member.
+const MESSAGE_VALIDATORS: Record<string, (data: MessageData) => boolean> = {
+  "arcpay:hello": isHello,
+  "arcpay:configure": isConfigure,
+  "arcpay:options": (data) => "options" in data && isRecord(data.options),
+  "arcpay:style": (data) => "payload" in data && isStyleSubset(data.payload),
+  "arcpay:placeholder": isPlaceholder,
+  "arcpay:focus": isFocus,
+  "arcpay:clear": () => true,
+  "arcpay:ready": hasRequiredRouting,
+  "arcpay:configured": hasRequiredRouting,
+  "arcpay:submit": hasRequiredRouting,
+  "arcpay:escape": hasRequiredRouting,
+  "arcpay:tokenize": (data) => hasStrings(data, "paymentId", "idempotencyKey"),
+  "arcpay:tokenize-recipient": (data) =>
+    "setupId" in data && typeof data.setupId === "string" && data.setupId.length > 0,
+  "arcpay:recipient-result": isRecipientResult,
+  "arcpay:rejected": isRejected,
+  "arcpay:blur": isBlur,
+  "arcpay:change": isChange,
+  "arcpay:tokenize-result": isTokenizeResult,
+  "arcpay:tokenize-error": isTokenizeError,
+};
+
 const isKnownArcpayMessage = (data: unknown): data is ParentToIframe | IframeToParent => {
   if (!isArcpayMessage(data)) return false;
-  switch (data.type) {
-    case "arcpay:hello":
-      return (
-        "origin" in data &&
-        "publishableKey" in data &&
-        "channelId" in data &&
-        typeof data.origin === "string" &&
-        typeof data.publishableKey === "string" &&
-        typeof data.channelId === "string"
-      );
-    case "arcpay:configure":
-      return (
-        "field" in data &&
-        "payload" in data &&
-        isField(data.field) &&
-        isStyleSubset(data.payload) &&
-        (!("placeholder" in data) || typeof data.placeholder === "string") &&
-        (!("options" in data) || data.options === undefined || isRecord(data.options))
-      );
-    case "arcpay:options":
-      return "options" in data && isRecord(data.options);
-    case "arcpay:style":
-      return "payload" in data && isStyleSubset(data.payload);
-    case "arcpay:placeholder":
-      return (
-        "field" in data &&
-        "placeholder" in data &&
-        isField(data.field) &&
-        typeof data.placeholder === "string"
-      );
-    case "arcpay:focus":
-      if ("field" in data || "help" in data) {
-        return (
-          "field" in data &&
-          "help" in data &&
-          isField(data.field) &&
-          hasRequiredRouting(data) &&
-          (data.help === null || isHostedFieldHelp(data.help))
-        );
-      }
-      return true;
-    case "arcpay:clear":
-      return true;
-    case "arcpay:ready":
-    case "arcpay:configured":
-    case "arcpay:submit":
-    case "arcpay:escape":
-      return hasRequiredRouting(data);
-    case "arcpay:tokenize":
-      return (
-        "paymentId" in data &&
-        "idempotencyKey" in data &&
-        typeof data.paymentId === "string" &&
-        typeof data.idempotencyKey === "string"
-      );
-    case "arcpay:tokenize-recipient":
-      return "setupId" in data && typeof data.setupId === "string" && data.setupId.length > 0;
-    case "arcpay:recipient-result":
-      return (
-        "setupId" in data &&
-        "cardTokenId" in data &&
-        "cardMask" in data &&
-        "cardScheme" in data &&
-        typeof data.setupId === "string" &&
-        typeof data.cardTokenId === "string" &&
-        typeof data.cardMask === "string" &&
-        typeof data.cardScheme === "string" &&
-        (!("expiresAt" in data) ||
-          data.expiresAt === undefined ||
-          typeof data.expiresAt === "string") &&
-        hasRequiredRouting(data)
-      );
-    case "arcpay:rejected":
-      return (
-        "reason" in data &&
-        typeof data.reason === "string" &&
-        hasRequiredRouting(data) &&
-        (!("code" in data) || data.code === undefined || typeof data.code === "string") &&
-        (!("retryable" in data) ||
-          data.retryable === undefined ||
-          typeof data.retryable === "boolean")
-      );
-    case "arcpay:blur":
-      return (
-        "field" in data &&
-        "issue" in data &&
-        isField(data.field) &&
-        hasRequiredRouting(data) &&
-        (data.issue === null || isHostedFieldIssue(data.issue))
-      );
-    case "arcpay:change":
-      return (
-        "field" in data &&
-        "isValid" in data &&
-        "isEmpty" in data &&
-        "isComplete" in data &&
-        "issue" in data &&
-        "help" in data &&
-        isField(data.field) &&
-        hasRequiredRouting(data) &&
-        typeof data.isValid === "boolean" &&
-        typeof data.isEmpty === "boolean" &&
-        typeof data.isComplete === "boolean" &&
-        (!("brand" in data) || data.brand === undefined || typeof data.brand === "string") &&
-        (!("lastFour" in data) ||
-          data.lastFour === undefined ||
-          typeof data.lastFour === "string") &&
-        (data.issue === null || isHostedFieldIssue(data.issue)) &&
-        (data.help === null || isHostedFieldHelp(data.help))
-      );
-    case "arcpay:tokenize-result":
-      return (
-        "cardTokenId" in data &&
-        "cardMask" in data &&
-        "cardScheme" in data &&
-        "cardBin" in data &&
-        "expiresIn" in data &&
-        "expiresAt" in data &&
-        typeof data.cardTokenId === "string" &&
-        typeof data.cardMask === "string" &&
-        typeof data.cardScheme === "string" &&
-        typeof data.cardBin === "string" &&
-        typeof data.expiresIn === "number" &&
-        Number.isFinite(data.expiresIn) &&
-        typeof data.expiresAt === "string" &&
-        hasRequiredRouting(data)
-      );
-    case "arcpay:tokenize-error":
-      return (
-        "errorType" in data &&
-        "message" in data &&
-        isTokenizeErrorType(data.errorType) &&
-        hasRequiredRouting(data) &&
-        (!("code" in data) || data.code === undefined || typeof data.code === "string") &&
-        typeof data.message === "string"
-      );
-    default:
-      return false;
-  }
+  return MESSAGE_VALIDATORS[data.type]?.(data as unknown as MessageData) ?? false;
 };
 
 export const postToIframe = (

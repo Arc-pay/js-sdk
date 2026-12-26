@@ -150,9 +150,9 @@ describe("Element runtime options", () => {
   });
 
   it("rejects an unsupported theme at construction instead of hanging the handshake", () => {
-    expect(
-      () => new Element("card", { appearance: { theme: "neon" as never } }, ctx),
-    ).toThrow(expect.objectContaining({ code: "invalid_hosted_fields_theme" }));
+    expect(() => new Element("card", { appearance: { theme: "neon" as never } }, ctx)).toThrow(
+      expect.objectContaining({ code: "invalid_hosted_fields_theme" }),
+    );
     expect(() => {
       const els = new Elements({
         publishableKey: "pk_test_x",
@@ -303,7 +303,11 @@ describe("Elements factory options", () => {
 
   it("applies a factory-level mountTimeoutMs to every element", () => {
     vi.useFakeTimers();
-    const els = new Elements({ publishableKey: "pk_test_x", iframeBase: IFRAME_ORIGIN, mountTimeoutMs: 15000 });
+    const els = new Elements({
+      publishableKey: "pk_test_x",
+      iframeBase: IFRAME_ORIGIN,
+      mountTimeoutMs: 15000,
+    });
     const container = document.createElement("div");
     document.body.appendChild(container);
     const seen: string[] = [];
@@ -360,6 +364,13 @@ describe("Elements factory options", () => {
     await expect(attempt).rejects.toMatchObject({ code: "card_number_invalid" });
     expect(seen).toEqual(["tokenizing", "tokenizeerror:card_number_invalid"]);
     els.destroy();
+  });
+});
+
+describe("Elements factory options", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
   });
 
   it("moves focus to the next ready split field when autoAdvance is on", () => {
