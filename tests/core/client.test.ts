@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createClient } from "../../src/core/client";
 import { ArcPayError } from "../../src/core/errors";
 
-const IDEMPOTENCY_KEY = "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a31";
+const IDEMPOTENCY_KEY = "00000000-0000-7000-8000-000000000001";
 
 const ok = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), {

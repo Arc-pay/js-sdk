@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ArcPayClient } from "../../src/server";
 
-const KEY = "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a33";
+const KEY = "00000000-0000-7000-8000-000000000003";
 const WALLET_TOKEN_ID = "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a50";
 
 const ok = (body: unknown): Response =>
