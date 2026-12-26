@@ -35,6 +35,8 @@ jobs:
         run: pnpm typecheck
       - name: Generated API types match the vendored spec
         run: pnpm check:api --ts
+      - name: Test
+        run: pnpm test --maxWorkers=1 --no-file-parallelism
 
   go:
     name: go
