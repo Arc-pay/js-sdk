@@ -1,4 +1,4 @@
-import { validationError } from "../core/errors";
+import { validationError, describeInput } from "../core/errors";
 import {
   type FieldType,
   type ParentToIframe,
@@ -76,13 +76,21 @@ const FIELD_MIN_HEIGHT: Record<FieldType, string> = {
   cardCvv: "44px",
 };
 
+// Older browsers have no reportError.
+const reportListenerError = (
+  error: unknown,
+  scope: { reportError?: (error: unknown) => void } = globalThis,
+): void => {
+  (scope.reportError ?? console.error)(error);
+};
+
 // A throwing listener must not break SDK state.
 export function emitSafely<E>(listeners: Iterable<(event: E) => void>, event: E): void {
   for (const listener of listeners) {
     try {
       listener(event);
     } catch (error) {
-      (globalThis.reportError ?? console.error)(error);
+      reportListenerError(error);
     }
   }
 }
@@ -193,7 +201,10 @@ export class Element {
     }
     const container = typeof target === "string" ? document.querySelector(target) : target;
     if (!(container instanceof HTMLElement)) {
-      throw validationError("mount_target_not_found", `mount target not found: ${String(target)}`);
+      throw validationError(
+        "mount_target_not_found",
+        `mount target not found: ${describeInput(target)}`,
+      );
     }
 
     const iframe = document.createElement("iframe");
@@ -224,7 +235,7 @@ export class Element {
 
     this.messageHandler = (event: MessageEvent) => {
       // C4: use parseIncoming for origin + arcpay: prefix guard.
-      const data = parseIncoming<IframeToParent>(event, expectedOrigin);
+      const data = parseIncoming(event, expectedOrigin);
       if (!data) return;
       if (!this.acceptsIframeMessage(event, data)) return;
       this.handleMessage(data);
@@ -295,7 +306,7 @@ export class Element {
       "appearance" in options ? buildStyleFromAppearance(options.appearance) : undefined;
     const runtimeUpdate = runtimeOptionsOf(options);
     if (style || "placeholder" in options || Object.keys(runtimeUpdate).length) {
-      this.assertMounted();
+      this.mountedIframe();
     }
     this.options = { ...this.options, ...options };
     if (this.iframe && options.minHeight !== undefined) {
@@ -380,14 +391,14 @@ export class Element {
 
   /** Internal: used by Elements factory to send tokenize commands. */
   send(message: ParentToIframe, transfer?: Transferable[]): void {
-    this.assertMounted();
-    postToIframe(this.iframe!, message, new URL(this.context.iframeBase).origin, transfer);
+    postToIframe(this.mountedIframe(), message, new URL(this.context.iframeBase).origin, transfer);
   }
 
-  private assertMounted(): void {
+  private mountedIframe(): HTMLIFrameElement {
     if (!this.iframe) {
       throw validationError("not_mounted", `Element ${this.field} is not mounted`);
     }
+    return this.iframe;
   }
 
   private emit(event: ElementEvent): void {

@@ -30,7 +30,9 @@ type Query<P extends keyof paths, M extends keyof paths[P]> = paths[P][M] extend
 
 type Assert<T extends true> = T;
 type Equal<A, B> =
-  (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
+  (<X>(value: X) => X extends A ? 1 : 2) extends <X>(value: X) => X extends B ? 1 : 2
+    ? true
+    : false;
 type Extends<A, B> = [A] extends [never] ? false : [A] extends [B] ? true : false;
 /** Keys the SDK declares that the spec does not define; must be `never`. */
 type ExtraKeys<SdkT, SpecT> = Exclude<keyof SdkT, keyof SpecT>;

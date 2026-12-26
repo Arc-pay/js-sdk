@@ -86,7 +86,7 @@ test.describe("Hosted Fields", () => {
     });
 
     const iframe = await page.locator("#card iframe").elementHandle();
-    const frame = await iframe?.contentFrame();
+    const frame = await iframe.contentFrame();
     if (!frame) throw new Error("card iframe was not mounted");
 
     const style = await frame.waitForFunction(() => (window as ArcPayTestWindow).__lastArcPayStyle);

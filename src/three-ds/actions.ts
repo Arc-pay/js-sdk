@@ -682,7 +682,7 @@ export const confirmPayment = async (
   options: ConfirmPaymentOptions,
 ): Promise<ConfirmPaymentResult> => {
   const browserInfo = options.browserInfo ?? collectBrowserInfo(options.browserAcceptHeader);
-  const request: Record<string, unknown> = {
+  const fields: Record<string, unknown> = {
     payment_method: options.paymentMethod ?? "bank_card",
     card_token_id: options.cardTokenId,
     browser_info: browserInfo,
@@ -691,7 +691,10 @@ export const confirmPayment = async (
     customer_phone: options.customerPhone,
     billing: options.billing,
   };
-  for (const key in request) if (request[key] === undefined) delete request[key];
+  const request: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined) request[key] = value;
+  }
   const response = await options.executePayment(
     request as unknown as ExecutePaymentRequest | BankCardRouteExecutePaymentRequest,
   );

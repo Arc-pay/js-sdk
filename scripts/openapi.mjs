@@ -48,6 +48,11 @@ const prettierOptions = {
 const goModule = join(root, "go", "internal", "apispec");
 const goOut = join(goModule, "openapi.gen.go");
 
+/**
+ * @param {string} cmd
+ * @param {string[]} args
+ * @param {{ cwd?: string }} [options]
+ */
 function run(cmd, args, options = {}) {
   return execFileSync(cmd, args, {
     cwd: root,
@@ -58,7 +63,14 @@ function run(cmd, args, options = {}) {
   });
 }
 
+/** @typedef {{ ts: boolean, go: boolean, check: boolean, ref?: string, from?: string }} Flags */
+
+/**
+ * @param {string[]} argv
+ * @returns {Flags}
+ */
 function parseArgs(argv) {
+  /** @type {Flags} */
   const flags = { ts: false, go: false, check: false, ref: undefined, from: undefined };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -73,6 +85,7 @@ function parseArgs(argv) {
   return flags;
 }
 
+/** @param {string} out */
 async function generateTs(out) {
   // Loaded here: the CI go job runs `check --go` without node_modules.
   const { default: openapiTS, astToString, COMMENT_HEADER } = await import("openapi-typescript");
@@ -86,16 +99,19 @@ async function generateTs(out) {
   writeFileSync(out, await format(`${COMMENT_HEADER}${astToString(ast)}`, prettierOptions));
 }
 
+/** @param {string} out */
 function generateGo(out) {
   run("go", ["tool", "oapi-codegen", "-config", "oapi-codegen.yaml", "-o", out, spec], {
     cwd: goModule,
   });
 }
 
+/** @param {Flags} flags */
 function upstream(flags) {
   if (flags.from) {
     const ref = flags.ref ?? "origin/dev";
-    const git = (...args) => run("git", ["-C", resolve(flags.from), ...args]);
+    const git = (/** @type {string[]} */ ...args) =>
+      run("git", ["-C", resolve(flags.from), ...args]);
     return { body: git("show", `${ref}:${specFile}`), sha: git("rev-parse", ref).trim() };
   }
   const ref = flags.ref ?? "dev";
@@ -109,19 +125,22 @@ function upstream(flags) {
   return { body, sha };
 }
 
+/** @param {Flags} flags */
 async function generate(flags) {
   if (flags.ts) await generateTs(tsOut);
   if (flags.go) generateGo(goOut);
 }
 
+/** @param {Flags} flags */
 async function check(flags) {
   const dir = mkdtempSync(join(tmpdir(), "arcpay-openapi-"));
   const stale = [];
   try {
+    /** @type {{ file: string, gen: (out: string) => unknown, name: string }[]} */
     const targets = [
       flags.ts && { file: tsOut, gen: generateTs, name: "openapi.ts" },
       flags.go && { file: goOut, gen: generateGo, name: "openapi.gen.go" },
-    ].filter(Boolean);
+    ].filter((target) => target !== false);
     for (const { file, gen, name } of targets) {
       const fresh = join(dir, name);
       await gen(fresh);
@@ -138,6 +157,7 @@ async function check(flags) {
   console.log("generated API types match openapi/openapi.bundled.yaml");
 }
 
+/** @param {Flags} flags */
 async function sync(flags) {
   const { body, sha } = upstream(flags);
   if (flags.check) {

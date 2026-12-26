@@ -174,7 +174,7 @@ describe("3DS next action helpers", () => {
       methodTimeoutMs: 1000,
       submitter: () => undefined,
       executePayment: async (request) => {
-        expect(request.browser_info.accept_header).toBe(acceptHeader);
+        expect(request).toHaveProperty("browser_info.accept_header", acceptHeader);
         return {
           payment_id: "pay_1",
           status: "pending_3ds_method",

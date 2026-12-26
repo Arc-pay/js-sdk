@@ -77,6 +77,12 @@ const isTicket = (v: unknown): v is WalletCardEntryTicket =>
   (v as WalletCardEntryTicket).ticket.length > 0 &&
   typeof (v as WalletCardEntryTicket).card_entry_url === "string";
 
+// Runtime checks: JavaScript callers are not held to the parameter types.
+const isWalletProvider = (v: unknown): boolean => v === "apple_pay" || v === "google_pay";
+
+const isToken = (v: unknown): boolean =>
+  typeof v === "string" ? v !== "" : typeof v === "object" && v !== null;
+
 const isResponse = (v: unknown): v is WalletTokenResponse =>
   typeof v === "object" &&
   v !== null &&
@@ -153,10 +159,10 @@ export const submitWalletToken = async (
       retryable: false,
     });
   }
-  if (provider !== "apple_pay" && provider !== "google_pay") {
+  if (!isWalletProvider(provider)) {
     throw invalidRequest("provider must be apple_pay or google_pay", "provider");
   }
-  if (typeof token !== "string" ? typeof token !== "object" || token === null : token === "") {
+  if (!isToken(token)) {
     throw invalidRequest("token is required", "token");
   }
   const url = checkEndpoint(ticket.card_entry_url, opts.cardEntryHosts ?? DEFAULT_CARD_ENTRY_HOSTS);

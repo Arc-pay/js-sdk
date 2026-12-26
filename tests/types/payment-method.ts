@@ -1,3 +1,4 @@
+import type { CreateCheckoutSessionRequest } from "../../src/server/types";
 import type {
   AvailablePaymentMethod,
   ExecutePaymentRequest,
@@ -53,7 +54,7 @@ const transfer: WalletAction = {
 const future: WalletAction = { provider: "x_method", action: "something_new" };
 const executed: Pick<ExecutePaymentResponse, "payment_method"> = { payment_method: "bank_card" };
 
-void [transfer, future, executed, needsInput, cardMethod, fromKnown, pix, airtel, available, action, wallet, card, numeric, notKnown];
+export { transfer, future, executed, needsInput, cardMethod, fromKnown, pix, airtel, available, action, wallet, card, numeric, notKnown };
 
 // Route capabilities: all fields optional, unions open for future server values.
 const caps: Pick<AvailablePaymentMethod, "capabilities"> = {
@@ -71,10 +72,10 @@ const caps: Pick<AvailablePaymentMethod, "capabilities"> = {
 };
 const futureCaps: MethodCapabilities = { two_stage: "future_value", interaction: "future_value" };
 const noCaps: AvailablePaymentMethod["capabilities"] = undefined;
-void [caps, futureCaps, noCaps];
+export { caps, futureCaps, noCaps };
 
 // payment_methods is optional for a checkout session and still required for a payment link.
-export const sessionWithoutMethods: import("../../src/server/types").CreateCheckoutSessionRequest = {
+export const sessionWithoutMethods: CreateCheckoutSessionRequest = {
   amount: 100,
   currency: "RUB",
   capture_mode: "one_stage",

@@ -165,8 +165,8 @@ const isArcpayMessage = (data: unknown): data is { type: string } =>
   typeof data === "object" &&
   data !== null &&
   "type" in data &&
-  typeof (data as { type: unknown }).type === "string" &&
-  (data as { type: string }).type.startsWith(ARCPAY_TYPE_PREFIX);
+  typeof data.type === "string" &&
+  data.type.startsWith(ARCPAY_TYPE_PREFIX);
 
 type MessageData = Record<string, unknown>;
 
@@ -278,7 +278,7 @@ const MESSAGE_VALIDATORS: Record<string, (data: MessageData) => boolean> = {
 
 const isKnownArcpayMessage = (data: unknown): data is ParentToIframe | IframeToParent => {
   if (!isArcpayMessage(data)) return false;
-  return MESSAGE_VALIDATORS[data.type]?.(data as unknown as MessageData) ?? false;
+  return MESSAGE_VALIDATORS[data.type]?.(data) ?? false;
 };
 
 export const postToIframe = (
@@ -310,11 +310,12 @@ export const postToParent = (message: IframeToParent, targetOrigin: string): voi
   window.parent.postMessage(message, targetOrigin);
 };
 
-export const parseIncoming = <T extends { type: string }>(
+/** Callers dispatch on `type`; message types they do not handle are ignored. */
+export const parseIncoming = (
   event: MessageEvent,
   expectedOrigin: string,
-): T | null => {
+): IframeToParent | null => {
   if (event.origin !== expectedOrigin) return null;
   if (!isKnownArcpayMessage(event.data)) return null;
-  return event.data as T;
+  return event.data as IframeToParent;
 };

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const packagePath = new URL("../package.json", import.meta.url);
 const goModulePath = new URL("../go/go.mod", import.meta.url);
+/** @type {[URL, string][]} */
 const runtimeFiles = [
   [new URL("../src/index.ts", import.meta.url), "SDK_VERSION"],
   [new URL("../src/react/index.ts", import.meta.url), "REACT_WRAPPER_VERSION"],
@@ -10,6 +11,7 @@ const runtimeFiles = [
   [new URL("../go/client.go", import.meta.url), "goSDKVersion"],
 ];
 
+/** @param {string} version */
 function parseVersion(version) {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
   if (!match) {
@@ -18,6 +20,10 @@ function parseVersion(version) {
   return match.slice(1).map((part) => Number.parseInt(part, 10));
 }
 
+/**
+ * @param {URL} fileUrl
+ * @param {string} exportName
+ */
 function readRuntimeVersion(fileUrl, exportName) {
   const source = readFileSync(fileUrl, "utf8");
   const pattern = new RegExp(`(export\\s+)?(?:const\\s+)?${exportName}(\\s*=\\s*)"([^"]+)";?`);
@@ -39,7 +45,16 @@ if (
 }
 parseVersion(expectedVersion);
 
+/** @type {unknown} */
 const pkg = JSON.parse(readFileSync(packagePath, "utf8"));
+if (
+  typeof pkg !== "object" ||
+  pkg === null ||
+  !("version" in pkg) ||
+  typeof pkg.version !== "string"
+) {
+  throw new Error("package.json has no version string");
+}
 const versions = [["package.json", pkg.version]];
 for (const [fileUrl, exportName] of runtimeFiles) {
   versions.push([fileUrl.pathname, readRuntimeVersion(fileUrl, exportName)]);

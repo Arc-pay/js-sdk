@@ -234,8 +234,9 @@ describe("buildStyleFromAppearance", () => {
   });
 
   it("supports an explicit Arc Pay preset without making it the default", () => {
+    const fontFamily: unknown = expect.stringContaining("system-ui");
     expect(buildStyleFromAppearance({ theme: "arcpay" }).base).toMatchObject({
-      "font-family": expect.stringContaining("system-ui"),
+      "font-family": fontFamily,
       "font-size": "16px",
       color: "#111827",
     });
@@ -257,7 +258,7 @@ describe("buildStyleFromAppearance", () => {
   });
 
   it("rejects unknown themes instead of silently falling back", () => {
-    expect(() => buildStyleFromAppearance({ theme: "legacy" as "none" | "arcpay" })).toThrowError(
+    expect(() => buildStyleFromAppearance({ theme: "legacy" as "none" | "arcpay" })).toThrow(
       ArcPayError,
     );
   });

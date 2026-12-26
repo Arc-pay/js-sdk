@@ -29,7 +29,7 @@ export const submitCardToCardEntry = async <T>(
   card: unknown,
 ): Promise<T> => {
   for (let attempt = 0; ; attempt++) {
-    const ticket = await client.post<unknown>(ticketPath, ticketBody);
+    const ticket = await client.post(ticketPath, ticketBody);
     if (!isTicketResponse(ticket)) {
       throw new ArcPayError({
         type: "api_error",

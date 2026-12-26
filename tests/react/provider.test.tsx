@@ -60,6 +60,6 @@ describe("ArcPayProvider + useArcPay", () => {
       useArcPay();
       return null;
     };
-    expect(() => render(<Bad />)).toThrowError(/ArcPayProvider/i);
+    expect(() => render(<Bad />)).toThrow(/ArcPayProvider/i);
   });
 });

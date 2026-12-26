@@ -35,7 +35,8 @@ function load(publishableKey: string): Promise<ArcPayInstance> {
   try {
     validatePublishableKey(publishableKey);
   } catch (err) {
-    return Promise.reject(err);
+    if (err instanceof Error) return Promise.reject(err);
+    throw err;
   }
   const key = publishableKey;
   const existing = cache.get(key);

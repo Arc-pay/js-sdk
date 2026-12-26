@@ -63,4 +63,4 @@ const badMethod: CreateSubscriptionRequest = {
   payment_method: "tpay",
 };
 
-void [subscription, additive, cycle, savedCard, payoutCard, badMethod];
+export { subscription, additive, cycle, savedCard, payoutCard, badMethod };

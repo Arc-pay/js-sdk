@@ -12,8 +12,10 @@ import type {
   WalletTokenExecutePaymentRequest,
 } from "../../src/server";
 
-type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
-const expectType = <T extends true>(): T => true as T;
+type Equal<A, B> = (<T>(value: T) => T extends A ? 1 : 2) extends <T>(value: T) => T extends B ? 1 : 2
+  ? true
+  : false;
+const expectType = <T extends true>(value?: T): T | undefined => value;
 
 // A provider card route is a bank_card request: card data, no wallet_interaction.
 const providerCardRoute: CardExecutePaymentRequest = {
@@ -117,7 +119,7 @@ const readmePhoneMethod = async (client: ArcPayClient, paymentId: string, phone:
   const method = (
     await client.listAvailablePaymentMethods({ environment: "sandbox", currency: "GHS", payer_country: "GH" })
   ).find((m) => m.method === "airtel_gh");
-  void method?.payer_input?.fields;
+  if (!method?.payer_input?.fields) throw new Error("airtel_gh takes no payer input");
   return client.executePayment(
     paymentId,
     {
@@ -135,7 +137,7 @@ const readmePhoneMethod = async (client: ArcPayClient, paymentId: string, phone:
 type DiscoveryResult = Awaited<ReturnType<ArcPayClient["listAvailablePaymentMethods"]>>;
 expectType<Equal<DiscoveryResult, AvailablePaymentMethod[]>>();
 
-void [
+export {
   viaUnion,
   localWallet,
   bankCard,
@@ -155,7 +157,7 @@ void [
   payment,
   discovery,
   readmePhoneMethod,
-];
+};
 
 // Apple Pay / Google Pay: wallet_token_id is optional; no card_token_id, no wallet_interaction.
 const applePay: ExecutePaymentRequest = {
@@ -201,7 +203,7 @@ const routeWithWalletToken: BankCardRouteExecutePaymentRequest = {
   wallet_token_id: "x",
 };
 
-void [
+export {
   applePay,
   walletTokenAccepted,
   applePayWithoutToken,
@@ -211,4 +213,4 @@ void [
   cardWithWalletToken,
   walletWithWalletToken,
   routeWithWalletToken,
-];
+};

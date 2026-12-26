@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { ArcPayClient } from "../../src/server";
 import { EXECUTE_IDEMPOTENCY_KEY, ok, fetchMock, useServerRuntime } from "./client-harness";
+import { requestBody } from "../fetch-mock";
 
 describe("server ArcPayClient", () => {
   useServerRuntime();
@@ -36,7 +37,7 @@ describe("server ArcPayClient", () => {
     );
 
     expect(result.wallet_action?.provider).toBe("sberpay");
-    const [, init] = fetchMock.mock.calls[0]!;
+    const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init.body as string)).toMatchObject({
       payment_method: "sberpay",
       wallet_interaction: {
@@ -93,7 +94,7 @@ describe("server ArcPayClient", () => {
       back_url: "https://merchant.example/return",
       params: { expires_in: "900" },
     });
-    const [, init] = fetchMock.mock.calls[0]!;
+    const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init.body as string)).toMatchObject({
       payment_method: "sbp",
       wallet_interaction: {
@@ -134,7 +135,7 @@ describe("server ArcPayClient", () => {
     );
 
     expect(result.wallet_action?.provider).toBe("airtel_gh");
-    const [, init] = fetchMock.mock.calls[0]!;
+    const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init.body as string)).toMatchObject({
       payment_method: "airtel_gh",
       wallet_interaction: { payment_method_data: { phone_number: "+233200000000" } },
@@ -196,8 +197,8 @@ describe("server ArcPayClient", () => {
     );
 
     expect(result.redirect_url).toBe("https://provider.example/3ds/abc");
-    const [, init] = fetchMock.mock.calls[0]!;
-    const sent = JSON.parse(init.body as string);
+    const [, init] = fetchMock.mock.calls[0];
+    const sent = requestBody(init);
     expect(sent).toMatchObject({
       payment_method: "bank_card",
       card_token_id: "018f2f6a-4f53-7b9b-8f7b-2f0d9f6f2a40",
@@ -230,9 +231,7 @@ describe("server ArcPayClient", () => {
       { payment_method: "sbp", wallet_interaction: { action: "qr" } },
       { idempotencyKey: EXECUTE_IDEMPOTENCY_KEY },
     );
-    const bodies = fetchMock.mock.calls.map(([, init]) =>
-      JSON.parse((init as { body: string }).body),
-    );
+    const bodies = fetchMock.mock.calls.map(([, init]): unknown => requestBody(init));
     expect(bodies[0]).toEqual({ payment_method: "airtel_gh" });
     expect(bodies[1]).toEqual({ payment_method: "sbp", wallet_interaction: { action: "qr" } });
   });

@@ -51,11 +51,14 @@ const SPLIT_FIELDS = [
   "cardCvv",
 ] as const satisfies readonly SplitFieldType[];
 
-const createChannelId = (): string => {
-  if (!globalThis.crypto?.randomUUID) {
+// Insecure contexts and old browsers have no crypto.randomUUID.
+const createChannelId = (
+  scope: { crypto?: Partial<Pick<Crypto, "randomUUID">> } = globalThis,
+): string => {
+  if (!scope.crypto?.randomUUID) {
     throw validationError("crypto_unavailable", "crypto.randomUUID is required for Hosted Fields");
   }
-  return globalThis.crypto.randomUUID();
+  return scope.crypto.randomUUID();
 };
 
 const assertNonEmptyTokenizeInput = (
@@ -189,7 +192,7 @@ export class Elements {
       wasDone = event.isComplete && event.isValid;
       if (!wasDone || was || !element.autoAdvance || !focused) return;
       timer = setTimeout(() => {
-        const next = SPLIT_FIELDS[SPLIT_FIELDS.indexOf(field as SplitFieldType) + 1];
+        const next = SPLIT_FIELDS[SPLIT_FIELDS.indexOf(field) + 1];
         const nextElement = next ? this.elementMap.get(next) : undefined;
         if (nextElement?.isReady()) nextElement.focus();
       }, 300);
@@ -280,7 +283,7 @@ export class Elements {
 
       const onMessage = (event: MessageEvent) => {
         // C4: use parseIncoming for origin + arcpay: prefix guard.
-        const data = parseIncoming<IframeToParent>(event, iframeOrigin);
+        const data = parseIncoming(event, iframeOrigin);
         if (!data) return;
         const channelId = "channelId" in data ? data.channelId : undefined;
         if (typeof channelId !== "string" || channelId !== this.channelId) return;
@@ -366,7 +369,7 @@ export class Elements {
       }, timeoutMs);
 
       const onMessage = (event: MessageEvent) => {
-        const data = parseIncoming<IframeToParent>(event, iframeOrigin);
+        const data = parseIncoming(event, iframeOrigin);
         if (!data) return;
         const channelId = "channelId" in data ? data.channelId : undefined;
         if (typeof channelId !== "string" || channelId !== this.channelId) return;
@@ -396,7 +399,8 @@ export class Elements {
       } catch (error) {
         clearTimeout(timer);
         window.removeEventListener("message", onMessage);
-        reject(error);
+        // Thrown inside the executor: rejects with the same value.
+        throw error;
       }
     });
   }

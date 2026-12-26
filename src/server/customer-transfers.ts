@@ -83,7 +83,7 @@ export interface CustomerTransferSession {
   updated_at?: string;
   version?: number;
   /** Safe indicators only; merchant-bound values are never returned. */
-  bound_recipient_fields?: Array<"first_name" | "last_name" | "middle_name" | "email">;
+  bound_recipient_fields?: ("first_name" | "last_name" | "middle_name" | "email")[];
   card?: {
     card_mask?: string;
     card_scheme?: string;

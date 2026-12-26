@@ -11,7 +11,15 @@ test.describe("raw tokenize API exposure", () => {
     const hasRawTokenize = await page.evaluate(() => {
       const arcpay = (window as ArcPayTestWindow).__arcpay;
       if (!arcpay) throw new Error("ArcPay fixture was not initialized");
-      return typeof arcpay.tokenize === "function" || typeof arcpay.client?.post === "function";
+      const surface: object = arcpay;
+      const client = "client" in surface ? surface.client : undefined;
+      return (
+        ("tokenize" in surface && typeof surface.tokenize === "function") ||
+        (typeof client === "object" &&
+          client !== null &&
+          "post" in client &&
+          typeof client.post === "function")
+      );
     });
 
     expect(hasRawTokenize).toBe(false);

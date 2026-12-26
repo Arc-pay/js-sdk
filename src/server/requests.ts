@@ -3,14 +3,12 @@ import { ArcPayError } from "../core/errors";
 import { isIdempotencyKey } from "../core/idempotency";
 import type {
   BankCardRouteExecutePaymentRequest,
-  CardExecutePaymentRequest,
-  WalletExecutePaymentRequest,
-  WalletTokenExecutePaymentRequest,
   CaptureRequest,
   CreateLinkRequest,
   FiscalItem,
   CreateRefundRequest,
   ExecutePaymentRequest,
+  WalletInteraction,
   CreateSubscriptionRequest,
 } from "./types";
 import type { RequestOptions, RequestOptionsInput } from "./config";
@@ -54,29 +52,35 @@ const invalidRequest = (message: string, param?: string): ArcPayError =>
     retryable: false,
   });
 
+/** The request as JavaScript callers may send it: nothing is guaranteed by the union types. */
+interface ExecutePaymentFields {
+  payment_method?: unknown;
+  card_token_id?: unknown;
+  wallet_token_id?: unknown;
+  wallet_interaction?: Partial<WalletInteraction>;
+}
+
 /** Apple Pay / Google Pay: the payer's token went to card-entry, only its id comes here. */
 const assertWalletTokenRequest = (body: ExecutePaymentInput): void => {
-  const card = body as CardExecutePaymentRequest;
-  const wallet = body as WalletExecutePaymentRequest;
-  const walletToken = body as WalletTokenExecutePaymentRequest;
+  const input: ExecutePaymentFields = body;
   // The token is optional: without one the server asks for a provider payment page (or refuses
   // with wallet_token_required). A present one must be a non-empty string.
   if (
-    walletToken.wallet_token_id !== undefined &&
-    (typeof walletToken.wallet_token_id !== "string" || walletToken.wallet_token_id === "")
+    input.wallet_token_id !== undefined &&
+    (typeof input.wallet_token_id !== "string" || input.wallet_token_id === "")
   ) {
     throw invalidRequest(
       `wallet_token_id must be a non-empty string for ${body.payment_method}; get it from submitWalletToken()`,
       "wallet_token_id",
     );
   }
-  if (card.card_token_id !== undefined) {
+  if (input.card_token_id !== undefined) {
     throw invalidRequest(
       `card_token_id is not accepted for ${body.payment_method}`,
       "card_token_id",
     );
   }
-  if (wallet.wallet_interaction !== undefined) {
+  if (input.wallet_interaction !== undefined) {
     throw invalidRequest(
       `wallet_interaction is not accepted for ${body.payment_method}; send wallet_token_id or omit it`,
       "wallet_interaction",
@@ -88,15 +92,14 @@ const assertWalletTokenRequest = (body: ExecutePaymentInput): void => {
 const assertCardOrWalletRequest = (body: ExecutePaymentInput): void => {
   // PaymentMethod is an open string, so the request union does not narrow on it. Card payments use
   // bank_card: card_token_id, no wallet_interaction.
-  const card = body as CardExecutePaymentRequest;
-  const wallet = body as WalletExecutePaymentRequest;
+  const input: ExecutePaymentFields = body;
   const isCard =
     body.payment_method === "bank_card" ||
-    (wallet.wallet_interaction === undefined && card.card_token_id !== undefined);
+    (input.wallet_interaction === undefined && input.card_token_id !== undefined);
   // A bank_card route can be a provider page: an omitted token is the server's decision
   // (`missing_card_token_id` when the resolved route needs card entry); an empty one is a bug.
-  const tokenless = body.payment_method === "bank_card" && card.card_token_id === undefined;
-  if (isCard && !tokenless && !card.card_token_id) {
+  const tokenless = body.payment_method === "bank_card" && input.card_token_id === undefined;
+  if (isCard && !tokenless && !input.card_token_id) {
     throw new ArcPayError({
       type: "validation_error",
       code: "missing_card_token_id",
@@ -107,8 +110,8 @@ const assertCardOrWalletRequest = (body: ExecutePaymentInput): void => {
   // wallet_interaction is optional: whether the method's route needs one is the server's
   // decision (`invalid_request` names it). Only what is sent is checked: a sent provider must
   // match payment_method (the server enforces the same), an omitted one takes payment_method.
-  const provider = isCard ? undefined : wallet.wallet_interaction?.provider;
-  if (provider !== undefined && provider !== wallet.payment_method) {
+  const provider = isCard ? undefined : input.wallet_interaction?.provider;
+  if (provider !== undefined && provider !== body.payment_method) {
     throw invalidRequest(
       "wallet_interaction.provider must match payment_method",
       "wallet_interaction.provider",
@@ -116,8 +119,11 @@ const assertCardOrWalletRequest = (body: ExecutePaymentInput): void => {
   }
 };
 
+const hasPaymentMethod = (body: ExecutePaymentFields | null | undefined): boolean =>
+  Boolean(body?.payment_method);
+
 export const normalizeExecutePaymentRequest = (body: ExecutePaymentInput): ExecutePaymentInput => {
-  if (!body || !body.payment_method) {
+  if (!hasPaymentMethod(body)) {
     throw new ArcPayError({
       type: "validation_error",
       code: "invalid_request",
@@ -237,7 +243,8 @@ export const normalizeCreateSubscriptionRequest = (
 
 /** appendQuery drops empty values, which would turn a blank filter into "list everything". */
 export const requireNonBlankFilter = (value: string | undefined, param: string): void => {
-  if (value !== undefined && value.trim() === "") {
+  const blank = value === undefined ? false : value.trim() === "";
+  if (blank) {
     throw new ArcPayError({
       type: "validation_error",
       code: "invalid_request",

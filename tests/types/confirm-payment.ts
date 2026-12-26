@@ -18,7 +18,7 @@ const existing: Promise<ConfirmPaymentResult> = confirmPayment({
 const hostedPage = confirmPayment({
   paymentId: "pay_1",
   followRedirect: true,
-  navigate: (url: string) => void url,
+  navigate: (_url: string) => undefined,
   executePayment: execute,
 });
 
@@ -38,4 +38,4 @@ const exhaustive = (result: ConfirmPaymentResult): string => {
   }
 };
 
-void [existing, hostedPage, exhaustive];
+export { existing, hostedPage, exhaustive };

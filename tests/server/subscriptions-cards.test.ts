@@ -52,12 +52,15 @@ const useSubscriptionsClient = (): void => {
 };
 
 const sent = (call = 0) => {
-  const [url, init] = fetchMock.mock.calls[call]!;
+  const [url, init] = fetchMock.mock.calls[call];
   return {
     url: String(url),
     method: init.method as string,
     headers: init.headers as Record<string, string>,
-    body: init.body === undefined ? undefined : JSON.parse(init.body),
+    body:
+      typeof init.body === "string"
+        ? (JSON.parse(init.body) as Record<string, unknown>)
+        : undefined,
   };
 };
 
@@ -180,7 +183,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
     async (owner) => {
       const saved = { customer_id: owner } as unknown as { customer_id: string };
       const payout = { customer_reference: owner } as unknown as { customer_reference: string };
-      const calls: Array<[string, () => Promise<unknown>]> = [
+      const calls: [string, () => Promise<unknown>][] = [
         ["customer_id", () => client.listSavedCards(saved)],
         ["customer_id", () => client.deleteSavedCard("tok_1", saved)],
         ["customer_reference", () => client.listCustomerTransferCards(payout)],
@@ -356,7 +359,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
         { idempotencyKey: IDEMPOTENCY_KEY },
       );
       expect(sent(0).url).toBe(`${API}/payments`);
-      expect(sent(0).body.save_card).toBe(true);
+      expect(sent(0).body?.save_card).toBe(true);
 
       await client.createSubscription(
         {
@@ -370,10 +373,10 @@ describe("server ArcPayClient subscriptions and cards", () => {
         },
         { idempotencyKey: IDEMPOTENCY_KEY },
       );
-      expect(sent(1).body.initial_payment_id).toBe(PAY);
+      expect(sent(1).body?.initial_payment_id).toBe(PAY);
     });
 
-    const cases: Array<[string, () => Promise<unknown>, string, string, unknown]> = [];
+    const cases: [string, () => Promise<unknown>, string, string, unknown][] = [];
     const opts = { idempotencyKey: IDEMPOTENCY_KEY };
     const add = (
       name: string,

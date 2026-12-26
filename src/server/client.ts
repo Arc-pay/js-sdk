@@ -469,7 +469,7 @@ export class ArcPayClient {
     opts?: RequestOptions,
   ): Promise<CustomerDisbursementList> {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(query))
+    for (const [key, value] of Object.entries<string | number | undefined>(query))
       if (value !== undefined) params.set(key, String(value));
     return this.request(
       "GET",
@@ -731,7 +731,7 @@ export class ArcPayClient {
     opts: RequestOptions = {},
   ): Promise<void> {
     requireCardOwner(query.customer_id, "customer_id");
-    return this.request<void>(
+    return this.request(
       "DELETE",
       appendQuery(`/cards/${encodeURIComponent(cardTokenId)}`, query),
       undefined,

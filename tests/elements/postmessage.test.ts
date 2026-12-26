@@ -63,7 +63,7 @@ describe("postToIframe", () => {
       publishableKey: "pk_test_abc",
       channelId: "channel-test-123",
     };
-    expect(() => postToIframe(iframe, msg, "*")).toThrowError(ArcPayError);
+    expect(() => postToIframe(iframe, msg, "*")).toThrow(ArcPayError);
     expect(() => postToIframe(iframe, msg, "*")).toThrow(
       /wildcard_origin_forbidden|cannot be '\*'/,
     );
@@ -72,7 +72,7 @@ describe("postToIframe", () => {
   it("throws ArcPayError(iframe_not_loaded) when iframe.contentWindow is null", () => {
     const iframe = makeIframe(false);
     const msg = { type: "arcpay:clear" as const };
-    expect(() => postToIframe(iframe, msg, "https://elements.arcpay.space")).toThrowError(
+    expect(() => postToIframe(iframe, msg, "https://elements.arcpay.space")).toThrow(
       ArcPayError,
     );
     expect(() => postToIframe(iframe, msg, "https://elements.arcpay.space")).toThrow(
@@ -116,7 +116,7 @@ describe("postToParent", () => {
 
   it("throws when targetOrigin is '*'", () => {
     const msg = { type: "arcpay:ready" as const };
-    expect(() => postToParent(msg, "*")).toThrowError(ArcPayError);
+    expect(() => postToParent(msg, "*")).toThrow(ArcPayError);
     expect(() => postToParent(msg, "*")).toThrow(/cannot be '\*'/);
   });
 });

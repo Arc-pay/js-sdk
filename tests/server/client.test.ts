@@ -52,7 +52,7 @@ describe("server ArcPayClient", () => {
     expect(aborted).toBe(false);
     expect(payment.cancellation?.state).toBe("pending");
     expect(payment.new_attempt_allowed).toBe(false);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.arcpay.space/v1/payments/pay%201/cancel");
     expect(init.method).toBe("POST");
     expect(init.body).toBe(JSON.stringify({ reason: "switch_payment_method" }));
@@ -78,7 +78,7 @@ describe("server ArcPayClient", () => {
       },
       { idempotencyKey: CAPTURE_IDEMPOTENCY_KEY },
     );
-    const [, init] = fetchMock.mock.calls[0]!;
+    const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init.body)).toMatchObject({
       stored_credential_reason: "recurring",
       recurring_frequency_days: 30,
@@ -103,14 +103,14 @@ describe("server ArcPayClient", () => {
       },
       { idempotencyKey: CAPTURE_IDEMPOTENCY_KEY },
     );
-    const [, init] = fetchMock.mock.calls[0]!;
+    const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init.body)).toMatchObject({ capture_mode: "two_stage" });
   });
 
   it("rejects publishable keys on server APIs", () => {
     expect(() =>
       createArcPayClient({ secretKey: "pk_test_x", fetch: fetchMock as unknown as typeof fetch }),
-    ).toThrowError(ArcPayError);
+    ).toThrow(ArcPayError);
   });
 
   it("fails closed when the server SDK is constructed in a browser runtime", () => {
@@ -125,7 +125,7 @@ describe("server ArcPayClient", () => {
 
     expect(() =>
       createArcPayClient({ secretKey: "sk_test_x", fetch: fetchMock as unknown as typeof fetch }),
-    ).toThrowError(ArcPayError);
+    ).toThrow(ArcPayError);
     expect(() =>
       createArcPayClient({ secretKey: "sk_test_x", fetch: fetchMock as unknown as typeof fetch }),
     ).toThrow(/server cannot be used in browser bundles/i);
@@ -138,7 +138,7 @@ describe("server ArcPayClient", () => {
         secretKey: "sk_test_x",
         fetch: fetchMock as unknown as typeof fetch,
       }),
-    ).toThrowError(ArcPayError);
+    ).toThrow(ArcPayError);
   });
 
   it.each([IDEMPOTENCY_KEY, "550e8400-e29b-41d4-a716-446655440000"])(
@@ -172,7 +172,7 @@ describe("server ArcPayClient", () => {
         { idempotencyKey },
       );
 
-      const [url, init] = fetchMock.mock.calls[0]!;
+      const [url, init] = fetchMock.mock.calls[0];
       expect(url).toBe("https://api.example.test/v1/payments");
       expect(init.method).toBe("POST");
       expect(init.headers.Authorization).toBe("Bearer sk_test_x");
