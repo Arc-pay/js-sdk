@@ -8,8 +8,16 @@
   "env": { "builtin": true, "browser": true, "node": true },
   // no-floating-promises, no-misused-promises etc. need type information (oxlint-tsgolint).
   "options": { "typeAware": true },
-  "ignorePatterns": ["dist/**", "e2e/fixtures/**", "node_modules/**", "playwright-report/**", "test-results/**"],
+  "ignorePatterns": ["dist/**", "e2e/fixtures/**", "node_modules/**", "playwright-report/**", "test-results/**", "tests/types/generated/**"],
   "rules": {
+    // Size and complexity limits. No ratchet and no disable comments: split the code instead.
+    "complexity": ["error", { "max": 20 }],
+    "max-depth": ["error", 4],
+    "max-lines-per-function": [
+      "error",
+      { "max": 200, "skipBlankLines": true, "skipComments": true },
+    ],
+    "max-lines": ["error", { "max": 800, "skipBlankLines": true, "skipComments": true }],
     "no-array-constructor": "error",
     "no-unused-expressions": "error",
     "no-unused-vars": "error",
