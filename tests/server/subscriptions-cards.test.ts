@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach , type Mock } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { createArcPayClient } from "../../src/server";
 import type { ArcPayClient, RequestOptions } from "../../src/server/client";
 
@@ -13,19 +13,21 @@ const ok = (body: unknown, status = 200): Response =>
 
 type Loose = Record<string, (...args: unknown[]) => Promise<unknown>>;
 
-describe("server ArcPayClient subscriptions and cards", () => {
-  // Typed as fetch, so that async implementations are not reported as void callbacks.
-  let fetchMock: Mock<(url: string, init: RequestInit) => Promise<Response>>;
-  let client: ArcPayClient;
-  let windowDescriptor: PropertyDescriptor | undefined;
-  let documentDescriptor: PropertyDescriptor | undefined;
+// Typed as fetch, so that async implementations are not reported as void callbacks.
+let fetchMock: Mock<(url: string, init: RequestInit) => Promise<Response>>;
+let client: ArcPayClient;
+let windowDescriptor: PropertyDescriptor | undefined;
+let documentDescriptor: PropertyDescriptor | undefined;
 
+const useSubscriptionsClient = (): void => {
   beforeEach(() => {
     windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
     documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, "document");
     Object.defineProperty(globalThis, "window", { configurable: true, value: undefined });
     Object.defineProperty(globalThis, "document", { configurable: true, value: undefined });
-    fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>().mockImplementation(async () => ok({ id: "sub_1" }));
+    fetchMock = vi
+      .fn<(url: string, init: RequestInit) => Promise<Response>>()
+      .mockImplementation(async () => ok({ id: "sub_1" }));
     client = createArcPayClient({
       secretKey: "sk_test_fixture",
       apiBase: API,
@@ -47,16 +49,20 @@ describe("server ArcPayClient subscriptions and cards", () => {
       delete (globalThis as { document?: unknown }).document;
     }
   });
+};
 
-  const sent = (call = 0) => {
-    const [url, init] = fetchMock.mock.calls[call]!;
-    return {
-      url: String(url),
-      method: init.method as string,
-      headers: init.headers as Record<string, string>,
-      body: init.body === undefined ? undefined : JSON.parse(init.body),
-    };
+const sent = (call = 0) => {
+  const [url, init] = fetchMock.mock.calls[call]!;
+  return {
+    url: String(url),
+    method: init.method as string,
+    headers: init.headers as Record<string, string>,
+    body: init.body === undefined ? undefined : JSON.parse(init.body),
   };
+};
+
+describe("server ArcPayClient subscriptions and cards", () => {
+  useSubscriptionsClient();
 
   it("creates a direct subscription with idempotency, retry schedule and receipt items", async () => {
     const body = {
@@ -186,6 +192,10 @@ describe("server ArcPayClient subscriptions and cards", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("server ArcPayClient subscriptions and cards", () => {
+  useSubscriptionsClient();
 
   it("cancels at once with an empty body by default", async () => {
     await client.cancelSubscription("sub_1");
@@ -321,6 +331,10 @@ describe("server ArcPayClient subscriptions and cards", () => {
       method: "GET",
     });
   });
+});
+
+describe("server ArcPayClient subscriptions and cards", () => {
+  useSubscriptionsClient();
 
   describe("attach payment, billing hold and terms update", () => {
     const SUB = "22222222-2222-7222-8222-222222222222";
@@ -359,9 +373,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
       expect(sent(1).body.initial_payment_id).toBe(PAY);
     });
 
-    const cases: Array<
-      [string, () => Promise<unknown>, string, string, unknown]
-    > = [];
+    const cases: Array<[string, () => Promise<unknown>, string, string, unknown]> = [];
     const opts = { idempotencyKey: IDEMPOTENCY_KEY };
     const add = (
       name: string,
@@ -379,12 +391,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
     );
     add(
       "bindBillingHoldPayment",
-      () =>
-        client.bindBillingHoldPayment(
-          SUB,
-          { hold_id: HOLD, payment_id: PAY },
-          opts,
-        ),
+      () => client.bindBillingHoldPayment(SUB, { hold_id: HOLD, payment_id: PAY }, opts),
       "POST",
       `${base}/billing-hold/payment`,
       { hold_id: HOLD, payment_id: PAY },
@@ -455,10 +462,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
             payment_id: PAY,
           }),
       ],
-      [
-        "releaseBillingHold",
-        () => (client as unknown as Loose).releaseBillingHold(SUB, HOLD),
-      ],
+      ["releaseBillingHold", () => (client as unknown as Loose).releaseBillingHold(SUB, HOLD)],
       [
         "paySubscription",
         () => (client as unknown as Loose).paySubscription(SUB, { payment_id: PAY }),
