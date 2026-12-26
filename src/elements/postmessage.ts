@@ -18,7 +18,12 @@ export interface HostedFieldHelp {
 
 // Parent → iframe
 export type ParentToIframe =
-  | { type: "arcpay:hello"; origin: string; publishableKey: string; channelId: string }
+  | {
+      type: "arcpay:hello";
+      origin: string;
+      publishableKey: string;
+      channelId: string;
+    }
   | {
       type: "arcpay:configure";
       field: FieldType;
@@ -47,10 +52,20 @@ export type IframeToParent =
       field: FieldType;
       channelId: string;
     }
-  | { type: "arcpay:focus"; field: FieldType; help: HostedFieldHelp | null; channelId: string }
+  | {
+      type: "arcpay:focus";
+      field: FieldType;
+      help: HostedFieldHelp | null;
+      channelId: string;
+    }
   | { type: "arcpay:submit"; field: FieldType; channelId: string }
   | { type: "arcpay:escape"; field: FieldType; channelId: string }
-  | { type: "arcpay:blur"; field: FieldType; issue: HostedFieldIssue | null; channelId: string }
+  | {
+      type: "arcpay:blur";
+      field: FieldType;
+      issue: HostedFieldIssue | null;
+      channelId: string;
+    }
   | {
       type: "arcpay:change";
       field: FieldType;
@@ -120,23 +135,6 @@ const TOKENIZE_ERROR_TYPES: readonly TokenizeErrorType[] = [
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const isStringRecord = (value: unknown): value is Record<string, string> =>
-  isRecord(value) && Object.values(value).every((entry) => typeof entry === "string");
-
-const isStyleSubset = (value: unknown): value is StyleSubset => {
-  if (!isRecord(value)) return false;
-  return (
-    isStringRecord(value.base) &&
-    (value.invalid === undefined || isStringRecord(value.invalid)) &&
-    (value.focus === undefined || isStringRecord(value.focus)) &&
-    (value.complete === undefined || isStringRecord(value.complete)) &&
-    (value.empty === undefined || isStringRecord(value.empty)) &&
-    (value.disabled === undefined || isStringRecord(value.disabled)) &&
-    (value.hover === undefined || isStringRecord(value.hover)) &&
-    (value.autofill === undefined || isStringRecord(value.autofill))
-  );
-};
-
 const isField = (value: unknown): value is FieldType =>
   typeof value === "string" && FIELDS.includes(value as FieldType);
 
@@ -184,31 +182,11 @@ const hasStrings = (data: MessageData, ...keys: string[]): boolean =>
 const isOptional = (data: MessageData, key: string, type: "string" | "boolean"): boolean =>
   !(key in data) || data[key] === undefined || typeof data[key] === type;
 
-const isHello = (data: MessageData): boolean =>
-  hasStrings(data, "origin", "publishableKey", "channelId");
-
-const isConfigure = (data: MessageData): boolean =>
+const isFocus = (data: MessageData): boolean =>
   "field" in data &&
-  "payload" in data &&
-  isField(data.field) &&
-  isStyleSubset(data.payload) &&
-  (!("placeholder" in data) || typeof data.placeholder === "string") &&
-  (!("options" in data) || data.options === undefined || isRecord(data.options));
-
-const isPlaceholder = (data: MessageData): boolean =>
-  "field" in data && isField(data.field) && hasStrings(data, "placeholder");
-
-// The parent sends a bare `focus`; the iframe's one carries its field and help.
-const isFocus = (data: MessageData): boolean => {
-  if (!("field" in data) && !("help" in data)) return true;
-  return (
-    "field" in data &&
-    "help" in data &&
-    isField(data.field) &&
-    hasRequiredRouting(data) &&
-    (data.help === null || isHostedFieldHelp(data.help))
-  );
-};
+  "help" in data &&
+  hasRequiredRouting(data) &&
+  (data.help === null || isHostedFieldHelp(data.help));
 
 const isRecipientResult = (data: MessageData): boolean =>
   hasStrings(data, "setupId", "cardTokenId", "cardMask", "cardScheme") &&
@@ -252,22 +230,14 @@ const isTokenizeError = (data: MessageData): boolean =>
   isOptional(data, "code", "string") &&
   hasStrings(data, "message");
 
-// Keys carry the `arcpay:` prefix, so a message type never reaches an Object.prototype member.
+// Messages the iframe sends; the parent ignores every other type. Keys carry the `arcpay:` prefix,
+// so a message type never reaches an Object.prototype member.
 const MESSAGE_VALIDATORS: Record<string, (data: MessageData) => boolean> = {
-  "arcpay:hello": isHello,
-  "arcpay:configure": isConfigure,
-  "arcpay:options": (data) => "options" in data && isRecord(data.options),
-  "arcpay:style": (data) => "payload" in data && isStyleSubset(data.payload),
-  "arcpay:placeholder": isPlaceholder,
   "arcpay:focus": isFocus,
-  "arcpay:clear": () => true,
   "arcpay:ready": hasRequiredRouting,
   "arcpay:configured": hasRequiredRouting,
   "arcpay:submit": hasRequiredRouting,
   "arcpay:escape": hasRequiredRouting,
-  "arcpay:tokenize": (data) => hasStrings(data, "paymentId", "idempotencyKey"),
-  "arcpay:tokenize-recipient": (data) =>
-    "setupId" in data && typeof data.setupId === "string" && data.setupId.length > 0,
   "arcpay:recipient-result": isRecipientResult,
   "arcpay:rejected": isRejected,
   "arcpay:blur": isBlur,
@@ -276,7 +246,7 @@ const MESSAGE_VALIDATORS: Record<string, (data: MessageData) => boolean> = {
   "arcpay:tokenize-error": isTokenizeError,
 };
 
-const isKnownArcpayMessage = (data: unknown): data is ParentToIframe | IframeToParent => {
+const isKnownArcpayMessage = (data: unknown): data is IframeToParent => {
   if (!isArcpayMessage(data)) return false;
   return MESSAGE_VALIDATORS[data.type]?.(data) ?? false;
 };
@@ -317,5 +287,5 @@ export const parseIncoming = (
 ): IframeToParent | null => {
   if (event.origin !== expectedOrigin) return null;
   if (!isKnownArcpayMessage(event.data)) return null;
-  return event.data as IframeToParent;
+  return event.data;
 };

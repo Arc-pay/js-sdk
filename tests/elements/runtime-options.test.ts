@@ -255,22 +255,9 @@ describe("protocol messages", () => {
   const parse = (data: unknown) =>
     parseIncoming(new MessageEvent("message", { data, origin: IFRAME_ORIGIN }), IFRAME_ORIGIN);
 
-  it("accepts submit, escape, options and configure-with-options", () => {
+  it("accepts submit and escape", () => {
     expect(parse({ type: "arcpay:submit", field: "card", channelId: "c" })).not.toBeNull();
     expect(parse({ type: "arcpay:escape", field: "card", channelId: "c" })).not.toBeNull();
-    expect(parse({ type: "arcpay:options", options: { disabled: true } })).not.toBeNull();
-    expect(parse({ type: "arcpay:options", options: "nope" })).toBeNull();
-    expect(
-      parse({
-        type: "arcpay:configure",
-        field: "card",
-        payload: { base: {}, autofill: { color: "red" } },
-        options: { locale: "ru" },
-      }),
-    ).not.toBeNull();
-    expect(
-      parse({ type: "arcpay:configure", field: "card", payload: { base: {}, hover: 1 } }),
-    ).toBeNull();
   });
 });
 

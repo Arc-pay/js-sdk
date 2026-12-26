@@ -45,12 +45,26 @@ export interface CustomerTransferCardToken {
   expires_at: string;
 }
 
+const OPTIONAL_PARTY_FIELDS = [
+  "recipient_first_name",
+  "recipient_last_name",
+  "recipient_middle_name",
+  "recipient_email",
+  "recipient_phone",
+  "sender_name",
+  "sender_address",
+  "sender_country",
+  "sender_city",
+] as const;
+
 function compactPayoutPartyProfile(
   profile: PayoutPartyProfile | undefined,
 ): PayoutPartyProfile | undefined {
   if (!profile) return undefined;
   const compact: PayoutPartyProfile = {};
-  for (const [key, value] of Object.entries<string | undefined>({ ...profile })) {
+  for (const [key, value] of Object.entries<string | undefined>({
+    ...profile,
+  })) {
     const trimmed = value?.trim();
     if (trimmed) compact[key as keyof PayoutPartyProfile] = trimmed;
   }
@@ -87,19 +101,8 @@ export function createCustomerTransferSessionClient(
       // Optional party metadata is omitted when blank so the API and selected
       // adapter can distinguish absent fields from explicitly supplied data.
       const payload: Record<string, unknown> = {};
-      const optionalStrings: Record<string, string | undefined> = {
-        recipient_first_name: input.recipient_first_name,
-        recipient_last_name: input.recipient_last_name,
-        recipient_middle_name: input.recipient_middle_name,
-        recipient_email: input.recipient_email,
-        recipient_phone: input.recipient_phone,
-        sender_name: input.sender_name,
-        sender_address: input.sender_address,
-        sender_country: input.sender_country,
-        sender_city: input.sender_city,
-      };
-      for (const [key, value] of Object.entries(optionalStrings)) {
-        const trimmed = value?.trim();
+      for (const key of OPTIONAL_PARTY_FIELDS) {
+        const trimmed = input[key]?.trim();
         if (trimmed) payload[key] = trimmed;
       }
       const recipientProfile = compactPayoutPartyProfile(input.recipient_profile);
@@ -127,7 +130,9 @@ export function createCustomerTransferSessionClient(
         {},
       ),
     verifyOTP: (otpCode: string) =>
-      client.post<CustomerTransferSession>(`${path}/otp/verify`, { otp_code: otpCode }),
+      client.post<CustomerTransferSession>(`${path}/otp/verify`, {
+        otp_code: otpCode,
+      }),
     attachSBP: (input: {
       recipient_bank_member_id: string;
       recipient_phone: string;

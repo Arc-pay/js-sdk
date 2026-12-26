@@ -220,15 +220,22 @@ const sanitizeBlock = (block: Record<string, string>): Record<string, string> =>
   return out;
 };
 
+const STATE_BLOCKS = [
+  "disabled",
+  "hover",
+  "autofill",
+  "focus",
+  "invalid",
+  "complete",
+  "empty",
+] as const;
+
 export const sanitizeStyle = (style: StyleSubset): StyleSubset => {
   const result: StyleSubset = { base: sanitizeBlock(style.base) };
-  if (style.invalid !== undefined) result.invalid = sanitizeBlock(style.invalid);
-  if (style.focus !== undefined) result.focus = sanitizeBlock(style.focus);
-  if (style.complete !== undefined) result.complete = sanitizeBlock(style.complete);
-  if (style.empty !== undefined) result.empty = sanitizeBlock(style.empty);
-  if (style.disabled !== undefined) result.disabled = sanitizeBlock(style.disabled);
-  if (style.hover !== undefined) result.hover = sanitizeBlock(style.hover);
-  if (style.autofill !== undefined) result.autofill = sanitizeBlock(style.autofill);
+  for (const state of STATE_BLOCKS) {
+    const block = style[state];
+    if (block !== undefined) result[state] = sanitizeBlock(block);
+  }
   return result;
 };
 
@@ -282,16 +289,6 @@ const styleFromVariables = (appearance?: HostedFieldsAppearance): StyleSubset =>
   }
   return variableStyle;
 };
-
-const STATE_BLOCKS = [
-  "disabled",
-  "hover",
-  "autofill",
-  "focus",
-  "invalid",
-  "complete",
-  "empty",
-] as const;
 
 export const buildStyleFromAppearance = (appearance?: HostedFieldsAppearance): StyleSubset => {
   assertKnownTheme(appearance?.theme);

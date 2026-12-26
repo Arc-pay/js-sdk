@@ -630,13 +630,7 @@ const resultAfterChallenge = async (
         terminalStatuses,
       });
     } catch {
-      return {
-        status: "requires_action",
-        paymentId: options.paymentId,
-        nextAction: threeDS.action,
-        response: threeDS.response ?? options.response,
-        threeDS,
-      };
+      /* the challenge is still with the payer */
     }
   }
   return {
@@ -713,7 +707,10 @@ export const confirmWalletPayment = async (
   const response = await options.executePayment(
     options.walletInteraction === undefined
       ? { payment_method: options.paymentMethod }
-      : { payment_method: options.paymentMethod, wallet_interaction: options.walletInteraction },
+      : {
+          payment_method: options.paymentMethod,
+          wallet_interaction: options.walletInteraction,
+        },
   );
   const walletAction = normalizeWalletAction(response.wallet_action);
   if (walletAction) {
@@ -725,54 +722,32 @@ export const confirmWalletPayment = async (
       walletAction,
     };
   }
-  if (isTerminalStatus(response.status, terminalStatuses)) {
-    return {
-      status: "terminal",
+  const result = (
+    paymentStatus: PaymentStatus | ExecutePaymentResponse["status"],
+    reason: ConfirmPaymentNonTerminalReason,
+    payment?: PaymentStatusSnapshot,
+  ): ConfirmWalletPaymentResult => {
+    const base = {
       paymentId: options.paymentId,
-      paymentStatus: response.status,
+      ...(payment ? { payment } : {}),
       response,
     };
-  }
-  if (options.waitForPaymentTerminal) {
+    return isTerminalStatus(paymentStatus, terminalStatuses)
+      ? { status: "terminal", paymentStatus, ...base }
+      : { status: "non_terminal", paymentStatus, reason, ...base };
+  };
+  if (!isTerminalStatus(response.status, terminalStatuses) && options.waitForPaymentTerminal) {
     try {
       const payment = await options.waitForPaymentTerminal({
         paymentId: options.paymentId,
         signal: options.signal,
       });
-      if (isTerminalStatus(payment.status, terminalStatuses)) {
-        return {
-          status: "terminal",
-          paymentId: options.paymentId,
-          paymentStatus: payment.status,
-          payment,
-          response,
-        };
-      }
-      return {
-        status: "non_terminal",
-        paymentId: options.paymentId,
-        paymentStatus: payment.status,
-        payment,
-        response,
-        reason: "awaiting_webhook",
-      };
+      return result(payment.status, "awaiting_webhook", payment);
     } catch {
-      return {
-        status: "non_terminal",
-        paymentId: options.paymentId,
-        paymentStatus: response.status,
-        response,
-        reason: "poll_timeout",
-      };
+      return result(response.status, "poll_timeout");
     }
   }
-  return {
-    status: "non_terminal",
-    paymentId: options.paymentId,
-    paymentStatus: response.status,
-    response,
-    reason: "awaiting_webhook",
-  };
+  return result(response.status, "awaiting_webhook");
 };
 
 const htmlEscape = (value: string): string =>

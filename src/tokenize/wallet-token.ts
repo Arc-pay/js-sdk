@@ -1,5 +1,11 @@
-import { API_VERSION, parseErrorResponse, parseSuccessResponse } from "../core/client";
+import {
+  API_VERSION,
+  invalidCardEntryUrl,
+  parseErrorResponse,
+  parseSuccessResponse,
+} from "../core/client";
 import { ArcPayError } from "../core/errors";
+import { invalidTicket, isTicketResponse } from "./card-entry";
 
 /** Wallet that produced the token, as card-entry names it. */
 export type WalletTokenProvider = "apple_pay" | "google_pay";
@@ -53,14 +59,6 @@ const DEFAULT_CARD_ENTRY_HOSTS = [
   "debug-cards.arcpay.space",
 ] as const;
 
-const invalidEndpoint = (): ArcPayError =>
-  new ArcPayError({
-    type: "api_error",
-    code: "invalid_card_entry_url",
-    message: "Invalid card entry endpoint",
-    retryable: false,
-  });
-
 const invalidRequest = (message: string, param?: string): ArcPayError =>
   new ArcPayError({
     type: "validation_error",
@@ -69,13 +67,6 @@ const invalidRequest = (message: string, param?: string): ArcPayError =>
     param,
     retryable: false,
   });
-
-const isTicket = (v: unknown): v is WalletCardEntryTicket =>
-  typeof v === "object" &&
-  v !== null &&
-  typeof (v as WalletCardEntryTicket).ticket === "string" &&
-  (v as WalletCardEntryTicket).ticket.length > 0 &&
-  typeof (v as WalletCardEntryTicket).card_entry_url === "string";
 
 // Runtime checks: JavaScript callers are not held to the parameter types.
 const isWalletProvider = (v: unknown): boolean => v === "apple_pay" || v === "google_pay";
@@ -94,7 +85,7 @@ const checkEndpoint = (cardEntryUrl: string, hosts: readonly string[]): URL => {
   try {
     url = new URL(cardEntryUrl);
   } catch {
-    throw invalidEndpoint();
+    throw invalidCardEntryUrl();
   }
   const allowed = hosts.map((h) => h.toLowerCase());
   if (
@@ -106,7 +97,7 @@ const checkEndpoint = (cardEntryUrl: string, hosts: readonly string[]): URL => {
     url.pathname !== WALLET_TOKEN_PATH ||
     !allowed.includes(url.hostname.toLowerCase())
   ) {
-    throw invalidEndpoint();
+    throw invalidCardEntryUrl();
   }
   return url;
 };
@@ -151,14 +142,7 @@ export const submitWalletToken = async (
   token: WalletTokenRequest["token"],
   opts: SubmitWalletTokenOptions = {},
 ): Promise<WalletTokenResponse> => {
-  if (!isTicket(ticket)) {
-    throw new ArcPayError({
-      type: "api_error",
-      code: "invalid_card_entry_ticket",
-      message: "Invalid card entry ticket response",
-      retryable: false,
-    });
-  }
+  if (!isTicketResponse(ticket)) throw invalidTicket();
   if (!isWalletProvider(provider)) {
     throw invalidRequest("provider must be apple_pay or google_pay", "provider");
   }
