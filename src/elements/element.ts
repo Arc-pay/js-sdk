@@ -52,8 +52,20 @@ export type ElementEvent =
     }
   | { type: "focus"; field: FieldType; help: HostedFieldHelp | null }
   | { type: "blur"; field: FieldType; issue: HostedFieldIssue | null }
-  | { type: "error"; field: FieldType; code: string; reason: string; retryable: boolean }
-  | { type: "loaderror"; field: FieldType; code: string; reason: string; retryable: boolean };
+  | {
+      type: "error";
+      field: FieldType;
+      code: string;
+      reason: string;
+      retryable: boolean;
+    }
+  | {
+      type: "loaderror";
+      field: FieldType;
+      code: string;
+      reason: string;
+      retryable: boolean;
+    };
 
 type Listener = (event: ElementEvent) => void;
 type ElementEventName = ElementEvent["type"];
@@ -69,12 +81,7 @@ const MOUNT_TIMEOUT_MS = 10000;
 const MIN_MOUNT_TIMEOUT_MS = 3000;
 const MAX_MOUNT_TIMEOUT_MS = 120000;
 const HELLO_RETRY_INTERVAL_MS = 250;
-const FIELD_MIN_HEIGHT: Record<FieldType, string> = {
-  card: "44px",
-  cardNumber: "44px",
-  cardExpiry: "44px",
-  cardCvv: "44px",
-};
+const FIELD_MIN_HEIGHT = "44px";
 
 // Older browsers have no reportError.
 const reportListenerError = (
@@ -212,7 +219,7 @@ export class Element {
     iframeURL.searchParams.set("parent_origin", window.location.origin);
     iframeURL.searchParams.set("publishable_key", this.context.publishableKey);
     iframe.src = iframeURL.toString();
-    iframe.style.cssText = `border:0;width:100%;height:100%;min-height:${this.options.minHeight?.trim() ?? FIELD_MIN_HEIGHT[this.field]};display:block;`;
+    iframe.style.cssText = `border:0;width:100%;height:100%;min-height:${this.options.minHeight?.trim() ?? FIELD_MIN_HEIGHT};display:block;`;
     iframe.setAttribute("allow", "payment");
     iframe.setAttribute("data-arcpay-element", this.field);
     iframe.setAttribute("title", accessibleLabel(this.field, this.options));

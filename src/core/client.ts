@@ -88,6 +88,26 @@ const parseRetryAfterSeconds = (value: string | null): number | undefined => {
   return undefined;
 };
 
+export const invalidCardEntryUrl = (): ArcPayError =>
+  new ArcPayError({
+    type: "api_error",
+    code: "invalid_card_entry_url",
+    message: "Invalid card entry endpoint",
+    retryable: false,
+  });
+
+const fetchOrThrow = async (url: string, init: RequestInit): Promise<Response> => {
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    throw new ArcPayError({
+      type: "network_error",
+      message: e instanceof Error ? e.message : "Network request failed",
+      retryable: true,
+    });
+  }
+};
+
 export const parseErrorResponse = async (res: Response): Promise<ArcPayError> => {
   let body: ApiErrorBody = {};
   try {
@@ -139,16 +159,7 @@ export const createClient = (config: ClientConfig): Client => {
     };
     if (body !== undefined) init.body = JSON.stringify(body);
 
-    let res: Response;
-    try {
-      res = await fetch(url, init);
-    } catch (e) {
-      throw new ArcPayError({
-        type: "network_error",
-        message: e instanceof Error ? e.message : "Network request failed",
-        retryable: true,
-      });
-    }
+    const res = await fetchOrThrow(url, init);
     if (!res.ok) throw await parseErrorResponse(res);
     return parseSuccessResponse<T>(res);
   };
@@ -173,32 +184,18 @@ export const createClient = (config: ClientConfig): Client => {
       url.hash ||
       url.origin === new URL(config.apiBase).origin
     ) {
-      throw new ArcPayError({
-        type: "api_error",
-        code: "invalid_card_entry_url",
-        message: "Invalid card entry endpoint",
-        retryable: false,
-      });
+      throw invalidCardEntryUrl();
     }
-    let res: Response;
-    try {
-      res = await fetch(url.toString(), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Arc-Pay-API-Version": API_VERSION,
-          "X-Card-Entry-Ticket": ticket,
-        },
-        body: JSON.stringify(body),
-        signal: opts?.signal,
-      });
-    } catch (e) {
-      throw new ArcPayError({
-        type: "network_error",
-        message: e instanceof Error ? e.message : "Network request failed",
-        retryable: true,
-      });
-    }
+    const res = await fetchOrThrow(url.toString(), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Arc-Pay-API-Version": API_VERSION,
+        "X-Card-Entry-Ticket": ticket,
+      },
+      body: JSON.stringify(body),
+      signal: opts?.signal,
+    });
     if (!res.ok) throw await parseErrorResponse(res);
     return parseSuccessResponse<T>(res);
   };

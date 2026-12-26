@@ -14,21 +14,10 @@ interface Case {
 
 const issue = { code: "c", message: "m", severity: "error" };
 const CASES: Case[] = [
-  { type: "hello", required: { origin: "o", publishableKey: "k", channelId: "c" } },
-  {
-    type: "configure",
-    required: { field: "card", payload: { base: {} } },
-    optional: { placeholder: "p", options: {} },
-  },
-  { type: "options", required: { options: {} } },
-  { type: "style", required: { payload: { base: {}, hover: {} } } },
-  { type: "placeholder", required: { field: "card", placeholder: "p" } },
   { type: "ready", required: routing },
   { type: "configured", required: routing },
   { type: "submit", required: routing },
   { type: "escape", required: routing },
-  { type: "tokenize", required: { paymentId: "p", idempotencyKey: "i" } },
-  { type: "tokenize-recipient", required: { setupId: "s" } },
   {
     type: "recipient-result",
     required: { ...routing, setupId: "s", cardTokenId: "t", cardMask: "m", cardScheme: "v" },
@@ -97,20 +86,28 @@ describe.each(CASES)("arcpay:$type validation", ({ type, required, optional = {}
   });
 });
 
-describe("arcpay:focus and clear", () => {
-  it("accepts a bare focus or clear and requires complete routing for an iframe focus", () => {
-    expect(accepts({ type: "arcpay:focus" })).toBe(true);
-    expect(accepts({ type: "arcpay:clear" })).toBe(true);
+describe("arcpay:focus", () => {
+  it("requires complete routing", () => {
     expect(accepts({ type: "arcpay:focus", ...routing, help: null })).toBe(true);
     expect(accepts({ type: "arcpay:focus", ...routing })).toBe(false);
     expect(accepts({ type: "arcpay:focus", help: null })).toBe(false);
     expect(accepts({ type: "arcpay:focus", ...routing, help: { code: 1 } })).toBe(false);
     expect(accepts({ type: "arcpay:focus", field: "card", help: null })).toBe(false);
   });
+});
 
-  it("keeps present-but-undefined configure keys as they were", () => {
-    const base = { type: "arcpay:configure", field: "card", payload: { base: {} } };
-    expect(accepts({ ...base, placeholder: undefined })).toBe(false);
-    expect(accepts({ ...base, options: undefined })).toBe(true);
+describe("messages only the parent sends", () => {
+  it.each([
+    { type: "arcpay:hello", origin: "o", publishableKey: "k", channelId: "c" },
+    { type: "arcpay:configure", field: "card", payload: { base: {} } },
+    { type: "arcpay:options", options: {} },
+    { type: "arcpay:style", payload: { base: {} } },
+    { type: "arcpay:placeholder", field: "card", placeholder: "p" },
+    { type: "arcpay:focus" },
+    { type: "arcpay:clear" },
+    { type: "arcpay:tokenize", paymentId: "p", idempotencyKey: "i" },
+    { type: "arcpay:tokenize-recipient", setupId: "s" },
+  ])("ignores $type from the iframe origin", (message) => {
+    expect(accepts(message)).toBe(false);
   });
 });
