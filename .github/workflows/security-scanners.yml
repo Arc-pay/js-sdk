@@ -25,7 +25,7 @@ concurrency:
 jobs:
   scanners:
     name: Source security scanners
-    runs-on: [self-hosted, arcpay-security-scan]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Check out exact source
