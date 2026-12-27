@@ -79,10 +79,8 @@ describe.each(CASES)("arcpay:$type validation", ({ type, required, optional = {}
     }
   });
 
-  it("refuses a wrongly typed optional key", () => {
-    for (const key of Object.keys(optional)) {
-      expect(accepts({ ...valid, [key]: 7 }), key).toBe(false);
-    }
+  it.each(Object.keys(optional))("refuses a wrongly typed optional key %s", (key) => {
+    expect(accepts({ ...valid, [key]: 7 })).toBe(false);
   });
 });
 
