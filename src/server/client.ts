@@ -85,8 +85,8 @@ import {
   type RequestOptionsInput,
 } from "./config";
 import { sleep, resolveRetryDelayMs, parseSuccessResponse, sendAttempt } from "./transport";
-export type * from "./customer-transfers";
-export type * from "./types";
+export * from "./customer-transfers";
+export * from "./types";
 export type { ArcPayClientOptions, IdempotencyOptions, RequestOptions } from "./config";
 
 const DEFAULT_API_BASE = "https://api.arcpay.space/v1";
