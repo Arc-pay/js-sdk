@@ -7,7 +7,7 @@ import (
 	"strconv"
 )
 
-const subscriptionsPath = "/subscriptions-v2"
+const subscriptionsPath = "/subscriptions"
 
 type SubscriptionStatus string
 

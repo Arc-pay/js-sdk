@@ -43,6 +43,24 @@ output-options:
     - Error
     - ErrorDetail
     - WebhookEvent
+    - SplitPaymentTerms
+    - SplitPaymentSharePayment
+    - SplitPaymentShareInput
+    - SplitPaymentShare
+    - SplitPaymentReminderResult
+    - SplitPaymentList
+    - SplitPaymentItemInput
+    - SplitPaymentItem
+    - SplitPaymentEventData
+    - SplitPaymentContact
+    - SplitPayment
+    - RemindSplitPaymentRequest
+    - ExtendSplitPaymentRequest
+    - DecideSplitPaymentRequest
+    - CreateSplitPaymentRequest
+    - CancelSplitPaymentRequest
+    - BillingUnderpayment
+    - BillingOverpayment
     - TokenizeCardResponse
     - ExecutePaymentRequest
     - ExecutePaymentResponse
@@ -52,8 +70,6 @@ output-options:
     - CreateLinkRequest
     - Link
     - CreateSubscriptionRequest
-    - SubscriptionV2
-    - SubscriptionListV2
     - Subscription
     - SubscriptionList
     - CancelSubscriptionRequest

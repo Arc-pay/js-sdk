@@ -427,6 +427,10 @@ contains `card_token_id`. Later merchant-initiated charges use
 
 ## Subscriptions and stored cards
 
+Subscription methods call `/v1/subscriptions`. Releases 0.3.2 and earlier call
+`/v1/subscriptions-v2`, which the API no longer serves: upgrade to 0.4.0 to keep
+subscription calls working.
+
 ```ts
 const subscription = await client.createSubscription(
   {
