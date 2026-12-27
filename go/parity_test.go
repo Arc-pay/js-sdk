@@ -140,7 +140,7 @@ func serverOperations() []operation {
 			call: func(ctx context.Context, c *Client) error { return c.DeleteSavedCard(ctx, "tok/1", owner, none) },
 		},
 		{
-			name: "create subscription", method: http.MethodPost, path: "/subscriptions-v2", keyed: true,
+			name: "create subscription", method: http.MethodPost, path: "/subscriptions", keyed: true,
 			body: `{"customer_id":"c","amount":500,"currency":"RUB","billing_interval_type":"month","billing_interval_count":1,"billing_trial_days":7,"billing_trial_price":10,"payment_method":"bank_card","initial_payment_id":"p","retry_schedule":[2,3],"items":[{"name":"Plan","vat_rate":22}]}`,
 			call: func(ctx context.Context, c *Client) error {
 				return discard(c.CreateSubscription(ctx, CreateSubscriptionRequest{
@@ -151,11 +151,11 @@ func serverOperations() []operation {
 			},
 		},
 		{
-			name: "get subscription", method: http.MethodGet, path: "/subscriptions-v2/sub%2F1",
+			name: "get subscription", method: http.MethodGet, path: "/subscriptions/sub%2F1",
 			call: func(ctx context.Context, c *Client) error { return discard(c.GetSubscription(ctx, "sub/1", none)) },
 		},
 		{
-			name: "list subscriptions", method: http.MethodGet, path: "/subscriptions-v2",
+			name: "list subscriptions", method: http.MethodGet, path: "/subscriptions",
 			query: "cursor=n&external_id=order+1&limit=5&link_id=l&status=past_due",
 			call: func(ctx context.Context, c *Client) error {
 				return discard(c.ListSubscriptions(ctx, ListSubscriptionsQuery{
@@ -164,64 +164,64 @@ func serverOperations() []operation {
 			},
 		},
 		{
-			name: "cancel subscription at once", method: http.MethodPost, path: "/subscriptions-v2/s/cancel", body: `{}`,
+			name: "cancel subscription at once", method: http.MethodPost, path: "/subscriptions/s/cancel", body: `{}`,
 			call: func(ctx context.Context, c *Client) error {
 				return discard(c.CancelSubscription(ctx, "s", CancelSubscriptionRequest{}, none))
 			},
 		},
 		{
-			name: "cancel subscription at period end", method: http.MethodPost, path: "/subscriptions-v2/s/cancel",
+			name: "cancel subscription at period end", method: http.MethodPost, path: "/subscriptions/s/cancel",
 			body: `{"cancel_reason":"r","cancel_at_period_end":true}`,
 			call: func(ctx context.Context, c *Client) error {
 				return discard(c.CancelSubscription(ctx, "s", CancelSubscriptionRequest{CancelReason: "r", CancelAtPeriodEnd: true}, none))
 			},
 		},
 		{
-			name: "uncancel subscription", method: http.MethodPost, path: "/subscriptions-v2/s/uncancel",
+			name: "uncancel subscription", method: http.MethodPost, path: "/subscriptions/s/uncancel",
 			call: func(ctx context.Context, c *Client) error { return discard(c.UncancelSubscription(ctx, "s", none)) },
 		},
 		{
-			name: "pause subscription", method: http.MethodPost, path: "/subscriptions-v2/s/pause",
+			name: "pause subscription", method: http.MethodPost, path: "/subscriptions/s/pause",
 			body: `{"pause_until":"2027-01-01T00:00:00Z"}`,
 			call: func(ctx context.Context, c *Client) error {
 				return discard(c.PauseSubscription(ctx, "s", PauseSubscriptionRequest{PauseUntil: "2027-01-01T00:00:00Z"}, none))
 			},
 		},
 		{
-			name: "resume subscription", method: http.MethodPost, path: "/subscriptions-v2/s/resume",
+			name: "resume subscription", method: http.MethodPost, path: "/subscriptions/s/resume",
 			call: func(ctx context.Context, c *Client) error { return discard(c.ResumeSubscription(ctx, "s", none)) },
 		},
 		{
-			name: "retry billing", method: http.MethodPost, path: "/subscriptions-v2/s/retry", keyed: true,
+			name: "retry billing", method: http.MethodPost, path: "/subscriptions/s/retry", keyed: true,
 			call: func(ctx context.Context, c *Client) error { return discard(c.RetrySubscriptionBilling(ctx, "s", key)) },
 		},
 		{
-			name: "create billing hold", method: http.MethodPost, path: "/subscriptions-v2/s/billing-hold", keyed: true,
+			name: "create billing hold", method: http.MethodPost, path: "/subscriptions/s/billing-hold", keyed: true,
 			body: `{"expires_in":60}`,
 			call: func(ctx context.Context, c *Client) error {
 				return discard(c.CreateBillingHold(ctx, "s", CreateBillingHoldRequest{ExpiresIn: 60}, key))
 			},
 		},
 		{
-			name: "bind billing hold payment", method: http.MethodPost, path: "/subscriptions-v2/s/billing-hold/payment", keyed: true,
+			name: "bind billing hold payment", method: http.MethodPost, path: "/subscriptions/s/billing-hold/payment", keyed: true,
 			body: `{"hold_id":"h","payment_id":"p"}`,
 			call: func(ctx context.Context, c *Client) error {
 				return discard(c.BindBillingHoldPayment(ctx, "s", BindBillingHoldPaymentRequest{HoldID: "h", PaymentID: "p"}, key))
 			},
 		},
 		{
-			name: "release billing hold", method: http.MethodDelete, path: "/subscriptions-v2/s/billing-hold", query: "hold_id=h", keyed: true,
+			name: "release billing hold", method: http.MethodDelete, path: "/subscriptions/s/billing-hold", query: "hold_id=h", keyed: true,
 			call: func(ctx context.Context, c *Client) error { return discard(c.ReleaseBillingHold(ctx, "s", "h", key)) },
 		},
 		{
-			name: "pay subscription", method: http.MethodPost, path: "/subscriptions-v2/s/pay", keyed: true,
+			name: "pay subscription", method: http.MethodPost, path: "/subscriptions/s/pay", keyed: true,
 			body: `{"payment_id":"p"}`,
 			call: func(ctx context.Context, c *Client) error {
 				return discard(c.PaySubscription(ctx, "s", PaySubscriptionRequest{PaymentID: "p"}, key))
 			},
 		},
 		{
-			name: "update subscription terms", method: http.MethodPost, path: "/subscriptions-v2/s/update", keyed: true,
+			name: "update subscription terms", method: http.MethodPost, path: "/subscriptions/s/update", keyed: true,
 			body: `{"apply":"now","amount":900,"payment_method":"sbp","mandate_payment_id":"m","payment_id":"p","top_up_amount":400,"expected_current_period_end":"2027-01-01T00:00:00Z"}`,
 			call: func(ctx context.Context, c *Client) error {
 				return discard(c.UpdateSubscriptionTerms(ctx, "s", UpdateSubscriptionTermsRequest{
@@ -231,13 +231,13 @@ func serverOperations() []operation {
 			},
 		},
 		{
-			name: "cancel pending update", method: http.MethodDelete, path: "/subscriptions-v2/s/pending-update", keyed: true,
+			name: "cancel pending update", method: http.MethodDelete, path: "/subscriptions/s/pending-update", keyed: true,
 			call: func(ctx context.Context, c *Client) error {
 				return discard(c.CancelPendingSubscriptionUpdate(ctx, "s", key))
 			},
 		},
 		{
-			name: "list billing cycles", method: http.MethodGet, path: "/subscriptions-v2/s/billing-cycles", query: "cursor=n&limit=2",
+			name: "list billing cycles", method: http.MethodGet, path: "/subscriptions/s/billing-cycles", query: "cursor=n&limit=2",
 			call: func(ctx context.Context, c *Client) error {
 				return discard(c.ListSubscriptionBillingCycles(ctx, "s", ListBillingCyclesQuery{Limit: 2, Cursor: "n"}, none))
 			},

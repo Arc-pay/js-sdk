@@ -234,22 +234,22 @@ func (e CustomerTransferSbpDestinationType) Valid() bool {
 
 // Defines values for CustomerTransferSessionBoundRecipientFields.
 const (
-	Email      CustomerTransferSessionBoundRecipientFields = "email"
-	FirstName  CustomerTransferSessionBoundRecipientFields = "first_name"
-	LastName   CustomerTransferSessionBoundRecipientFields = "last_name"
-	MiddleName CustomerTransferSessionBoundRecipientFields = "middle_name"
+	CustomerTransferSessionBoundRecipientFieldsEmail      CustomerTransferSessionBoundRecipientFields = "email"
+	CustomerTransferSessionBoundRecipientFieldsFirstName  CustomerTransferSessionBoundRecipientFields = "first_name"
+	CustomerTransferSessionBoundRecipientFieldsLastName   CustomerTransferSessionBoundRecipientFields = "last_name"
+	CustomerTransferSessionBoundRecipientFieldsMiddleName CustomerTransferSessionBoundRecipientFields = "middle_name"
 )
 
 // Valid indicates whether the value is a known member of the CustomerTransferSessionBoundRecipientFields enum.
 func (e CustomerTransferSessionBoundRecipientFields) Valid() bool {
 	switch e {
-	case Email:
+	case CustomerTransferSessionBoundRecipientFieldsEmail:
 		return true
-	case FirstName:
+	case CustomerTransferSessionBoundRecipientFieldsFirstName:
 		return true
-	case LastName:
+	case CustomerTransferSessionBoundRecipientFieldsLastName:
 		return true
-	case MiddleName:
+	case CustomerTransferSessionBoundRecipientFieldsMiddleName:
 		return true
 	default:
 		return false
@@ -509,6 +509,7 @@ const (
 	AnalyticsPaymentStageFailed     AnalyticsPaymentStage = "failed"
 	AnalyticsPaymentStagePending3ds AnalyticsPaymentStage = "pending_3ds"
 	AnalyticsPaymentStageTimeout    AnalyticsPaymentStage = "timeout"
+	AnalyticsPaymentStageVoided     AnalyticsPaymentStage = "voided"
 )
 
 // Valid indicates whether the value is a known member of the AnalyticsPaymentStage enum.
@@ -529,6 +530,8 @@ func (e AnalyticsPaymentStage) Valid() bool {
 	case AnalyticsPaymentStagePending3ds:
 		return true
 	case AnalyticsPaymentStageTimeout:
+		return true
+	case AnalyticsPaymentStageVoided:
 		return true
 	default:
 		return false
@@ -676,6 +679,117 @@ func (e ChargeSavedCardRequestStoredCredentialReason) Valid() bool {
 	}
 }
 
+// Defines values for CheckoutSessionLocale.
+const (
+	CheckoutSessionLocaleAr CheckoutSessionLocale = "ar"
+	CheckoutSessionLocaleAz CheckoutSessionLocale = "az"
+	CheckoutSessionLocaleDe CheckoutSessionLocale = "de"
+	CheckoutSessionLocaleEn CheckoutSessionLocale = "en"
+	CheckoutSessionLocaleEs CheckoutSessionLocale = "es"
+	CheckoutSessionLocaleFr CheckoutSessionLocale = "fr"
+	CheckoutSessionLocaleHy CheckoutSessionLocale = "hy"
+	CheckoutSessionLocaleKa CheckoutSessionLocale = "ka"
+	CheckoutSessionLocaleKk CheckoutSessionLocale = "kk"
+	CheckoutSessionLocaleKy CheckoutSessionLocale = "ky"
+	CheckoutSessionLocalePt CheckoutSessionLocale = "pt"
+	CheckoutSessionLocaleRu CheckoutSessionLocale = "ru"
+	CheckoutSessionLocaleTg CheckoutSessionLocale = "tg"
+	CheckoutSessionLocaleTr CheckoutSessionLocale = "tr"
+	CheckoutSessionLocaleUz CheckoutSessionLocale = "uz"
+	CheckoutSessionLocaleZh CheckoutSessionLocale = "zh"
+)
+
+// Valid indicates whether the value is a known member of the CheckoutSessionLocale enum.
+func (e CheckoutSessionLocale) Valid() bool {
+	switch e {
+	case CheckoutSessionLocaleAr:
+		return true
+	case CheckoutSessionLocaleAz:
+		return true
+	case CheckoutSessionLocaleDe:
+		return true
+	case CheckoutSessionLocaleEn:
+		return true
+	case CheckoutSessionLocaleEs:
+		return true
+	case CheckoutSessionLocaleFr:
+		return true
+	case CheckoutSessionLocaleHy:
+		return true
+	case CheckoutSessionLocaleKa:
+		return true
+	case CheckoutSessionLocaleKk:
+		return true
+	case CheckoutSessionLocaleKy:
+		return true
+	case CheckoutSessionLocalePt:
+		return true
+	case CheckoutSessionLocaleRu:
+		return true
+	case CheckoutSessionLocaleTg:
+		return true
+	case CheckoutSessionLocaleTr:
+		return true
+	case CheckoutSessionLocaleUz:
+		return true
+	case CheckoutSessionLocaleZh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CheckoutSessionStatus.
+const (
+	CheckoutSessionStatusCanceled    CheckoutSessionStatus = "canceled"
+	CheckoutSessionStatusCompleted   CheckoutSessionStatus = "completed"
+	CheckoutSessionStatusFailed      CheckoutSessionStatus = "failed"
+	CheckoutSessionStatusPending     CheckoutSessionStatus = "pending"
+	CheckoutSessionStatusProcessing  CheckoutSessionStatus = "processing"
+	CheckoutSessionStatusRequires3ds CheckoutSessionStatus = "requires_3ds"
+)
+
+// Valid indicates whether the value is a known member of the CheckoutSessionStatus enum.
+func (e CheckoutSessionStatus) Valid() bool {
+	switch e {
+	case CheckoutSessionStatusCanceled:
+		return true
+	case CheckoutSessionStatusCompleted:
+		return true
+	case CheckoutSessionStatusFailed:
+		return true
+	case CheckoutSessionStatusPending:
+		return true
+	case CheckoutSessionStatusProcessing:
+		return true
+	case CheckoutSessionStatusRequires3ds:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CheckoutSessionTheme.
+const (
+	CheckoutSessionThemeAuto  CheckoutSessionTheme = "auto"
+	CheckoutSessionThemeDark  CheckoutSessionTheme = "dark"
+	CheckoutSessionThemeLight CheckoutSessionTheme = "light"
+)
+
+// Valid indicates whether the value is a known member of the CheckoutSessionTheme enum.
+func (e CheckoutSessionTheme) Valid() bool {
+	switch e {
+	case CheckoutSessionThemeAuto:
+		return true
+	case CheckoutSessionThemeDark:
+		return true
+	case CheckoutSessionThemeLight:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CheckoutSessionDetailsLocale.
 const (
 	CheckoutSessionDetailsLocaleAr CheckoutSessionDetailsLocale = "ar"
@@ -766,21 +880,42 @@ func (e CheckoutSessionDetailsStatus) Valid() bool {
 	}
 }
 
+// Defines values for CheckoutSessionDetailsTheme.
+const (
+	CheckoutSessionDetailsThemeAuto  CheckoutSessionDetailsTheme = "auto"
+	CheckoutSessionDetailsThemeDark  CheckoutSessionDetailsTheme = "dark"
+	CheckoutSessionDetailsThemeLight CheckoutSessionDetailsTheme = "light"
+)
+
+// Valid indicates whether the value is a known member of the CheckoutSessionDetailsTheme enum.
+func (e CheckoutSessionDetailsTheme) Valid() bool {
+	switch e {
+	case CheckoutSessionDetailsThemeAuto:
+		return true
+	case CheckoutSessionDetailsThemeDark:
+		return true
+	case CheckoutSessionDetailsThemeLight:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Complete3dsMethodRequestCompletionIndicator.
 const (
-	N Complete3dsMethodRequestCompletionIndicator = "N"
-	U Complete3dsMethodRequestCompletionIndicator = "U"
-	Y Complete3dsMethodRequestCompletionIndicator = "Y"
+	Complete3dsMethodRequestCompletionIndicatorN Complete3dsMethodRequestCompletionIndicator = "N"
+	Complete3dsMethodRequestCompletionIndicatorU Complete3dsMethodRequestCompletionIndicator = "U"
+	Complete3dsMethodRequestCompletionIndicatorY Complete3dsMethodRequestCompletionIndicator = "Y"
 )
 
 // Valid indicates whether the value is a known member of the Complete3dsMethodRequestCompletionIndicator enum.
 func (e Complete3dsMethodRequestCompletionIndicator) Valid() bool {
 	switch e {
-	case N:
+	case Complete3dsMethodRequestCompletionIndicatorN:
 		return true
-	case U:
+	case Complete3dsMethodRequestCompletionIndicatorU:
 		return true
-	case Y:
+	case Complete3dsMethodRequestCompletionIndicatorY:
 		return true
 	default:
 		return false
@@ -1057,6 +1192,90 @@ func (e CreatePaymentRequestSplitRulesType) Valid() bool {
 	}
 }
 
+// Defines values for CreateSplitPaymentRequestLocale.
+const (
+	CreateSplitPaymentRequestLocaleAr CreateSplitPaymentRequestLocale = "ar"
+	CreateSplitPaymentRequestLocaleAz CreateSplitPaymentRequestLocale = "az"
+	CreateSplitPaymentRequestLocaleDe CreateSplitPaymentRequestLocale = "de"
+	CreateSplitPaymentRequestLocaleEn CreateSplitPaymentRequestLocale = "en"
+	CreateSplitPaymentRequestLocaleEs CreateSplitPaymentRequestLocale = "es"
+	CreateSplitPaymentRequestLocaleFr CreateSplitPaymentRequestLocale = "fr"
+	CreateSplitPaymentRequestLocaleHy CreateSplitPaymentRequestLocale = "hy"
+	CreateSplitPaymentRequestLocaleKa CreateSplitPaymentRequestLocale = "ka"
+	CreateSplitPaymentRequestLocaleKk CreateSplitPaymentRequestLocale = "kk"
+	CreateSplitPaymentRequestLocaleKy CreateSplitPaymentRequestLocale = "ky"
+	CreateSplitPaymentRequestLocalePt CreateSplitPaymentRequestLocale = "pt"
+	CreateSplitPaymentRequestLocaleRu CreateSplitPaymentRequestLocale = "ru"
+	CreateSplitPaymentRequestLocaleTg CreateSplitPaymentRequestLocale = "tg"
+	CreateSplitPaymentRequestLocaleTr CreateSplitPaymentRequestLocale = "tr"
+	CreateSplitPaymentRequestLocaleUz CreateSplitPaymentRequestLocale = "uz"
+	CreateSplitPaymentRequestLocaleZh CreateSplitPaymentRequestLocale = "zh"
+)
+
+// Valid indicates whether the value is a known member of the CreateSplitPaymentRequestLocale enum.
+func (e CreateSplitPaymentRequestLocale) Valid() bool {
+	switch e {
+	case CreateSplitPaymentRequestLocaleAr:
+		return true
+	case CreateSplitPaymentRequestLocaleAz:
+		return true
+	case CreateSplitPaymentRequestLocaleDe:
+		return true
+	case CreateSplitPaymentRequestLocaleEn:
+		return true
+	case CreateSplitPaymentRequestLocaleEs:
+		return true
+	case CreateSplitPaymentRequestLocaleFr:
+		return true
+	case CreateSplitPaymentRequestLocaleHy:
+		return true
+	case CreateSplitPaymentRequestLocaleKa:
+		return true
+	case CreateSplitPaymentRequestLocaleKk:
+		return true
+	case CreateSplitPaymentRequestLocaleKy:
+		return true
+	case CreateSplitPaymentRequestLocalePt:
+		return true
+	case CreateSplitPaymentRequestLocaleRu:
+		return true
+	case CreateSplitPaymentRequestLocaleTg:
+		return true
+	case CreateSplitPaymentRequestLocaleTr:
+		return true
+	case CreateSplitPaymentRequestLocaleUz:
+		return true
+	case CreateSplitPaymentRequestLocaleZh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateSplitPaymentRequestShareMode.
+const (
+	CreateSplitPaymentRequestShareModeCustom CreateSplitPaymentRequestShareMode = "custom"
+	CreateSplitPaymentRequestShareModeEqual  CreateSplitPaymentRequestShareMode = "equal"
+	CreateSplitPaymentRequestShareModeItems  CreateSplitPaymentRequestShareMode = "items"
+	CreateSplitPaymentRequestShareModeOpen   CreateSplitPaymentRequestShareMode = "open"
+)
+
+// Valid indicates whether the value is a known member of the CreateSplitPaymentRequestShareMode enum.
+func (e CreateSplitPaymentRequestShareMode) Valid() bool {
+	switch e {
+	case CreateSplitPaymentRequestShareModeCustom:
+		return true
+	case CreateSplitPaymentRequestShareModeEqual:
+		return true
+	case CreateSplitPaymentRequestShareModeItems:
+		return true
+	case CreateSplitPaymentRequestShareModeOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateSubscriptionRequestBillingIntervalType.
 const (
 	CreateSubscriptionRequestBillingIntervalTypeDay   CreateSubscriptionRequestBillingIntervalType = "day"
@@ -1093,6 +1312,24 @@ func (e CreateSubscriptionRequestPaymentMethod) Valid() bool {
 	case CreateSubscriptionRequestPaymentMethodBankCard:
 		return true
 	case CreateSubscriptionRequestPaymentMethodSbp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DecideSplitPaymentRequestAction.
+const (
+	DecideSplitPaymentRequestActionKeep   DecideSplitPaymentRequestAction = "keep"
+	DecideSplitPaymentRequestActionRefund DecideSplitPaymentRequestAction = "refund"
+)
+
+// Valid indicates whether the value is a known member of the DecideSplitPaymentRequestAction enum.
+func (e DecideSplitPaymentRequestAction) Valid() bool {
+	switch e {
+	case DecideSplitPaymentRequestActionKeep:
+		return true
+	case DecideSplitPaymentRequestActionRefund:
 		return true
 	default:
 		return false
@@ -1138,6 +1375,27 @@ func (e ErrorDetailDetailsAvailableInteractions) Valid() bool {
 	case ErrorDetailDetailsAvailableInteractionsCardEntry:
 		return true
 	case ErrorDetailDetailsAvailableInteractionsRedirect:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ErrorDetailDetailsFieldsProblem.
+const (
+	ErrorDetailDetailsFieldsProblemInvalid     ErrorDetailDetailsFieldsProblem = "invalid"
+	ErrorDetailDetailsFieldsProblemMissing     ErrorDetailDetailsFieldsProblem = "missing"
+	ErrorDetailDetailsFieldsProblemNotAccepted ErrorDetailDetailsFieldsProblem = "not_accepted"
+)
+
+// Valid indicates whether the value is a known member of the ErrorDetailDetailsFieldsProblem enum.
+func (e ErrorDetailDetailsFieldsProblem) Valid() bool {
+	switch e {
+	case ErrorDetailDetailsFieldsProblemInvalid:
+		return true
+	case ErrorDetailDetailsFieldsProblemMissing:
+		return true
+	case ErrorDetailDetailsFieldsProblemNotAccepted:
 		return true
 	default:
 		return false
@@ -1303,6 +1561,39 @@ const (
 func (e EventCustomerTransferStatusChangedEventType) Valid() bool {
 	switch e {
 	case EventCustomerTransferStatusChangedEventTypeCustomerTransferStatusChanged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventPaymentAuthorizationReleasedEnvironment.
+const (
+	EventPaymentAuthorizationReleasedEnvironmentLive    EventPaymentAuthorizationReleasedEnvironment = "live"
+	EventPaymentAuthorizationReleasedEnvironmentSandbox EventPaymentAuthorizationReleasedEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the EventPaymentAuthorizationReleasedEnvironment enum.
+func (e EventPaymentAuthorizationReleasedEnvironment) Valid() bool {
+	switch e {
+	case EventPaymentAuthorizationReleasedEnvironmentLive:
+		return true
+	case EventPaymentAuthorizationReleasedEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventPaymentAuthorizationReleasedEventType.
+const (
+	EventPaymentAuthorizationReleasedEventTypePaymentAuthorizationReleased EventPaymentAuthorizationReleasedEventType = "payment.authorization_released"
+)
+
+// Valid indicates whether the value is a known member of the EventPaymentAuthorizationReleasedEventType enum.
+func (e EventPaymentAuthorizationReleasedEventType) Valid() bool {
+	switch e {
+	case EventPaymentAuthorizationReleasedEventTypePaymentAuthorizationReleased:
 		return true
 	default:
 		return false
@@ -1714,6 +2005,39 @@ func (e EventPaymentLateCaptureDetectedEventType) Valid() bool {
 	}
 }
 
+// Defines values for EventPaymentOverpaidEnvironment.
+const (
+	EventPaymentOverpaidEnvironmentLive    EventPaymentOverpaidEnvironment = "live"
+	EventPaymentOverpaidEnvironmentSandbox EventPaymentOverpaidEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the EventPaymentOverpaidEnvironment enum.
+func (e EventPaymentOverpaidEnvironment) Valid() bool {
+	switch e {
+	case EventPaymentOverpaidEnvironmentLive:
+		return true
+	case EventPaymentOverpaidEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventPaymentOverpaidEventType.
+const (
+	EventPaymentOverpaidEventTypePaymentOverpaid EventPaymentOverpaidEventType = "payment.overpaid"
+)
+
+// Valid indicates whether the value is a known member of the EventPaymentOverpaidEventType enum.
+func (e EventPaymentOverpaidEventType) Valid() bool {
+	switch e {
+	case EventPaymentOverpaidEventTypePaymentOverpaid:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EventPaymentPending3dsEnvironment.
 const (
 	EventPaymentPending3dsEnvironmentLive    EventPaymentPending3dsEnvironment = "live"
@@ -1846,6 +2170,39 @@ func (e EventPaymentTimeoutEventType) Valid() bool {
 	}
 }
 
+// Defines values for EventPaymentUnderpaidEnvironment.
+const (
+	EventPaymentUnderpaidEnvironmentLive    EventPaymentUnderpaidEnvironment = "live"
+	EventPaymentUnderpaidEnvironmentSandbox EventPaymentUnderpaidEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the EventPaymentUnderpaidEnvironment enum.
+func (e EventPaymentUnderpaidEnvironment) Valid() bool {
+	switch e {
+	case EventPaymentUnderpaidEnvironmentLive:
+		return true
+	case EventPaymentUnderpaidEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventPaymentUnderpaidEventType.
+const (
+	EventPaymentUnderpaidEventTypePaymentUnderpaid EventPaymentUnderpaidEventType = "payment.underpaid"
+)
+
+// Valid indicates whether the value is a known member of the EventPaymentUnderpaidEventType enum.
+func (e EventPaymentUnderpaidEventType) Valid() bool {
+	switch e {
+	case EventPaymentUnderpaidEventTypePaymentUnderpaid:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EventPaymentVoidedEnvironment.
 const (
 	EventPaymentVoidedEnvironmentLive    EventPaymentVoidedEnvironment = "live"
@@ -1873,6 +2230,336 @@ const (
 func (e EventPaymentVoidedEventType) Valid() bool {
 	switch e {
 	case EventPaymentVoidedEventTypePaymentVoided:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentAwaitingDecisionEnvironment.
+const (
+	EventSplitPaymentAwaitingDecisionEnvironmentLive    EventSplitPaymentAwaitingDecisionEnvironment = "live"
+	EventSplitPaymentAwaitingDecisionEnvironmentSandbox EventSplitPaymentAwaitingDecisionEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentAwaitingDecisionEnvironment enum.
+func (e EventSplitPaymentAwaitingDecisionEnvironment) Valid() bool {
+	switch e {
+	case EventSplitPaymentAwaitingDecisionEnvironmentLive:
+		return true
+	case EventSplitPaymentAwaitingDecisionEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentAwaitingDecisionEventType.
+const (
+	EventSplitPaymentAwaitingDecisionEventTypeSplitPaymentAwaitingDecision EventSplitPaymentAwaitingDecisionEventType = "split_payment.awaiting_decision"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentAwaitingDecisionEventType enum.
+func (e EventSplitPaymentAwaitingDecisionEventType) Valid() bool {
+	switch e {
+	case EventSplitPaymentAwaitingDecisionEventTypeSplitPaymentAwaitingDecision:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentCanceledEnvironment.
+const (
+	EventSplitPaymentCanceledEnvironmentLive    EventSplitPaymentCanceledEnvironment = "live"
+	EventSplitPaymentCanceledEnvironmentSandbox EventSplitPaymentCanceledEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentCanceledEnvironment enum.
+func (e EventSplitPaymentCanceledEnvironment) Valid() bool {
+	switch e {
+	case EventSplitPaymentCanceledEnvironmentLive:
+		return true
+	case EventSplitPaymentCanceledEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentCanceledEventType.
+const (
+	EventSplitPaymentCanceledEventTypeSplitPaymentCanceled EventSplitPaymentCanceledEventType = "split_payment.canceled"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentCanceledEventType enum.
+func (e EventSplitPaymentCanceledEventType) Valid() bool {
+	switch e {
+	case EventSplitPaymentCanceledEventTypeSplitPaymentCanceled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentClosedPartialEnvironment.
+const (
+	EventSplitPaymentClosedPartialEnvironmentLive    EventSplitPaymentClosedPartialEnvironment = "live"
+	EventSplitPaymentClosedPartialEnvironmentSandbox EventSplitPaymentClosedPartialEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentClosedPartialEnvironment enum.
+func (e EventSplitPaymentClosedPartialEnvironment) Valid() bool {
+	switch e {
+	case EventSplitPaymentClosedPartialEnvironmentLive:
+		return true
+	case EventSplitPaymentClosedPartialEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentClosedPartialEventType.
+const (
+	EventSplitPaymentClosedPartialEventTypeSplitPaymentClosedPartial EventSplitPaymentClosedPartialEventType = "split_payment.closed_partial"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentClosedPartialEventType enum.
+func (e EventSplitPaymentClosedPartialEventType) Valid() bool {
+	switch e {
+	case EventSplitPaymentClosedPartialEventTypeSplitPaymentClosedPartial:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentCreatedEnvironment.
+const (
+	EventSplitPaymentCreatedEnvironmentLive    EventSplitPaymentCreatedEnvironment = "live"
+	EventSplitPaymentCreatedEnvironmentSandbox EventSplitPaymentCreatedEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentCreatedEnvironment enum.
+func (e EventSplitPaymentCreatedEnvironment) Valid() bool {
+	switch e {
+	case EventSplitPaymentCreatedEnvironmentLive:
+		return true
+	case EventSplitPaymentCreatedEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentCreatedEventType.
+const (
+	EventSplitPaymentCreatedEventTypeSplitPaymentCreated EventSplitPaymentCreatedEventType = "split_payment.created"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentCreatedEventType enum.
+func (e EventSplitPaymentCreatedEventType) Valid() bool {
+	switch e {
+	case EventSplitPaymentCreatedEventTypeSplitPaymentCreated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentExpiredEnvironment.
+const (
+	EventSplitPaymentExpiredEnvironmentLive    EventSplitPaymentExpiredEnvironment = "live"
+	EventSplitPaymentExpiredEnvironmentSandbox EventSplitPaymentExpiredEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentExpiredEnvironment enum.
+func (e EventSplitPaymentExpiredEnvironment) Valid() bool {
+	switch e {
+	case EventSplitPaymentExpiredEnvironmentLive:
+		return true
+	case EventSplitPaymentExpiredEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentExpiredEventType.
+const (
+	EventSplitPaymentExpiredEventTypeSplitPaymentExpired EventSplitPaymentExpiredEventType = "split_payment.expired"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentExpiredEventType enum.
+func (e EventSplitPaymentExpiredEventType) Valid() bool {
+	switch e {
+	case EventSplitPaymentExpiredEventTypeSplitPaymentExpired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentExtendedEnvironment.
+const (
+	EventSplitPaymentExtendedEnvironmentLive    EventSplitPaymentExtendedEnvironment = "live"
+	EventSplitPaymentExtendedEnvironmentSandbox EventSplitPaymentExtendedEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentExtendedEnvironment enum.
+func (e EventSplitPaymentExtendedEnvironment) Valid() bool {
+	switch e {
+	case EventSplitPaymentExtendedEnvironmentLive:
+		return true
+	case EventSplitPaymentExtendedEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentExtendedEventType.
+const (
+	EventSplitPaymentExtendedEventTypeSplitPaymentExtended EventSplitPaymentExtendedEventType = "split_payment.extended"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentExtendedEventType enum.
+func (e EventSplitPaymentExtendedEventType) Valid() bool {
+	switch e {
+	case EventSplitPaymentExtendedEventTypeSplitPaymentExtended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentPaidEnvironment.
+const (
+	EventSplitPaymentPaidEnvironmentLive    EventSplitPaymentPaidEnvironment = "live"
+	EventSplitPaymentPaidEnvironmentSandbox EventSplitPaymentPaidEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentPaidEnvironment enum.
+func (e EventSplitPaymentPaidEnvironment) Valid() bool {
+	switch e {
+	case EventSplitPaymentPaidEnvironmentLive:
+		return true
+	case EventSplitPaymentPaidEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentPaidEventType.
+const (
+	EventSplitPaymentPaidEventTypeSplitPaymentPaid EventSplitPaymentPaidEventType = "split_payment.paid"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentPaidEventType enum.
+func (e EventSplitPaymentPaidEventType) Valid() bool {
+	switch e {
+	case EventSplitPaymentPaidEventTypeSplitPaymentPaid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentRefundedEnvironment.
+const (
+	EventSplitPaymentRefundedEnvironmentLive    EventSplitPaymentRefundedEnvironment = "live"
+	EventSplitPaymentRefundedEnvironmentSandbox EventSplitPaymentRefundedEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentRefundedEnvironment enum.
+func (e EventSplitPaymentRefundedEnvironment) Valid() bool {
+	switch e {
+	case EventSplitPaymentRefundedEnvironmentLive:
+		return true
+	case EventSplitPaymentRefundedEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentRefundedEventType.
+const (
+	EventSplitPaymentRefundedEventTypeSplitPaymentRefunded EventSplitPaymentRefundedEventType = "split_payment.refunded"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentRefundedEventType enum.
+func (e EventSplitPaymentRefundedEventType) Valid() bool {
+	switch e {
+	case EventSplitPaymentRefundedEventTypeSplitPaymentRefunded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentShareFailedEnvironment.
+const (
+	EventSplitPaymentShareFailedEnvironmentLive    EventSplitPaymentShareFailedEnvironment = "live"
+	EventSplitPaymentShareFailedEnvironmentSandbox EventSplitPaymentShareFailedEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentShareFailedEnvironment enum.
+func (e EventSplitPaymentShareFailedEnvironment) Valid() bool {
+	switch e {
+	case EventSplitPaymentShareFailedEnvironmentLive:
+		return true
+	case EventSplitPaymentShareFailedEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentShareFailedEventType.
+const (
+	EventSplitPaymentShareFailedEventTypeSplitPaymentShareFailed EventSplitPaymentShareFailedEventType = "split_payment.share_failed"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentShareFailedEventType enum.
+func (e EventSplitPaymentShareFailedEventType) Valid() bool {
+	switch e {
+	case EventSplitPaymentShareFailedEventTypeSplitPaymentShareFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentSharePaidEnvironment.
+const (
+	EventSplitPaymentSharePaidEnvironmentLive    EventSplitPaymentSharePaidEnvironment = "live"
+	EventSplitPaymentSharePaidEnvironmentSandbox EventSplitPaymentSharePaidEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentSharePaidEnvironment enum.
+func (e EventSplitPaymentSharePaidEnvironment) Valid() bool {
+	switch e {
+	case EventSplitPaymentSharePaidEnvironmentLive:
+		return true
+	case EventSplitPaymentSharePaidEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventSplitPaymentSharePaidEventType.
+const (
+	EventSplitPaymentSharePaidEventTypeSplitPaymentSharePaid EventSplitPaymentSharePaidEventType = "split_payment.share_paid"
+)
+
+// Valid indicates whether the value is a known member of the EventSplitPaymentSharePaidEventType enum.
+func (e EventSplitPaymentSharePaidEventType) Valid() bool {
+	switch e {
+	case EventSplitPaymentSharePaidEventTypeSplitPaymentSharePaid:
 		return true
 	default:
 		return false
@@ -2248,6 +2935,45 @@ func (e ExecutePaymentRequestWalletInteractionSurface) Valid() bool {
 	}
 }
 
+// Defines values for ExecutePaymentResponseAppliedCompletionIndicator.
+const (
+	ExecutePaymentResponseAppliedCompletionIndicatorN ExecutePaymentResponseAppliedCompletionIndicator = "N"
+	ExecutePaymentResponseAppliedCompletionIndicatorU ExecutePaymentResponseAppliedCompletionIndicator = "U"
+	ExecutePaymentResponseAppliedCompletionIndicatorY ExecutePaymentResponseAppliedCompletionIndicator = "Y"
+)
+
+// Valid indicates whether the value is a known member of the ExecutePaymentResponseAppliedCompletionIndicator enum.
+func (e ExecutePaymentResponseAppliedCompletionIndicator) Valid() bool {
+	switch e {
+	case ExecutePaymentResponseAppliedCompletionIndicatorN:
+		return true
+	case ExecutePaymentResponseAppliedCompletionIndicatorU:
+		return true
+	case ExecutePaymentResponseAppliedCompletionIndicatorY:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExecutePaymentResponseFailureReason.
+const (
+	ExecutePaymentResponseFailureReasonThreeDsChallengeFailed    ExecutePaymentResponseFailureReason = "three_ds_challenge_failed"
+	ExecutePaymentResponseFailureReasonThreeDsMethodNotCompleted ExecutePaymentResponseFailureReason = "three_ds_method_not_completed"
+)
+
+// Valid indicates whether the value is a known member of the ExecutePaymentResponseFailureReason enum.
+func (e ExecutePaymentResponseFailureReason) Valid() bool {
+	switch e {
+	case ExecutePaymentResponseFailureReasonThreeDsChallengeFailed:
+		return true
+	case ExecutePaymentResponseFailureReasonThreeDsMethodNotCompleted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExecutePaymentResponseRouteInteraction.
 const (
 	ExecutePaymentResponseRouteInteractionAppRedirect  ExecutePaymentResponseRouteInteraction = "app_redirect"
@@ -2308,6 +3034,27 @@ func (e ExecutePaymentStatus) Valid() bool {
 	case ExecutePaymentStatusPending3ds:
 		return true
 	case ExecutePaymentStatusTimeout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ForeignPosRefundStatus.
+const (
+	ForeignPosRefundStatusFailed    ForeignPosRefundStatus = "failed"
+	ForeignPosRefundStatusPending   ForeignPosRefundStatus = "pending"
+	ForeignPosRefundStatusSucceeded ForeignPosRefundStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the ForeignPosRefundStatus enum.
+func (e ForeignPosRefundStatus) Valid() bool {
+	switch e {
+	case ForeignPosRefundStatusFailed:
+		return true
+	case ForeignPosRefundStatusPending:
+		return true
+	case ForeignPosRefundStatusSucceeded:
 		return true
 	default:
 		return false
@@ -2776,6 +3523,24 @@ func (e PaymentCardType) Valid() bool {
 	case Debit:
 		return true
 	case Prepaid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PaymentFailureReason.
+const (
+	PaymentFailureReasonThreeDsChallengeFailed    PaymentFailureReason = "three_ds_challenge_failed"
+	PaymentFailureReasonThreeDsMethodNotCompleted PaymentFailureReason = "three_ds_method_not_completed"
+)
+
+// Valid indicates whether the value is a known member of the PaymentFailureReason enum.
+func (e PaymentFailureReason) Valid() bool {
+	switch e {
+	case PaymentFailureReasonThreeDsChallengeFailed:
+		return true
+	case PaymentFailureReasonThreeDsMethodNotCompleted:
 		return true
 	default:
 		return false
@@ -3310,6 +4075,105 @@ func (e RefundStatus) Valid() bool {
 	}
 }
 
+// Defines values for SplitPaymentEnvironment.
+const (
+	SplitPaymentEnvironmentLive    SplitPaymentEnvironment = "live"
+	SplitPaymentEnvironmentSandbox SplitPaymentEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the SplitPaymentEnvironment enum.
+func (e SplitPaymentEnvironment) Valid() bool {
+	switch e {
+	case SplitPaymentEnvironmentLive:
+		return true
+	case SplitPaymentEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SplitPaymentShareMode.
+const (
+	SplitPaymentShareModeCustom SplitPaymentShareMode = "custom"
+	SplitPaymentShareModeEqual  SplitPaymentShareMode = "equal"
+	SplitPaymentShareModeItems  SplitPaymentShareMode = "items"
+	SplitPaymentShareModeOpen   SplitPaymentShareMode = "open"
+)
+
+// Valid indicates whether the value is a known member of the SplitPaymentShareMode enum.
+func (e SplitPaymentShareMode) Valid() bool {
+	switch e {
+	case SplitPaymentShareModeCustom:
+		return true
+	case SplitPaymentShareModeEqual:
+		return true
+	case SplitPaymentShareModeItems:
+		return true
+	case SplitPaymentShareModeOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SplitPaymentTermsCollection.
+const (
+	SplitPaymentTermsCollectionAuto      SplitPaymentTermsCollection = "auto"
+	SplitPaymentTermsCollectionImmediate SplitPaymentTermsCollection = "immediate"
+)
+
+// Valid indicates whether the value is a known member of the SplitPaymentTermsCollection enum.
+func (e SplitPaymentTermsCollection) Valid() bool {
+	switch e {
+	case SplitPaymentTermsCollectionAuto:
+		return true
+	case SplitPaymentTermsCollectionImmediate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SplitPaymentTermsOnIncomplete.
+const (
+	SplitPaymentTermsOnIncompleteKeep   SplitPaymentTermsOnIncomplete = "keep"
+	SplitPaymentTermsOnIncompleteManual SplitPaymentTermsOnIncomplete = "manual"
+	SplitPaymentTermsOnIncompleteRefund SplitPaymentTermsOnIncomplete = "refund"
+)
+
+// Valid indicates whether the value is a known member of the SplitPaymentTermsOnIncomplete enum.
+func (e SplitPaymentTermsOnIncomplete) Valid() bool {
+	switch e {
+	case SplitPaymentTermsOnIncompleteKeep:
+		return true
+	case SplitPaymentTermsOnIncompleteManual:
+		return true
+	case SplitPaymentTermsOnIncompleteRefund:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SplitPaymentTermsReminderChannels.
+const (
+	SplitPaymentTermsReminderChannelsEmail SplitPaymentTermsReminderChannels = "email"
+	SplitPaymentTermsReminderChannelsSms   SplitPaymentTermsReminderChannels = "sms"
+)
+
+// Valid indicates whether the value is a known member of the SplitPaymentTermsReminderChannels enum.
+func (e SplitPaymentTermsReminderChannels) Valid() bool {
+	switch e {
+	case SplitPaymentTermsReminderChannelsEmail:
+		return true
+	case SplitPaymentTermsReminderChannelsSms:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SubscriptionEnvironment.
 const (
 	SubscriptionEnvironmentLive    SubscriptionEnvironment = "live"
@@ -3376,6 +4240,7 @@ const (
 	SubscriptionStatusCanceled SubscriptionStatus = "canceled"
 	SubscriptionStatusPastDue  SubscriptionStatus = "past_due"
 	SubscriptionStatusPaused   SubscriptionStatus = "paused"
+	SubscriptionStatusTrial    SubscriptionStatus = "trial"
 )
 
 // Valid indicates whether the value is a known member of the SubscriptionStatus enum.
@@ -3389,92 +4254,7 @@ func (e SubscriptionStatus) Valid() bool {
 		return true
 	case SubscriptionStatusPaused:
 		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SubscriptionV2Environment.
-const (
-	SubscriptionV2EnvironmentLive    SubscriptionV2Environment = "live"
-	SubscriptionV2EnvironmentSandbox SubscriptionV2Environment = "sandbox"
-)
-
-// Valid indicates whether the value is a known member of the SubscriptionV2Environment enum.
-func (e SubscriptionV2Environment) Valid() bool {
-	switch e {
-	case SubscriptionV2EnvironmentLive:
-		return true
-	case SubscriptionV2EnvironmentSandbox:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SubscriptionV2IntervalType.
-const (
-	SubscriptionV2IntervalTypeDay   SubscriptionV2IntervalType = "day"
-	SubscriptionV2IntervalTypeMonth SubscriptionV2IntervalType = "month"
-	SubscriptionV2IntervalTypeWeek  SubscriptionV2IntervalType = "week"
-	SubscriptionV2IntervalTypeYear  SubscriptionV2IntervalType = "year"
-)
-
-// Valid indicates whether the value is a known member of the SubscriptionV2IntervalType enum.
-func (e SubscriptionV2IntervalType) Valid() bool {
-	switch e {
-	case SubscriptionV2IntervalTypeDay:
-		return true
-	case SubscriptionV2IntervalTypeMonth:
-		return true
-	case SubscriptionV2IntervalTypeWeek:
-		return true
-	case SubscriptionV2IntervalTypeYear:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SubscriptionV2PaymentMethod.
-const (
-	SubscriptionV2PaymentMethodBankCard SubscriptionV2PaymentMethod = "bank_card"
-	SubscriptionV2PaymentMethodSbp      SubscriptionV2PaymentMethod = "sbp"
-)
-
-// Valid indicates whether the value is a known member of the SubscriptionV2PaymentMethod enum.
-func (e SubscriptionV2PaymentMethod) Valid() bool {
-	switch e {
-	case SubscriptionV2PaymentMethodBankCard:
-		return true
-	case SubscriptionV2PaymentMethodSbp:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SubscriptionV2Status.
-const (
-	SubscriptionV2StatusActive   SubscriptionV2Status = "active"
-	SubscriptionV2StatusCanceled SubscriptionV2Status = "canceled"
-	SubscriptionV2StatusPastDue  SubscriptionV2Status = "past_due"
-	SubscriptionV2StatusPaused   SubscriptionV2Status = "paused"
-	SubscriptionV2StatusTrial    SubscriptionV2Status = "trial"
-)
-
-// Valid indicates whether the value is a known member of the SubscriptionV2Status enum.
-func (e SubscriptionV2Status) Valid() bool {
-	switch e {
-	case SubscriptionV2StatusActive:
-		return true
-	case SubscriptionV2StatusCanceled:
-		return true
-	case SubscriptionV2StatusPastDue:
-		return true
-	case SubscriptionV2StatusPaused:
-		return true
-	case SubscriptionV2StatusTrial:
+	case SubscriptionStatusTrial:
 		return true
 	default:
 		return false
@@ -3622,6 +4402,7 @@ const (
 	WebhookEventEventTypeBillingSuccess                     WebhookEventEventType = "billing.success"
 	WebhookEventEventTypeCustomerTransferCardSetupCompleted WebhookEventEventType = "customer_transfer_card_setup.completed"
 	WebhookEventEventTypeCustomerTransferStatusChanged      WebhookEventEventType = "customer_transfer.status_changed"
+	WebhookEventEventTypePaymentAuthorizationReleased       WebhookEventEventType = "payment.authorization_released"
 	WebhookEventEventTypePaymentAuthorized                  WebhookEventEventType = "payment.authorized"
 	WebhookEventEventTypePaymentCancellationFailed          WebhookEventEventType = "payment.cancellation_failed"
 	WebhookEventEventTypePaymentCaptured                    WebhookEventEventType = "payment.captured"
@@ -3631,11 +4412,23 @@ const (
 	WebhookEventEventTypePaymentExpired                     WebhookEventEventType = "payment.expired"
 	WebhookEventEventTypePaymentFailed                      WebhookEventEventType = "payment.failed"
 	WebhookEventEventTypePaymentLateCaptureDetected         WebhookEventEventType = "payment.late_capture_detected"
+	WebhookEventEventTypePaymentOverpaid                    WebhookEventEventType = "payment.overpaid"
 	WebhookEventEventTypePaymentPending3ds                  WebhookEventEventType = "payment.pending_3ds"
 	WebhookEventEventTypePaymentRefunded                    WebhookEventEventType = "payment.refunded"
 	WebhookEventEventTypePaymentSettled                     WebhookEventEventType = "payment.settled"
 	WebhookEventEventTypePaymentTimeout                     WebhookEventEventType = "payment.timeout"
+	WebhookEventEventTypePaymentUnderpaid                   WebhookEventEventType = "payment.underpaid"
 	WebhookEventEventTypePaymentVoided                      WebhookEventEventType = "payment.voided"
+	WebhookEventEventTypeSplitPaymentAwaitingDecision       WebhookEventEventType = "split_payment.awaiting_decision"
+	WebhookEventEventTypeSplitPaymentCanceled               WebhookEventEventType = "split_payment.canceled"
+	WebhookEventEventTypeSplitPaymentClosedPartial          WebhookEventEventType = "split_payment.closed_partial"
+	WebhookEventEventTypeSplitPaymentCreated                WebhookEventEventType = "split_payment.created"
+	WebhookEventEventTypeSplitPaymentExpired                WebhookEventEventType = "split_payment.expired"
+	WebhookEventEventTypeSplitPaymentExtended               WebhookEventEventType = "split_payment.extended"
+	WebhookEventEventTypeSplitPaymentPaid                   WebhookEventEventType = "split_payment.paid"
+	WebhookEventEventTypeSplitPaymentRefunded               WebhookEventEventType = "split_payment.refunded"
+	WebhookEventEventTypeSplitPaymentShareFailed            WebhookEventEventType = "split_payment.share_failed"
+	WebhookEventEventTypeSplitPaymentSharePaid              WebhookEventEventType = "split_payment.share_paid"
 	WebhookEventEventTypeSubscriptionActivated              WebhookEventEventType = "subscription.activated"
 	WebhookEventEventTypeSubscriptionCanceled               WebhookEventEventType = "subscription.canceled"
 	WebhookEventEventTypeSubscriptionCreated                WebhookEventEventType = "subscription.created"
@@ -3657,6 +4450,8 @@ func (e WebhookEventEventType) Valid() bool {
 		return true
 	case WebhookEventEventTypeCustomerTransferStatusChanged:
 		return true
+	case WebhookEventEventTypePaymentAuthorizationReleased:
+		return true
 	case WebhookEventEventTypePaymentAuthorized:
 		return true
 	case WebhookEventEventTypePaymentCancellationFailed:
@@ -3675,6 +4470,8 @@ func (e WebhookEventEventType) Valid() bool {
 		return true
 	case WebhookEventEventTypePaymentLateCaptureDetected:
 		return true
+	case WebhookEventEventTypePaymentOverpaid:
+		return true
 	case WebhookEventEventTypePaymentPending3ds:
 		return true
 	case WebhookEventEventTypePaymentRefunded:
@@ -3683,7 +4480,29 @@ func (e WebhookEventEventType) Valid() bool {
 		return true
 	case WebhookEventEventTypePaymentTimeout:
 		return true
+	case WebhookEventEventTypePaymentUnderpaid:
+		return true
 	case WebhookEventEventTypePaymentVoided:
+		return true
+	case WebhookEventEventTypeSplitPaymentAwaitingDecision:
+		return true
+	case WebhookEventEventTypeSplitPaymentCanceled:
+		return true
+	case WebhookEventEventTypeSplitPaymentClosedPartial:
+		return true
+	case WebhookEventEventTypeSplitPaymentCreated:
+		return true
+	case WebhookEventEventTypeSplitPaymentExpired:
+		return true
+	case WebhookEventEventTypeSplitPaymentExtended:
+		return true
+	case WebhookEventEventTypeSplitPaymentPaid:
+		return true
+	case WebhookEventEventTypeSplitPaymentRefunded:
+		return true
+	case WebhookEventEventTypeSplitPaymentShareFailed:
+		return true
+	case WebhookEventEventTypeSplitPaymentSharePaid:
 		return true
 	case WebhookEventEventTypeSubscriptionActivated:
 		return true
@@ -4168,6 +4987,45 @@ func (e GetPaymentMethodsSummaryParamsEnvironment) Valid() bool {
 	}
 }
 
+// Defines values for ListSplitPaymentsParamsStatus.
+const (
+	ListSplitPaymentsParamsStatusAwaitingDecision ListSplitPaymentsParamsStatus = "awaiting_decision"
+	ListSplitPaymentsParamsStatusCanceled         ListSplitPaymentsParamsStatus = "canceled"
+	ListSplitPaymentsParamsStatusClosedPartial    ListSplitPaymentsParamsStatus = "closed_partial"
+	ListSplitPaymentsParamsStatusCompleting       ListSplitPaymentsParamsStatus = "completing"
+	ListSplitPaymentsParamsStatusExpired          ListSplitPaymentsParamsStatus = "expired"
+	ListSplitPaymentsParamsStatusOpen             ListSplitPaymentsParamsStatus = "open"
+	ListSplitPaymentsParamsStatusPaid             ListSplitPaymentsParamsStatus = "paid"
+	ListSplitPaymentsParamsStatusPartiallyPaid    ListSplitPaymentsParamsStatus = "partially_paid"
+	ListSplitPaymentsParamsStatusReversing        ListSplitPaymentsParamsStatus = "reversing"
+)
+
+// Valid indicates whether the value is a known member of the ListSplitPaymentsParamsStatus enum.
+func (e ListSplitPaymentsParamsStatus) Valid() bool {
+	switch e {
+	case ListSplitPaymentsParamsStatusAwaitingDecision:
+		return true
+	case ListSplitPaymentsParamsStatusCanceled:
+		return true
+	case ListSplitPaymentsParamsStatusClosedPartial:
+		return true
+	case ListSplitPaymentsParamsStatusCompleting:
+		return true
+	case ListSplitPaymentsParamsStatusExpired:
+		return true
+	case ListSplitPaymentsParamsStatusOpen:
+		return true
+	case ListSplitPaymentsParamsStatusPaid:
+		return true
+	case ListSplitPaymentsParamsStatusPartiallyPaid:
+		return true
+	case ListSplitPaymentsParamsStatusReversing:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListSubscriptionsParamsStatus.
 const (
 	ListSubscriptionsParamsStatusActive   ListSubscriptionsParamsStatus = "active"
@@ -4175,6 +5033,7 @@ const (
 	ListSubscriptionsParamsStatusExpired  ListSubscriptionsParamsStatus = "expired"
 	ListSubscriptionsParamsStatusPastDue  ListSubscriptionsParamsStatus = "past_due"
 	ListSubscriptionsParamsStatusPaused   ListSubscriptionsParamsStatus = "paused"
+	ListSubscriptionsParamsStatusTrial    ListSubscriptionsParamsStatus = "trial"
 )
 
 // Valid indicates whether the value is a known member of the ListSubscriptionsParamsStatus enum.
@@ -4190,35 +5049,7 @@ func (e ListSubscriptionsParamsStatus) Valid() bool {
 		return true
 	case ListSubscriptionsParamsStatusPaused:
 		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ListSubscriptionsV2ParamsStatus.
-const (
-	ListSubscriptionsV2ParamsStatusActive   ListSubscriptionsV2ParamsStatus = "active"
-	ListSubscriptionsV2ParamsStatusCanceled ListSubscriptionsV2ParamsStatus = "canceled"
-	ListSubscriptionsV2ParamsStatusExpired  ListSubscriptionsV2ParamsStatus = "expired"
-	ListSubscriptionsV2ParamsStatusPastDue  ListSubscriptionsV2ParamsStatus = "past_due"
-	ListSubscriptionsV2ParamsStatusPaused   ListSubscriptionsV2ParamsStatus = "paused"
-	ListSubscriptionsV2ParamsStatusTrial    ListSubscriptionsV2ParamsStatus = "trial"
-)
-
-// Valid indicates whether the value is a known member of the ListSubscriptionsV2ParamsStatus enum.
-func (e ListSubscriptionsV2ParamsStatus) Valid() bool {
-	switch e {
-	case ListSubscriptionsV2ParamsStatusActive:
-		return true
-	case ListSubscriptionsV2ParamsStatusCanceled:
-		return true
-	case ListSubscriptionsV2ParamsStatusExpired:
-		return true
-	case ListSubscriptionsV2ParamsStatusPastDue:
-		return true
-	case ListSubscriptionsV2ParamsStatusPaused:
-		return true
-	case ListSubscriptionsV2ParamsStatusTrial:
+	case ListSubscriptionsParamsStatusTrial:
 		return true
 	default:
 		return false
@@ -4227,8 +5058,17 @@ func (e ListSubscriptionsV2ParamsStatus) Valid() bool {
 
 // AnalyticsSummary Summary metrics for payments created in [from,to), with payment outcomes evaluated as of to.
 type AnalyticsSummary struct {
-	// AvgAmount total_volume divided by success_count in minor units. When `avg_amount` is listed in unavailable_fields this value is 0 and MUST NOT be used.
+	// AttemptSuccessRateBps Share of attempted payments that were paid, paid_count divided by attempted_count, in basis points, where 10000 is 100%. Absent when nobody tried to pay.
+	AttemptSuccessRateBps *int `json:"attempt_success_rate_bps,omitempty"`
+
+	// AttemptedCount Cohort payments the payer really tried to pay. Equals total_count without not_attempted_count and card_setup_count.
+	AttemptedCount *int `json:"attempted_count,omitempty"`
+
+	// AvgAmount total_volume divided by the number of captured payments with a non-zero amount, in minor units. Zero-amount card verifications are not counted. When `avg_amount` is listed in unavailable_fields this value is 0 and MUST NOT be used.
 	AvgAmount int64 `json:"avg_amount"`
+
+	// CardSetupCount Zero-amount card verifications.
+	CardSetupCount *int `json:"card_setup_count,omitempty"`
 
 	// ConversionRateBps success_count divided by total_count in basis points, where 10000 is 100%.
 	ConversionRateBps int `json:"conversion_rate_bps"`
@@ -4236,14 +5076,23 @@ type AnalyticsSummary struct {
 	// Currency ISO 4217 denomination of monetary values, absent for counts-only metrics.
 	Currency *string `json:"currency,omitempty"`
 
-	// FailedCount Cohort payments in failed, declined, timeout, or expired outcome as of to.
+	// FailedCount Cohort payments in failed, declined or expired outcome as of to, including payments the payer never tried to pay. Payments without a bank answer are counted in timeout_count.
 	FailedCount int `json:"failed_count"`
+
+	// InProgressCount Attempted payments waiting for 3-D Secure or for the bank, or authorized and neither captured nor voided.
+	InProgressCount *int `json:"in_progress_count,omitempty"`
 
 	// MonetaryAvailable Whether monetary values are available in the returned currency.
 	MonetaryAvailable *bool `json:"monetary_available,omitempty"`
 
-	// NetVolume total_volume minus refund_volume. When `net_volume` is listed in unavailable_fields this value is 0 and MUST NOT be used.
+	// NetVolume total_volume less all refunds of the same payments made up to to. It differs from total_volume minus refund_volume when payments of earlier periods were refunded. When `net_volume` is listed in unavailable_fields this value is 0 and MUST NOT be used.
 	NetVolume int64 `json:"net_volume"`
+
+	// NotAttemptedCount Cohort payments the payer left without trying to pay, or that the merchant canceled unpaid. They are not failures.
+	NotAttemptedCount *int `json:"not_attempted_count,omitempty"`
+
+	// PaidCount Captured cohort payments with a non-zero amount.
+	PaidCount *int `json:"paid_count,omitempty"`
 
 	// RefundCount Refund events in [from,to).
 	RefundCount int `json:"refund_count"`
@@ -4257,6 +5106,9 @@ type AnalyticsSummary struct {
 	// SuccessCount Cohort payments captured as of to.
 	SuccessCount int `json:"success_count"`
 
+	// TimeoutCount Attempted payments without a final answer from the bank. Not included in failed_count.
+	TimeoutCount *int `json:"timeout_count,omitempty"`
+
 	// TotalCount Unique payments with payment.created in [from,to).
 	TotalCount int `json:"total_count"`
 
@@ -4265,6 +5117,9 @@ type AnalyticsSummary struct {
 
 	// UnavailableFields Names of monetary fields of this object (`total_volume`, `avg_amount`, `refund_volume`, `net_volume`) whose exact value does not fit a 64-bit integer. Each listed field is present with the value 0, and that 0 MUST NOT be used as an amount. Absent when every monetary field is available.
 	UnavailableFields *[]string `json:"unavailable_fields,omitempty"`
+
+	// VoidedCount Attempted payments authorized and then voided without a capture. Neither paid nor failed.
+	VoidedCount *int `json:"voided_count,omitempty"`
 }
 
 // AnalyticsTimeseries defines model for AnalyticsTimeseries.
@@ -4398,6 +5253,10 @@ type AttachCustomerTransferSessionProviderMethodRequest struct {
 	// Fields Recipient details required by the selected method, as listed in its input schema (for example a wallet
 	// phone number or an account number). Keys are 1-64 characters from `a-z`, `0-9`, `_`, `-`, `.`; values are
 	// 1-512 characters. Values are write-only and never returned.
+	// A recipient that is a bank card (`account_type` = `card`, as listed in the input schema) is never sent as
+	// a number: enter the card in the card entry (`POST /customer-transfer-sessions/{session_id}/card-entry-ticket`,
+	// then the returned `card_entry_url`) and send the returned `card_token_id` as the card field value. A card
+	// number in the field is refused with `400 invalid_recipient_field`.
 	Fields map[string]string `json:"fields"`
 
 	// MethodCode Payout method code from the catalog offered for the session's rail and currency.
@@ -4414,10 +5273,6 @@ type AttachCustomerTransferSessionProviderMethodRequest struct {
 type AttachCustomerTransferSessionSbpRequest struct {
 	// RecipientBankMemberId Recipient bank-member identifier required by the selected SBP flow; use the value supplied by the recipient's bank.
 	RecipientBankMemberId string `json:"recipient_bank_member_id"`
-
-	// RecipientPam Deprecated and ignored. The recipient name is determined by the bank and returned in `recipient_pam` of the session after the recipient is attached; a value sent here is never used.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	RecipientPam *string `json:"recipient_pam,omitempty"`
 
 	// RecipientPhone Recipient phone number associated with the SBP destination, in E.164 form (`+` followed by 8 to 15 digits, for example `+79123456789`).
 	RecipientPhone string `json:"recipient_phone"`
@@ -4470,6 +5325,12 @@ type BalanceReportRequest struct {
 
 // BankBreakdown defines model for BankBreakdown.
 type BankBreakdown struct {
+	// AttemptSuccessRateBps Share of attempted payments that were paid, paid_count divided by attempted_count, in basis points, where 10000 is 100%. Absent when nobody tried to pay.
+	AttemptSuccessRateBps *int `json:"attempt_success_rate_bps,omitempty"`
+
+	// AttemptedCount Payments of the row the payer really tried to pay.
+	AttemptedCount *int `json:"attempted_count,omitempty"`
+
 	// AvgLatencyMs Average provider latency in milliseconds for the selected bank and interval.
 	AvgLatencyMs int `json:"avg_latency_ms"`
 
@@ -4481,6 +5342,9 @@ type BankBreakdown struct {
 
 	// Count Number of payments in the breakdown row.
 	Count int `json:"count"`
+
+	// PaidCount Captured payments of the row with a non-zero amount.
+	PaidCount *int `json:"paid_count,omitempty"`
 
 	// SuccessRateBps Successful payment ratio in basis points; 10000 equals 100%.
 	SuccessRateBps int `json:"success_rate_bps"`
@@ -4530,6 +5394,9 @@ type CardEntryTicket struct {
 	// CardEntryUrl Complete POST URL for this ticket, including its card-entry path. Use it as returned; do not append another path.
 	CardEntryUrl string `json:"card_entry_url"`
 	ExpiresAt    string `json:"expires_at"`
+
+	// PaymentId Payment the ticket is bound to. Present on tickets issued for a payment or a hosted payment page session.
+	PaymentId *string `json:"payment_id,omitempty"`
 
 	// Ticket Opaque signed ticket. Send it in `X-Card-Entry-Ticket`.
 	Ticket string `json:"ticket"`
@@ -4599,7 +5466,7 @@ type CreateCustomerDisbursementRequest struct {
 	// BankAccount Recipient settlement account. Mutually exclusive with `card_token_id`. Only `bik` and `account_number` are required; the bank that pays the transfer may require more fields, then the call is refused with `400 invalid_recipient_field` and `param` `bank_account.<name>`.
 	BankAccount *CustomerBankAccountRecipient `json:"bank_account,omitempty"`
 
-	// BankBackref HTTPS merchant reference URL returned with the transfer for a configured bank flow; it is not a callback endpoint.
+	// BankBackref HTTPS merchant reference URL returned with the transfer for a configured bank flow; it is not a callback endpoint. Not used for `bank_account` payouts.
 	BankBackref *string `json:"bank_backref,omitempty"`
 
 	// CardTokenId Opaque, purpose-bound recipient-card token returned by the documented tokenization flow; never a PAN or CVV. Mutually exclusive with `bank_account`.
@@ -4620,6 +5487,9 @@ type CreateCustomerDisbursementRequest struct {
 	// sent instead. The text is stored with the transfer and returned as `description` on reads.
 	Description *string `json:"description,omitempty"`
 
+	// ExternalId Your order or transfer reference.
+	ExternalId *string `json:"external_id,omitempty"`
+
 	// ExternalReference Merchant-owned reference used to correlate the transfer with an order or recipient record.
 	ExternalReference *string `json:"external_reference,omitempty"`
 
@@ -4631,16 +5501,16 @@ type CreateCustomerDisbursementRequest struct {
 	// The bank payment purpose is `description`.
 	PurposeCode *string `json:"purpose_code,omitempty"`
 
-	// RecipientEmail Optional recipient email. Supply it only when required by the selected bank or merchant flow.
+	// RecipientEmail Optional recipient email. Supply it only when required by the selected bank or merchant flow. Not used for `bank_account` payouts.
 	RecipientEmail *string `json:"recipient_email,omitempty"`
 
-	// RecipientPhone Optional recipient phone in E.164 form (a leading `+`, 8 to 15 digits). Supplying it enables recipient OTP only when SMS delivery is configured.
+	// RecipientPhone Optional recipient phone in E.164 form (a leading `+`, 8 to 15 digits). Supplying it enables recipient OTP only when SMS delivery is configured. Not used for `bank_account` payouts.
 	RecipientPhone *string `json:"recipient_phone,omitempty"`
 
-	// RecipientProfile Optional recipient metadata. Additional fields may be required by the selected bank.
+	// RecipientProfile Optional recipient metadata. Additional fields may be required by the selected bank. Not used for `bank_account` payouts.
 	RecipientProfile *PayoutPartyProfile `json:"recipient_profile,omitempty"`
 
-	// SenderProfile Optional sender metadata. Additional fields may be required by the selected bank.
+	// SenderProfile Optional sender metadata. Additional fields may be required by the selected bank. Not used for `bank_account` payouts.
 	SenderProfile *PayoutPartyProfile `json:"sender_profile,omitempty"`
 }
 
@@ -4657,6 +5527,9 @@ type CreateCustomerSbpDisbursementRequest struct {
 
 	// Description Payment purpose text for the bank, when the bank takes one. It is stored with the transfer and returned as `description` on reads.
 	Description *string `json:"description,omitempty"`
+
+	// ExternalId Your order or transfer reference.
+	ExternalId *string `json:"external_id,omitempty"`
 
 	// ExternalReference Merchant-owned reference used to correlate the transfer with an order or recipient record.
 	ExternalReference *string `json:"external_reference,omitempty"`
@@ -4720,7 +5593,7 @@ type CreateCustomerTransferSessionRequest struct {
 	// Amount Positive transfer amount in minor units of currency. At most 100000000000000 (10^14) minor units whatever the currency or method limits; a larger amount is refused with `invalid_request`, `param` `amount` and the message `amount is above the method maximum`, before any reservation.
 	Amount int64 `json:"amount"`
 
-	// CallbackUrl HTTPS merchant callback URL associated with the session where the configured flow supports callbacks; it does not replace status reads or webhook verification.
+	// CallbackUrl HTTPS merchant callback URL associated with the session where the configured flow supports callbacks; it does not replace status reads or webhook verification. The request approves the host of this URL for webhooks for all shops of the account when the host is a DNS name. Webhooks are delivered only to HTTPS on port 443: a URL with another port is accepted here, but every delivery to it fails without retries with failure code `destination_port_not_allowed` (shown in the merchant portal delivery log).
 	CallbackUrl *string `json:"callback_url,omitempty"`
 
 	// Currency Uppercase ISO 4217 currency for amount; availability depends on merchant configuration.
@@ -4729,7 +5602,10 @@ type CreateCustomerTransferSessionRequest struct {
 	// CustomerReference Merchant-owned customer reference for token ownership and correlation.
 	CustomerReference *string `json:"customer_reference,omitempty"`
 
-	// Description Payment purpose text sent to the bank as the register purpose. For PSB B2C (`ADDINFO`) it accepts 1-150 UTF-8 characters; longer text is rejected with `400 invalid_request`. When omitted, the transfer identifier is sent.
+	// Description Payment purpose text sent to the bank, when the bank takes one. The longest text depends on the banks of
+	// your payout route: for example, PSB takes 150 characters. A payout rail whose bank cannot carry the text
+	// is left out of the session. When no rail is left, the session is refused with `400 invalid_request`,
+	// `param` `description`, and the message states the limit. When omitted, the transfer identifier is sent.
 	Description *string `json:"description,omitempty"`
 
 	// Destination Optional destination the merchant fixes at creation, which closes the payer's destination input on the
@@ -4745,6 +5621,9 @@ type CreateCustomerTransferSessionRequest struct {
 	// ExpiresInHours Requested lifetime of the hosted session in hours. When omitted, the server applies its configured default (24 hours unless the environment sets a shorter one); an explicit value is always honored within 1..72.
 	ExpiresInHours *int `json:"expires_in_hours,omitempty"`
 
+	// ExternalId Your order or transfer reference.
+	ExternalId *string `json:"external_id,omitempty"`
+
 	// ExternalReference Merchant-owned order or transfer reference.
 	ExternalReference string `json:"external_reference"`
 
@@ -4753,14 +5632,14 @@ type CreateCustomerTransferSessionRequest struct {
 
 	// Payer Merchant payer metadata bound at creation and omitted from the public recipient response. Supply only fields required by the selected bank.
 	Payer *struct {
+		// Account Merchant-bound payer account metadata when required by the selected bank flow.
+		Account *string `json:"account,omitempty"`
+
 		// IncomeTypeCode Bank-specific income classification when required by the selected bank flow.
 		IncomeTypeCode *string `json:"income_type_code,omitempty"`
 
-		// PayerAccount Merchant-bound payer account metadata when required by the selected bank flow.
-		PayerAccount *string `json:"payer_account,omitempty"`
-
-		// PayerInn Merchant-bound payer tax identifier when required by the selected bank flow.
-		PayerInn *string `json:"payer_inn,omitempty"`
+		// Inn Merchant-bound payer tax identifier when required by the selected bank flow.
+		Inn *string `json:"inn,omitempty"`
 	} `json:"payer,omitempty"`
 
 	// PurposeCode Optional merchant business-purpose classification for your own reporting; not sent to the bank.
@@ -4777,8 +5656,8 @@ type CreateCustomerTransferSessionRequest struct {
 
 	// RecipientProfile Optional merchant-bound recipient metadata. The raw values are never returned on the public hosted
 	// session; the payer sees the supplied names and phone as masks in `merchant_fields`.
-	// Rails: on `card_oct` every supplied field is used with the card; on `sbp_b2c` only
-	// `recipient_profile.phone` is used, as the SBP destination phone. On `mobile_wallet` and
+	// Rails: on `card_oct` every supplied field is used with the card; for the SBP destination
+	// phone on `sbp_b2c` send `recipient_phone`. On `mobile_wallet` and
 	// `bank_transfer` the profile is not a source of method fields: describe the recipient with
 	// `destination.provider_method.fields`. A value that is not valid (for example a one-word
 	// first and last name, or a phone that is not E.164) refuses the creation with `400 invalid_request`.
@@ -4874,6 +5753,9 @@ type CustomerDisbursement struct {
 	// BankAuthCode Bank authorization reference when supplied; it does not by itself prove completion.
 	BankAuthCode *string `json:"bank_auth_code,omitempty"`
 
+	// BankBackref `bank_backref` sent when creating the transfer, exactly as sent. Omitted when none was sent (a return URL Arc Pay filled in itself is not returned).
+	BankBackref *string `json:"bank_backref,omitempty"`
+
 	// BankInternalRef Provider or bank internal reference when supplied; use for reconciliation and support only.
 	BankInternalRef *string `json:"bank_internal_ref,omitempty"`
 
@@ -4895,11 +5777,17 @@ type CustomerDisbursement struct {
 	// CustomerReference Merchant-owned customer reference associated with the transfer.
 	CustomerReference *string `json:"customer_reference,omitempty"`
 
+	// DeclineCode Machine-readable reason of a `failed` or `returned` transfer, from the same vocabulary as the payment `decline_code` (for example `limit_exceeded` or `blocked_card`). Omitted when the reason is not known and for every other status. New values can be added; treat an unknown one as a generic refusal. Read `retry_policy` to decide on a retry.
+	DeclineCode *string `json:"decline_code,omitempty"`
+
 	// Description Payment purpose text that was sent to the bank, or the transfer identifier when none was supplied.
 	Description *string `json:"description,omitempty"`
 
-	// DisbursementId Arc Pay identifier for this customer transfer; use it for status, refresh, and cancellation operations.
+	// DisbursementId Arc Pay identifier for this customer transfer; use it for status, refresh, and cancellation operations. Webhook `customer_transfer.status_changed` carries the same value as `data.customer_transfer_id`.
 	DisbursementId string `json:"disbursement_id"`
+
+	// ExternalId Your order or transfer reference.
+	ExternalId *string `json:"external_id,omitempty"`
 
 	// ExternalReference Merchant-owned order or transfer reference.
 	ExternalReference *string `json:"external_reference,omitempty"`
@@ -4910,7 +5798,12 @@ type CustomerDisbursement struct {
 	// Fee Disclosed minor-unit fee included in source_debit.
 	Fee int64 `json:"fee"`
 
-	// ManualReconciliationRequired Indicates that an uncertain or exceptional outcome needs operator or support reconciliation before treating it as final.
+	// IssuerBankName Name of the bank that issued the recipient card, taken from the BIN directory when the transfer was created. It is not translated or normalized. Omitted when the issuer is unknown or the recipient is not a card.
+	//
+	// Example: Сбербанк
+	IssuerBankName *string `json:"issuer_bank_name,omitempty"`
+
+	// ManualReconciliationRequired Legacy flag, no longer set. An unresolved outcome is final only once the bank answers.
 	ManualReconciliationRequired *bool `json:"manual_reconciliation_required,omitempty"`
 
 	// NextCheckAt Suggested time for the next status check when the transfer remains unresolved; it is informational, not a client-side authorization.
@@ -4930,13 +5823,22 @@ type CustomerDisbursement struct {
 	// RecipientDestinationMask Masked recipient destination for non-card rails (an SBP phone number, a mobile wallet or a bank account), with only the last digits visible. Omitted when the destination is not known or has no mask.
 	RecipientDestinationMask *string `json:"recipient_destination_mask,omitempty"`
 
+	// RecipientEmailMask Mask of the `recipient_email` sent when creating the transfer; the value itself is never returned. Returned by `GET /customer-disbursements/{disbursement_id}` and the create, refresh and cancel responses, not by the list. Omitted when none was sent and for transfers that do not keep the recipient contact (only card transfers keep it, while the retention period lasts).
+	RecipientEmailMask *string `json:"recipient_email_mask,omitempty"`
+
 	// RecipientPam Recipient name mask the bank returned for an SBP transfer (for example `И Иванов Иванович`), when the bank
 	// returns one. It is informational: no extra confirmation is needed to pay, and a transfer sent without
 	// `recipient_pam` is paid as submitted.
 	RecipientPam *string `json:"recipient_pam,omitempty"`
 
+	// RecipientPhoneMask Mask of the `recipient_phone` sent when creating the transfer; the value itself is never returned. Returned by `GET /customer-disbursements/{disbursement_id}` and the create, refresh and cancel responses, not by the list. Omitted when none was sent and for transfers that do not keep the recipient contact (only card transfers keep it, while the retention period lasts).
+	RecipientPhoneMask *string `json:"recipient_phone_mask,omitempty"`
+
 	// RecipientReference Merchant or provider reference for the selected recipient destination.
 	RecipientReference *string `json:"recipient_reference,omitempty"`
+
+	// ReplacedByDisbursementId Set on a `canceled` transfer that a customer transfer session replaced when the recipient was set or changed: the reserved funds moved to the transfer with this identifier, and the payout continues there. It is not a canceled payout. Follow the field until it is absent, or read the current `disbursement_id` of the session. Omitted on every other transfer and on transfers replaced before this field was added.
+	ReplacedByDisbursementId *string `json:"replaced_by_disbursement_id,omitempty"`
 
 	// RetryPolicy Server guidance for the next action after a failed, returned or unresolved transfer; it is omitted for
 	// transfers that are created, reserved, in bank processing, completed or canceled. Follow it together with
@@ -5059,6 +5961,11 @@ type CustomerTransferCard struct {
 	// This is the storage period of the token, not the card expiry. Omitted when no storage
 	// period is configured.
 	ExpiresAt *string `json:"expires_at,omitempty"`
+
+	// IssuerBankName Name of the bank that issued the recipient card, taken from the BIN directory. It is not translated or normalized. Omitted when the issuer is unknown.
+	//
+	// Example: Сбербанк
+	IssuerBankName *string `json:"issuer_bank_name,omitempty"`
 }
 
 // CustomerTransferCardList defines model for CustomerTransferCardList.
@@ -5111,6 +6018,11 @@ type CustomerTransferCardSetupCard struct {
 	// presented the card; in production it is 8760 hours. This is not the
 	// card expiry. Omitted when no storage period applies.
 	ExpiresAt *string `json:"expires_at,omitempty"`
+
+	// IssuerBankName Name of the bank that issued the recipient card, taken from the BIN directory. It is not translated or normalized. Omitted when the issuer is unknown.
+	//
+	// Example: Сбербанк
+	IssuerBankName *string `json:"issuer_bank_name,omitempty"`
 }
 
 // CustomerTransferCardSetupStatus `created`: waiting for the card. `completed`: a card is attached; see
@@ -5245,6 +6157,12 @@ type CustomerTransferSession struct {
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	BoundRecipientFields *[]CustomerTransferSessionBoundRecipientFields `json:"bound_recipient_fields,omitempty"`
 
+	// CallbackUrl `callback_url` sent when creating the session, exactly as sent. Returned only in the response of
+	// `POST /customer-transfer-sessions` (authenticated merchant); the public
+	// `GET /customer-transfer-sessions/{session_id}` and the hosted-page endpoints never return it.
+	// Omitted when none was sent.
+	CallbackUrl *string `json:"callback_url,omitempty"`
+
 	// Card Public masked card projection. Recipient and sender profiles remain private session authority.
 	Card *CustomerTransferSessionCard `json:"card,omitempty"`
 
@@ -5272,6 +6190,9 @@ type CustomerTransferSession struct {
 	// ExpiresAt Time after which the hosted session cannot be used for a new recipient submission.
 	ExpiresAt string `json:"expires_at"`
 
+	// ExternalId Your order or transfer reference.
+	ExternalId *string `json:"external_id,omitempty"`
+
 	// ExternalReference Merchant-owned order or transfer reference.
 	ExternalReference *string `json:"external_reference,omitempty"`
 
@@ -5287,7 +6208,7 @@ type CustomerTransferSession struct {
 	// HostedUrl Browser-facing hosted recipient entry page, normally `/transfer/{session_id}` on the hosted page origin.
 	HostedUrl *string `json:"hosted_url,omitempty"`
 
-	// ManualReconciliationRequired Indicates that the submitted transfer needs operator or support reconciliation before a final business decision.
+	// ManualReconciliationRequired Legacy flag, no longer set. An unresolved transfer is final only once the bank answers.
 	ManualReconciliationRequired *bool `json:"manual_reconciliation_required,omitempty"`
 
 	// MerchantFields Every field the merchant closed at creation (recipient names, email and phone, sender name and
@@ -5321,6 +6242,11 @@ type CustomerTransferSession struct {
 
 	// RecipientCountry ISO 3166-1 alpha-2 country of the attached mobile wallet or bank-transfer recipient. Set once such a recipient is attached; omitted before.
 	RecipientCountry *string `json:"recipient_country,omitempty"`
+
+	// RecipientEmailMask Mask of the `recipient_email` sent when creating the session; the value itself is never returned.
+	// Returned only in the response of `POST /customer-transfer-sessions`; the public session endpoints
+	// never return it. Omitted when none was sent.
+	RecipientEmailMask *string `json:"recipient_email_mask,omitempty"`
 
 	// RecipientMask Masked display of the attached mobile wallet or bank-transfer recipient. Shows only the last digits, never the full value. Set once such a recipient is attached.
 	RecipientMask *string `json:"recipient_mask,omitempty"`
@@ -5385,6 +6311,11 @@ type CustomerTransferSessionCard struct {
 
 	// CardScheme Card-network label for the attached destination, when known.
 	CardScheme *string `json:"card_scheme,omitempty"`
+
+	// IssuerBankName Name of the bank that issued the recipient card, taken from the BIN directory. It is not translated or normalized. Omitted when the issuer is unknown.
+	//
+	// Example: Сбербанк
+	IssuerBankName *string `json:"issuer_bank_name,omitempty"`
 }
 
 // CustomerTransferSessionMerchantField A field the merchant closed at session creation, reduced to a server-built mask.
@@ -5521,6 +6452,12 @@ type LedgerList struct {
 
 // MethodBreakdown defines model for MethodBreakdown.
 type MethodBreakdown struct {
+	// AttemptSuccessRateBps Share of attempted payments that were paid, paid_count divided by attempted_count, in basis points, where 10000 is 100%. Absent when nobody tried to pay.
+	AttemptSuccessRateBps *int `json:"attempt_success_rate_bps,omitempty"`
+
+	// AttemptedCount Payments of the row the payer really tried to pay.
+	AttemptedCount *int `json:"attempted_count,omitempty"`
+
 	// ConversionRateBps Conversion rate in basis points; 10000 equals 100%.
 	ConversionRateBps int `json:"conversion_rate_bps"`
 
@@ -5529,6 +6466,9 @@ type MethodBreakdown struct {
 
 	// Method Payment method represented by the breakdown row.
 	Method string `json:"method"`
+
+	// PaidCount Captured payments of the row with a non-zero amount.
+	PaidCount *int `json:"paid_count,omitempty"`
 
 	// Volume Captured volume in integer minor units of the response currency. When volume_unavailable is true this value is 0 and MUST NOT be used.
 	Volume int64 `json:"volume"`
@@ -5728,7 +6668,7 @@ type ReportPresentation struct {
 	// Locale Locale used for translated column labels and formatted values.
 	Locale ReportPresentationLocale `json:"locale"`
 
-	// Timezone IANA timezone name used when rendering date-time columns, for example Europe/Istanbul or UTC.
+	// Timezone IANA timezone name used when rendering date-time columns and for the calendar days of daily rows and groupings (day, week, month, hour), for example Europe/Istanbul or UTC. Moments in time and amounts do not change. Without presentation, reports are built in UTC.
 	Timezone string `json:"timezone"`
 }
 
@@ -5788,6 +6728,11 @@ type TokenizeCustomerDisbursementCardResponse struct {
 	// reference. Older deployments can omit this field; a request value
 	// alone does not establish ownership of a reused legacy token.
 	CustomerReference *string `json:"customer_reference,omitempty"`
+
+	// IssuerBankName Name of the bank that issued the recipient card, taken from the BIN directory. It is not translated or normalized. Omitted when the issuer is unknown.
+	//
+	// Example: Сбербанк
+	IssuerBankName *string `json:"issuer_bank_name,omitempty"`
 }
 
 // TransactionsReportRequest defines model for TransactionsReportRequest.
@@ -5844,13 +6789,10 @@ type AnalyticsPaymentStage string
 // rendered. Optional constraint fields are advisory; final currency, amount,
 // country, and limit validation happens when creating the payment, checkout
 // session or payment link.
-// A method is paid on the payer's phone when it has `payer_input`, with Hosted
-// Fields when it has `card_entry`, and on a provider page when it has neither.
-// `bank_card` is the exception: branch on `capabilities.interactions`.
-// `card_entry` there means Hosted Fields (execute with `card_token_id`, also
-// without the `card_entry` block: bank card routes need no buyer fields), and
-// `redirect` means a provider or bank page (execute without a token). Without
-// `capabilities`, `bank_card` is paid through Hosted Fields.
+// `capabilities.interactions` says how a method is paid: `payer_input` (see `payer_input`),
+// `card_entry` (Hosted Fields; execute with `card_token_id`), `redirect` (a provider or bank
+// page) and the other values listed there. Without `capabilities`, `bank_card` is paid through
+// Hosted Fields.
 type AvailablePaymentMethod struct {
 	// AmountLimits Amount limits per currency of the method, in minor units of the
 	// currency. Always present; empty for a method without published limits.
@@ -5875,6 +6817,17 @@ type AvailablePaymentMethod struct {
 
 	// AnyCountry True when some route behind this method has no payer-country restriction, so the method serves any payer country. See `supported_countries` for how to read the two fields together.
 	AnyCountry *bool `json:"any_country,omitempty"`
+
+	// Brand The product this method code is one variant of: `upi` for `upi_in`, `mtn_momo` for
+	// `mtn_momo_ghana`, `apple_pay` for `apple_pay_mx`, `bank_card` for a card route code.
+	// Group entries with one brand into one choice in your own screens. `method` is always a code
+	// you can send. Of the brands, `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+	// `bank_transfer` can also be sent together with `payer_country` (see the payment method code).
+	// Absent: the method has no brand. The list can grow.
+	//
+	//
+	// Example: mtn_momo
+	Brand *string `json:"brand,omitempty"`
 
 	// Capabilities What the routes behind a method can do, so a client can choose
 	// the right request before sending it. Every field is optional and omitted
@@ -5904,30 +6857,9 @@ type AvailablePaymentMethod struct {
 	//   `partial_capture_not_supported` for refunds and captures.
 	//
 	//
-	// Example: {"interactions":["card_entry","redirect"],"partial_capture":"none","partial_refund":"some","payer_fields":"some","refund":"all","required_payer_fields":["customer_name","customer_phone","billing.line1"],"return_url_policy":"optional","save_card":"some","three_ds":"embedded","two_stage":"some"}
+	// Example: {"interactions":["card_entry","redirect"],"partial_capture":"none","partial_refund":"some","refund":"all","required_payer_fields":["customer_name","customer_phone","billing.line1"],"return_url_policy":"optional","save_card":"some","three_ds":"embedded","two_stage":"some"}
 	Capabilities *MethodCapabilities `json:"capabilities,omitempty"`
-
-	// CardEntry Present for `bank_card` when the resolved route, for example a provider card route, is paid on the standard card path.
-	// For `bank_card` it is present only when `capabilities.interactions` includes
-	// `card_entry` (a matching route takes a card token) and a matching route needs
-	// buyer fields; the list is the union over the routes that match the discovery
-	// filters, and the buyer fields are required only when the resolved route needs
-	// them (see `capabilities.payer_fields`). Do not use this block to choose how
-	// `bank_card` is paid: branch on `capabilities.interactions`. A `bank_card` entry
-	// without the block is still paid through Hosted Fields on its `card_entry`
-	// routes (bank card routes need no buyer fields), and a `bank_card` entry whose
-	// `interactions` is only `redirect` is paid on a provider page: execute it
-	// without `card_token_id` (a token is refused with `card_entry_not_supported`).
-	// The card is collected only by Arc Pay Hosted Fields or Elements (a card-entry
-	// ticket gives a `card_token_id`), never by your server. Create the payment with
-	// `customer_email` (or send it on execute when the payment has none), then execute
-	// it with `card_token_id` and the other buyer fields listed here. A missing field is refused with `payment_missing_buyer_field`
-	// and a missing token with `missing_card_token_id`. Absent for every other method.
-	//
-	// The list combines every route behind the method and currencies. To know which
-	// fields one currency needs, read `currency_coverage[].requirements.payer_fields`
-	// when it is present.
-	CardEntry *CardEntry `json:"card_entry,omitempty"`
+	CardEntry    *CardEntry          `json:"card_entry,omitempty"`
 
 	// CurrencyCoverage Payer-country coverage per currency: one entry for each code of
 	// `supported_currencies`, in the same order, read like
@@ -5953,7 +6885,7 @@ type AvailablePaymentMethod struct {
 		// `payer_country` and which buyer fields to send. It is computed from the
 		// routing configuration of the shop, counting only the routing branches that can
 		// match the currency, so it is more precise than `supported_countries`,
-		// `capabilities.required_payer_fields` and `card_entry.required_buyer_fields`,
+		// `capabilities.required_payer_fields`,
 		// which combine every route behind the method. Do not derive requirements from
 		// those when this object is present.
 		//
@@ -5992,15 +6924,11 @@ type AvailablePaymentMethod struct {
 	// country or operator. Absent: the method is its own family. The list can grow.
 	Family *string `json:"family,omitempty"`
 
-	// IconUrl URL of the display icon for this payment method.
+	// IconUrl URL of an SVG logo of the payment method. Optional: absent for methods without a logo.
 	IconUrl *string `json:"icon_url,omitempty"`
 
 	// IsActive Availability flag for this method.
 	IsActive bool `json:"is_active"`
-
-	// MaxAmount Not populated; use `amount_limits`.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	MaxAmount *int64 `json:"max_amount,omitempty"`
 
 	// Method Canonical merchant-facing payment method code: 2-64 lowercase Latin
 	// letters, digits and `_`, starting with a letter.
@@ -6012,13 +6940,25 @@ type AvailablePaymentMethod struct {
 	// `GET /payment-methods/available`, never a second code. The retired codes
 	// `applepay` and `googlepay` are refused. The set is open: Arc Pay also
 	// offers payment methods from provider catalogs (for example `pix` or
-	// `airtel_gh`), and new codes can appear without an API version change.
+	// `airtel_ghana`), and new codes can appear without an API version change.
 	// Clients must accept any code of this shape in responses and webhooks. Catalog
 	// methods such as `crypto` are open-set methods of this kind: their payer fields,
 	// limits and capabilities come from `GET /payment-methods/available`. Send
 	// only a method returned by `GET /payment-methods/available` for the
 	// same key environment; a well-formed code that is not enabled for the merchant
 	// is rejected when the payment, checkout session or payment link is created.
+	//
+	// Country brands. `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+	// `bank_transfer` name one product offered per country under its own codes (for
+	// example `mtn_momo_ghana`, listed in `GET /payment-methods/available` with that
+	// `brand`). You may send the brand with `payer_country` instead of the code: the
+	// payment runs on the route of that country, keeps the brand as its
+	// `payment_method` in responses and webhooks, and accepts the brand on execute.
+	// Without `payer_country`, or for a country your shop does not serve, the request
+	// is refused with `payment_not_routable` and `param: payer_country`. A checkout
+	// session or payment link takes a brand the same way and keeps it as sent: its
+	// responses name the brand, and so does its payment. If the country offers the
+	// brand under more than one code, the payment names the code the buyer paid with.
 	//
 	// `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
 	// `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
@@ -6033,7 +6973,7 @@ type AvailablePaymentMethod struct {
 	// `bank_card`, not separate methods: Arc Pay resolves the route from the payment
 	// (currency, `payer_country`) and discovery tells how the buyer completes it in
 	// `capabilities.interactions`. A `card_entry` interaction means the card is
-	// entered with a card-entry ticket, tokenized, and the token is sent as
+	// entered in Hosted Fields, tokenized, and the token is sent as
 	// `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
 	// the buyer pays on the provider's page and no token is sent.
 	//
@@ -6045,10 +6985,6 @@ type AvailablePaymentMethod struct {
 	// Example: bank_card
 	Method PaymentMethod `json:"method"`
 
-	// MinAmount Not populated; use `amount_limits`.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	MinAmount *int64 `json:"min_amount,omitempty"`
-
 	// PayerInput What the payer enters to pay with this method, for a method the payer
 	// completes by entering data and approving on their own device (for example a
 	// mobile-money number). Present only for such methods; absent for every other
@@ -6056,10 +6992,6 @@ type AvailablePaymentMethod struct {
 	// entry of `fields` and collect the values by `name`. The constraints are
 	// advisory; the final validation happens when the payment is executed.
 	PayerInput *PayerInput `json:"payer_input,omitempty"`
-
-	// SandboxRequirements Method-specific sandbox enablement notes, credentials, or test scenario prerequisites. Currently not populated by the API; do not rely on it.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	SandboxRequirements *string `json:"sandbox_requirements,omitempty"`
 
 	// SupportedCountries ISO 3166-1 alpha-2 payer countries (uppercase, sorted) served by the
 	// country-restricted routes behind this method. Read it together with
@@ -6098,8 +7030,11 @@ type AvailablePaymentMethod struct {
 	// payment.
 	SupportedCurrencies []string `json:"supported_currencies"`
 
-	// UnavailableReason Optional merchant-facing reason when a configured method is visible but currently unavailable. Currently not populated by the API; do not rely on it.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	// UnavailableReason Why a listed method cannot be used right now. Present only when `is_active` is `false`;
+	// the value is `temporarily_unavailable`. Treat an unknown value the same way.
+	//
+	//
+	// Example: temporarily_unavailable
 	UnavailableReason *string `json:"unavailable_reason,omitempty"`
 }
 
@@ -6123,6 +7058,9 @@ type BillingCycle struct {
 	// LastDeclineCode Canonical decline code from the latest unsuccessful charge attempt, when available.
 	LastDeclineCode *string `json:"last_decline_code,omitempty"`
 
+	// Overpayments Further charges of this period after it was already paid, at a bank that cannot refund them. You hold the money and must return it to the payer. Absent when there are none. Returned by the billing cycle list.
+	Overpayments *[]BillingOverpayment `json:"overpayments,omitempty"`
+
 	// PaymentId Arc Pay payment identifier returned when the payment is created. Use this identifier for payment status and lifecycle operations.
 	PaymentId *string `json:"payment_id,omitempty"`
 
@@ -6137,6 +7075,9 @@ type BillingCycle struct {
 
 	// SubscriptionId Arc Pay subscription identifier for the billing schedule associated with this resource.
 	SubscriptionId string `json:"subscription_id"`
+
+	// Underpayments Charges of this period that took less than was asked, at a bank that cannot refund. Such a charge does not pay the period: the cycle is `failed` with last_decline_code `underpaid`, the subscription is past_due and Arc Pay schedules no retry. Absent when there are none. Returned by the billing cycle list.
+	Underpayments *[]BillingUnderpayment `json:"underpayments,omitempty"`
 }
 
 // BillingCycleStatus Outcome of this billing cycle: awaiting processing, paid, failed or waived. This is separate from the subscription status.
@@ -6173,6 +7114,39 @@ type BillingHold struct {
 	PaymentId *string `json:"payment_id,omitempty"`
 }
 
+// BillingOverpayment One charge of a billing period that was already paid.
+type BillingOverpayment struct {
+	// Amount Money to return to the payer, in integer minor units of currency.
+	Amount int64 `json:"amount"`
+
+	// CreatedAt When Arc Pay recorded the overpayment.
+	CreatedAt string `json:"created_at"`
+
+	// Currency Asset code of amount.
+	Currency string `json:"currency"`
+
+	// PaymentId The surplus payment.
+	PaymentId string `json:"payment_id"`
+}
+
+// BillingUnderpayment One charge of a billing period that took less than was asked. It does not pay the period.
+type BillingUnderpayment struct {
+	// CapturedAmount Amount that was charged and that you hold.
+	CapturedAmount int64 `json:"captured_amount"`
+
+	// CreatedAt When Arc Pay recorded the underpayment.
+	CreatedAt string `json:"created_at"`
+
+	// Currency Asset code of the amounts.
+	Currency string `json:"currency"`
+
+	// PaymentId The short payment.
+	PaymentId string `json:"payment_id"`
+
+	// RequestedAmount Amount that was asked, in integer minor units of currency.
+	RequestedAmount int64 `json:"requested_amount"`
+}
+
 // BindBillingHoldPaymentRequest defines model for bind-billing-hold-payment-request.
 type BindBillingHoldPaymentRequest struct {
 	// HoldId The `billing_hold.id` of the subscription.
@@ -6192,6 +7166,12 @@ type CancelPaymentRequest struct {
 
 // CancelPaymentRequestReason Why the payment is canceled. Optional; recorded with the cancellation.
 type CancelPaymentRequestReason string
+
+// CancelSplitPaymentRequest defines model for cancel-split-payment-request.
+type CancelSplitPaymentRequest struct {
+	// Reason Why the split payment is canceled, for the audit trail. Do not include personal data.
+	Reason *string `json:"reason,omitempty"`
+}
 
 // CancelSubscriptionRequest defines model for cancel-subscription-request.
 type CancelSubscriptionRequest struct {
@@ -6223,7 +7203,7 @@ type CapabilitySupport string
 // later capture, is refused with `payment_not_routable` (cause
 // `two_stage_not_supported`) before anything is charged. A direct payment with
 // `sbp` is accepted and runs as one stage (a provider wallet such as
-// `airtel_gh`, `opay_nigeria` or `mtn_momo` is refused, see above): the
+// `airtel_ghana`, `opay_nigeria` or `mtn_momo` is refused, see above): the
 // payment is returned with `capture_mode: one_stage`, so read the field of the
 // response. `sberpay` is not downgraded: it keeps `two_stage` and is held only
 // on a route whose `capabilities.two_stage` is `supported`; when no route of the
@@ -6239,7 +7219,7 @@ type CapabilitySupport string
 // one stage. The session or link is refused with the same code and cause when
 // every offered method (for a payment link with a fixed amount, only the methods
 // that accept the amount) is a provider method that cannot hold funds, for
-// example only `airtel_gh`, `opay_nigeria` or `mtn_momo`; in a session or link a
+// example only `airtel_ghana`, `opay_nigeria` or `mtn_momo`; in a session or link a
 // provider wallet does not make `two_stage` possible.
 // `POST /payments/saved-card` takes the same field: the hold runs on the route that issued
 // the saved card token. A hold that is neither captured nor voided within 72 hours of
@@ -6256,7 +7236,7 @@ type CaptureMode string
 type CaptureRequest struct {
 	// Amount Amount to capture in minor units. Must be <= authorized amount.
 	// If omitted, captures the full authorized amount.
-	// Partial capture auto-voids the remaining authorized amount.
+	// Partial capture releases the remaining authorized amount; the payment stays `captured`.
 	Amount *int64 `json:"amount,omitempty"`
 }
 
@@ -6271,8 +7251,8 @@ type CaptureRequest struct {
 // routes (bank card routes need no buyer fields), and a `bank_card` entry whose
 // `interactions` is only `redirect` is paid on a provider page: execute it
 // without `card_token_id` (a token is refused with `card_entry_not_supported`).
-// The card is collected only by Arc Pay Hosted Fields or Elements (a card-entry
-// ticket gives a `card_token_id`), never by your server. Create the payment with
+// The card is collected only by Arc Pay Hosted Fields or Elements
+// (`elements.tokenize()` gives a `card_token_id`), never by your server. Create the payment with
 // `customer_email` (or send it on execute when the payment has none), then execute
 // it with `card_token_id` and the other buyer fields listed here. A missing field is refused with `payment_missing_buyer_field`
 // and a missing token with `missing_card_token_id`. Absent for every other method.
@@ -6353,7 +7333,7 @@ type ChargeSavedCardRequest struct {
 	// later capture, is refused with `payment_not_routable` (cause
 	// `two_stage_not_supported`) before anything is charged. A direct payment with
 	// `sbp` is accepted and runs as one stage (a provider wallet such as
-	// `airtel_gh`, `opay_nigeria` or `mtn_momo` is refused, see above): the
+	// `airtel_ghana`, `opay_nigeria` or `mtn_momo` is refused, see above): the
 	// payment is returned with `capture_mode: one_stage`, so read the field of the
 	// response. `sberpay` is not downgraded: it keeps `two_stage` and is held only
 	// on a route whose `capabilities.two_stage` is `supported`; when no route of the
@@ -6369,7 +7349,7 @@ type ChargeSavedCardRequest struct {
 	// one stage. The session or link is refused with the same code and cause when
 	// every offered method (for a payment link with a fixed amount, only the methods
 	// that accept the amount) is a provider method that cannot hold funds, for
-	// example only `airtel_gh`, `opay_nigeria` or `mtn_momo`; in a session or link a
+	// example only `airtel_ghana`, `opay_nigeria` or `mtn_momo`; in a session or link a
 	// provider wallet does not make `two_stage` possible.
 	// `POST /payments/saved-card` takes the same field: the hold runs on the route that issued
 	// the saved card token. A hold that is neither captured nor voided within 72 hours of
@@ -6454,31 +7434,309 @@ type ChargeSavedCardRequest struct {
 // ChargeSavedCardRequestStoredCredentialReason Merchant-initiated transaction reason for stored credential framework. Omit for unscheduled COF.
 type ChargeSavedCardRequestStoredCredentialReason string
 
-// CheckoutSession defines model for checkout-session.
+// CheckoutSession The created session (also returned for a repeated request with the same `Idempotency-Key`). Besides `id` and
+// `url` it carries the session as `GET /checkout/sessions/{id}` returns it, read right after the create with
+// your API key's scope: everything you sent, with the same fields and rules (`payment_method_data` masked),
+// without the list of payments. A field is absent when you did not send it. If that read is briefly
+// unavailable, the answer carries only `id` and `url` (the session is created all the same): read
+// `GET /checkout/sessions/{id}`.
 type CheckoutSession struct {
+	// Amount Requested amount in minor units of `currency`.
+	Amount *int64 `json:"amount,omitempty"`
+
+	// AutocompletionDate `autocompletion_date` sent when creating the session. Absent when the request had none.
+	AutocompletionDate *string `json:"autocompletion_date,omitempty"`
+
+	// BillingAddress `billing_address` sent when creating the session, as stored. Absent when the request had none.
+	BillingAddress *PayerBillingAddress `json:"billing_address,omitempty"`
+
+	// CancelUrl `cancel_url` sent when creating the session. Absent when the request had none.
+	CancelUrl *string `json:"cancel_url,omitempty"`
+
+	// CaptureMode Payment capture stage mode. `one_stage` authorizes and captures in one bank
+	// operation. `two_stage` authorizes funds first; capture or void happens later.
+	// Only card routes can run in two stages. A `two_stage` payment with a payment
+	// provider method (`capabilities.two_stage` `none`: phone-approved, provider page,
+	// bank transfer or provider card), or on a card route that cannot hold funds for a
+	// later capture, is refused with `payment_not_routable` (cause
+	// `two_stage_not_supported`) before anything is charged. A direct payment with
+	// `sbp` is accepted and runs as one stage (a provider wallet such as
+	// `airtel_ghana`, `opay_nigeria` or `mtn_momo` is refused, see above): the
+	// payment is returned with `capture_mode: one_stage`, so read the field of the
+	// response. `sberpay` is not downgraded: it keeps `two_stage` and is held only
+	// on a route whose `capabilities.two_stage` is `supported`; when no route of the
+	// method can hold funds, the payment is refused with the same code and cause
+	// when it is routed, so check `capabilities.two_stage` of `sberpay` in
+	// `GET /payment-methods/available` before asking for two stages.
+	// A checkout session or a payment link accepts `two_stage` with `sbp`, as a
+	// direct payment does: the session or link is created and the SBP payment made
+	// from it is processed as `one_stage` (the payment is returned with
+	// `capture_mode: one_stage`). With a card, `two_stage` applies when the buyer
+	// pays by card and the funds are held; in a session or link that offers both
+	// (for example `bank_card` and `sbp`) the card is paid in two stages and SBP in
+	// one stage. The session or link is refused with the same code and cause when
+	// every offered method (for a payment link with a fixed amount, only the methods
+	// that accept the amount) is a provider method that cannot hold funds, for
+	// example only `airtel_ghana`, `opay_nigeria` or `mtn_momo`; in a session or link a
+	// provider wallet does not make `two_stage` possible.
+	// `POST /payments/saved-card` takes the same field: the hold runs on the route that issued
+	// the saved card token. A hold that is neither captured nor voided within 72 hours of
+	// authorization is voided by Arc Pay.
+	// The requested mode is remembered. The effective `capture_mode` follows the
+	// method that is actually executed: if a direct `sbp` payment created with
+	// `two_stage` is then paid by a card, the card funds are held. While a payment is
+	// `pending`, switching to a method that would change the effective mode is
+	// refused. Reusing an idempotency key with a different `capture_mode` returns an
+	// idempotency conflict.
+	CaptureMode *CaptureMode `json:"capture_mode,omitempty"`
+
+	// CreatedAt When the session was created.
+	CreatedAt *string `json:"created_at,omitempty"`
+
+	// Currency Asset code of `amount`: an ISO 4217 alphabetic currency such as RUB or JPY, or a registered non-ISO asset code such as USDT.
+	Currency *string `json:"currency,omitempty"`
+
+	// CustomerEmail `customer_email` sent when creating the session. Absent when the request had none.
+	CustomerEmail *string `json:"customer_email,omitempty"`
+
+	// CustomerId `customer_id` sent when creating the session. Absent when the request had none.
+	CustomerId *string `json:"customer_id,omitempty"`
+
+	// CustomerName `customer_name` sent when creating the session, as stored. Absent when the request had none.
+	CustomerName *string `json:"customer_name,omitempty"`
+
+	// CustomerPhone `customer_phone` sent when creating the session, as stored. Absent when the request had none.
+	CustomerPhone *string `json:"customer_phone,omitempty"`
+
+	// Description Merchant note sent when creating the session.
+	Description *string `json:"description,omitempty"`
+
+	// ExpiresAt When the session expires. After this moment the session can no longer be read and the endpoint returns `404`.
+	ExpiresAt *string `json:"expires_at,omitempty"`
+
+	// ExternalId Merchant-assigned reference sent when creating the session.
+	ExternalId *string `json:"external_id,omitempty"`
+
+	// FailUrl `fail_url` sent when creating the session. Absent when the request had none.
+	FailUrl *string `json:"fail_url,omitempty"`
+
+	// FiscalItems `fiscal_items` sent when creating the session. Absent when the request had none.
+	FiscalItems *[]FiscalItemEcho `json:"fiscal_items,omitempty"`
+
+	// HppConfigId Payment form of the session, the `hpp_config_id` sent or the shop's main form when the request named none.
+	HppConfigId *string `json:"hpp_config_id,omitempty"`
+
 	// Id Arc Pay hosted checkout session identifier. Treat it as opaque and use it in the corresponding resource endpoints.
 	Id string `json:"id"`
+
+	// Locale Buyer UI locale of the session.
+	Locale *CheckoutSessionLocale `json:"locale,omitempty"`
+
+	// MerchantInn `merchant_inn` sent when creating the session. Absent when the request had none.
+	MerchantInn *string `json:"merchant_inn,omitempty"`
+
+	// Metadata Merchant metadata sent when creating the session. Keys reserved by the platform are not returned.
+	Metadata *map[string]string `json:"metadata,omitempty"`
+
+	// PayerCountry `payer_country` sent when creating the session, in upper case. Absent when the request had none; a
+	// country the payer picked on the page is not returned here.
+	//
+	//
+	// Example: GH
+	PayerCountry *string `json:"payer_country,omitempty"`
+
+	// PaymentMethodData The `payment_method_data` you sent when creating the resource, masked by Arc Pay before it leaves the
+	// platform. A key is returned as you sent it when it is a field name (starts with a letter or `_`, holds
+	// only ASCII letters, digits, `_`, `.` and `-`, at most 64 characters, fewer than 13 digits); any other key
+	// is returned as `invalid_field` (`invalid_field_2`, ... when repeated) with the value `****`.
+	// Every value is masked unless its key is one of these non-sensitive method selections: `bank`,
+	// `bank_code`, `bank_id`, `provider`, `wallet_provider`, `network`, `country`, `document_type`, and the
+	// value is a code (ASCII letters, digits, `_` and `-`, at most 64 characters, fewer than 13 digits). Any
+	// other value of these keys is masked like a value of any other key. A secret, code or card key (for
+	// example `code`, `otp`, `pin`, `password`, `token`, `cvv`, `card_number`) is replaced by `****`. A value
+	// with 13 or more digits is replaced by `****`, unless it is one card number and nothing else. Any other
+	// value (a document, phone, email, account or wallet identifier, name, ...) is replaced by `****` followed
+	// by its last four characters with spaces, hyphens, dots and slashes removed (`****3XYZ`), or by `****`
+	// alone when it has fewer than ten such characters. The unmasked value is never returned. Personal data:
+	// keep it out of logs. Absent when you sent none.
+	//
+	//
+	// Example: {"bank_code":"sber","code":"****","document":"****3XYZ"}
+	PaymentMethodData *MaskedPaymentMethodData `json:"payment_method_data,omitempty"`
+
+	// PaymentMethods `payment_methods` sent when creating the session, one entry per method in the order sent. Absent when the
+	// request listed none and the session offers every available method.
+	PaymentMethods *[]struct {
+		// Method Canonical merchant-facing payment method code: 2-64 lowercase Latin
+		// letters, digits and `_`, starting with a letter.
+		//
+		// Built-in methods: `bank_card`, `sbp`, `sberpay`, `tpay`, `alfapay`,
+		// `dolyami`, `mirpay`, `apple_pay`, `google_pay`. Apple Pay and Google Pay are one
+		// method each: how a payment runs (the device-wallet token, or the provider's
+		// payment page) is a route interaction listed in `interactions` of
+		// `GET /payment-methods/available`, never a second code. The retired codes
+		// `applepay` and `googlepay` are refused. The set is open: Arc Pay also
+		// offers payment methods from provider catalogs (for example `pix` or
+		// `airtel_ghana`), and new codes can appear without an API version change.
+		// Clients must accept any code of this shape in responses and webhooks. Catalog
+		// methods such as `crypto` are open-set methods of this kind: their payer fields,
+		// limits and capabilities come from `GET /payment-methods/available`. Send
+		// only a method returned by `GET /payment-methods/available` for the
+		// same key environment; a well-formed code that is not enabled for the merchant
+		// is rejected when the payment, checkout session or payment link is created.
+		//
+		// Country brands. `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+		// `bank_transfer` name one product offered per country under its own codes (for
+		// example `mtn_momo_ghana`, listed in `GET /payment-methods/available` with that
+		// `brand`). You may send the brand with `payer_country` instead of the code: the
+		// payment runs on the route of that country, keeps the brand as its
+		// `payment_method` in responses and webhooks, and accepts the brand on execute.
+		// Without `payer_country`, or for a country your shop does not serve, the request
+		// is refused with `payment_not_routable` and `param: payer_country`. A checkout
+		// session or payment link takes a brand the same way and keeps it as sent: its
+		// responses name the brand, and so does its payment. If the country offers the
+		// brand under more than one code, the payment names the code the buyer paid with.
+		//
+		// `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
+		// `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
+		// exposed by any configured acquiring route, not only by the bank named in the
+		// method. Discovery (`payer_input`, `card_entry`, `capabilities`) tells how the
+		// buyer completes the method.
+		// Wallet/APM flows return method-agnostic details in `wallet_action` on
+		// hosted/HPP execution surfaces when an explicit next action is required.
+		//
+		// Card payments use only `bank_card`. Provider card routes (for example the
+		// Azerbaijan, international, Mexico, China or Peru card routes) are routes of
+		// `bank_card`, not separate methods: Arc Pay resolves the route from the payment
+		// (currency, `payer_country`) and discovery tells how the buyer completes it in
+		// `capabilities.interactions`. A `card_entry` interaction means the card is
+		// entered in Hosted Fields, tokenized, and the token is sent as
+		// `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
+		// the buyer pays on the provider's page and no token is sent.
+		//
+		// Direct execute supports `bank_card` with a card token and enabled wallet
+		// and catalog methods such as `sbp`, `sberpay` or `pix` with
+		// `wallet_interaction`.
+		//
+		//
+		// Example: bank_card
+		Method PaymentMethod `json:"method"`
+	} `json:"payment_methods,omitempty"`
+
+	// Status Lifecycle of the hosted session, not the outcome of the payment.
+	// `pending`: no attempt is in progress, either because the buyer has not
+	// started paying or because an attempt ended and can be retried.
+	// `processing`: a payment attempt is in progress. `requires_3ds`: the buyer
+	// must finish 3-D Secure. `completed`: a payment of the session succeeded.
+	// `failed`: the session ended without a successful payment, for example after
+	// a refusal that cannot be retried.
+	// `canceled`: the buyer left the page. Never fulfil an order on `status`:
+	// confirm money movement with `payment_status`, `GET /payments/{id}` and
+	// webhooks.
+	Status *CheckoutSessionStatus `json:"status,omitempty"`
+
+	// SuccessUrl `success_url` sent when creating the session. Absent when the request had none.
+	SuccessUrl *string `json:"success_url,omitempty"`
+
+	// Theme `theme` sent when creating the session. Absent when the request had none (the form's setting applies).
+	Theme *CheckoutSessionTheme `json:"theme,omitempty"`
 
 	// Url Hosted checkout URL where the buyer completes payment.
 	Url string `json:"url"`
 }
 
+// CheckoutSessionLocale Buyer UI locale of the session.
+type CheckoutSessionLocale string
+
+// CheckoutSessionStatus Lifecycle of the hosted session, not the outcome of the payment.
+// `pending`: no attempt is in progress, either because the buyer has not
+// started paying or because an attempt ended and can be retried.
+// `processing`: a payment attempt is in progress. `requires_3ds`: the buyer
+// must finish 3-D Secure. `completed`: a payment of the session succeeded.
+// `failed`: the session ended without a successful payment, for example after
+// a refusal that cannot be retried.
+// `canceled`: the buyer left the page. Never fulfil an order on `status`:
+// confirm money movement with `payment_status`, `GET /payments/{id}` and
+// webhooks.
+type CheckoutSessionStatus string
+
+// CheckoutSessionTheme `theme` sent when creating the session. Absent when the request had none (the form's setting applies).
+type CheckoutSessionTheme string
+
 // CheckoutSessionDetails Current state of a hosted checkout session as returned by
-// `GET /checkout/sessions/{id}`. It carries what the merchant sent when creating
-// the session plus its progress. It never contains the hosted page URL, buyer
-// or card data, tokens or secrets.
+// `GET /checkout/sessions/{id}`. It carries everything the merchant sent when
+// creating the session (payer data, receipt items and settings included) plus
+// its progress, while the session is active. It never contains the hosted page
+// URL, data the buyer entered on the page, card data, tokens or secrets;
+// `payment_method_data` is returned masked: every value except a few
+// non-sensitive method selections (see `MaskedPaymentMethodData`).
 type CheckoutSessionDetails struct {
 	// Amount Requested amount in minor units of `currency`.
 	Amount int64 `json:"amount"`
 
+	// AutocompletionDate `autocompletion_date` sent when creating the session. Absent when the request had none.
+	AutocompletionDate *string `json:"autocompletion_date,omitempty"`
+
+	// BillingAddress `billing_address` sent when creating the session, as stored. Absent when the request had none.
+	BillingAddress *PayerBillingAddress `json:"billing_address,omitempty"`
+
 	// CancelUrl `cancel_url` sent when creating the session. Absent when the request had none.
 	CancelUrl *string `json:"cancel_url,omitempty"`
+
+	// CaptureMode Payment capture stage mode. `one_stage` authorizes and captures in one bank
+	// operation. `two_stage` authorizes funds first; capture or void happens later.
+	// Only card routes can run in two stages. A `two_stage` payment with a payment
+	// provider method (`capabilities.two_stage` `none`: phone-approved, provider page,
+	// bank transfer or provider card), or on a card route that cannot hold funds for a
+	// later capture, is refused with `payment_not_routable` (cause
+	// `two_stage_not_supported`) before anything is charged. A direct payment with
+	// `sbp` is accepted and runs as one stage (a provider wallet such as
+	// `airtel_ghana`, `opay_nigeria` or `mtn_momo` is refused, see above): the
+	// payment is returned with `capture_mode: one_stage`, so read the field of the
+	// response. `sberpay` is not downgraded: it keeps `two_stage` and is held only
+	// on a route whose `capabilities.two_stage` is `supported`; when no route of the
+	// method can hold funds, the payment is refused with the same code and cause
+	// when it is routed, so check `capabilities.two_stage` of `sberpay` in
+	// `GET /payment-methods/available` before asking for two stages.
+	// A checkout session or a payment link accepts `two_stage` with `sbp`, as a
+	// direct payment does: the session or link is created and the SBP payment made
+	// from it is processed as `one_stage` (the payment is returned with
+	// `capture_mode: one_stage`). With a card, `two_stage` applies when the buyer
+	// pays by card and the funds are held; in a session or link that offers both
+	// (for example `bank_card` and `sbp`) the card is paid in two stages and SBP in
+	// one stage. The session or link is refused with the same code and cause when
+	// every offered method (for a payment link with a fixed amount, only the methods
+	// that accept the amount) is a provider method that cannot hold funds, for
+	// example only `airtel_ghana`, `opay_nigeria` or `mtn_momo`; in a session or link a
+	// provider wallet does not make `two_stage` possible.
+	// `POST /payments/saved-card` takes the same field: the hold runs on the route that issued
+	// the saved card token. A hold that is neither captured nor voided within 72 hours of
+	// authorization is voided by Arc Pay.
+	// The requested mode is remembered. The effective `capture_mode` follows the
+	// method that is actually executed: if a direct `sbp` payment created with
+	// `two_stage` is then paid by a card, the card funds are held. While a payment is
+	// `pending`, switching to a method that would change the effective mode is
+	// refused. Reusing an idempotency key with a different `capture_mode` returns an
+	// idempotency conflict.
+	CaptureMode *CaptureMode `json:"capture_mode,omitempty"`
 
 	// CreatedAt When the session was created.
 	CreatedAt string `json:"created_at"`
 
 	// Currency Asset code of `amount`: an ISO 4217 alphabetic currency such as RUB or JPY, or a registered non-ISO asset code such as USDT.
 	Currency string `json:"currency"`
+
+	// CustomerEmail `customer_email` sent when creating the session. Absent when the request had none.
+	CustomerEmail *string `json:"customer_email,omitempty"`
+
+	// CustomerId `customer_id` sent when creating the session. Absent when the request had none.
+	CustomerId *string `json:"customer_id,omitempty"`
+
+	// CustomerName `customer_name` sent when creating the session, as stored. Absent when the request had none.
+	CustomerName *string `json:"customer_name,omitempty"`
+
+	// CustomerPhone `customer_phone` sent when creating the session, as stored. Absent when the request had none.
+	CustomerPhone *string `json:"customer_phone,omitempty"`
 
 	// Description Merchant note sent when creating the session.
 	Description *string `json:"description,omitempty"`
@@ -6492,17 +7750,111 @@ type CheckoutSessionDetails struct {
 	// FailUrl `fail_url` sent when creating the session. Absent when the request had none.
 	FailUrl *string `json:"fail_url,omitempty"`
 
+	// FiscalItems `fiscal_items` sent when creating the session. Absent when the request had none.
+	FiscalItems *[]FiscalItemEcho `json:"fiscal_items,omitempty"`
+
+	// HppConfigId Payment form of the session, the `hpp_config_id` sent or the shop's main form when the request named none.
+	HppConfigId *string `json:"hpp_config_id,omitempty"`
+
 	// Id Arc Pay hosted checkout session identifier, as returned by `POST /checkout/sessions`.
 	Id string `json:"id"`
 
 	// Locale Buyer UI locale of the session.
 	Locale *CheckoutSessionDetailsLocale `json:"locale,omitempty"`
 
+	// MerchantInn `merchant_inn` sent when creating the session. Absent when the request had none.
+	MerchantInn *string `json:"merchant_inn,omitempty"`
+
 	// Metadata Merchant metadata sent when creating the session. Keys reserved by the platform are not returned.
 	Metadata *map[string]string `json:"metadata,omitempty"`
 
+	// PayerCountry `payer_country` sent when creating the session, in upper case. Absent when the request had none; a
+	// country the payer picked on the page is not returned here.
+	//
+	//
+	// Example: GH
+	PayerCountry *string `json:"payer_country,omitempty"`
+
 	// PaymentId Latest payment of this session; a session can have several, one per attempt. Absent while there is none, for example before the buyer starts paying. Use it with `GET /payments/{id}`.
 	PaymentId *string `json:"payment_id,omitempty"`
+
+	// PaymentMethodData The `payment_method_data` you sent when creating the resource, masked by Arc Pay before it leaves the
+	// platform. A key is returned as you sent it when it is a field name (starts with a letter or `_`, holds
+	// only ASCII letters, digits, `_`, `.` and `-`, at most 64 characters, fewer than 13 digits); any other key
+	// is returned as `invalid_field` (`invalid_field_2`, ... when repeated) with the value `****`.
+	// Every value is masked unless its key is one of these non-sensitive method selections: `bank`,
+	// `bank_code`, `bank_id`, `provider`, `wallet_provider`, `network`, `country`, `document_type`, and the
+	// value is a code (ASCII letters, digits, `_` and `-`, at most 64 characters, fewer than 13 digits). Any
+	// other value of these keys is masked like a value of any other key. A secret, code or card key (for
+	// example `code`, `otp`, `pin`, `password`, `token`, `cvv`, `card_number`) is replaced by `****`. A value
+	// with 13 or more digits is replaced by `****`, unless it is one card number and nothing else. Any other
+	// value (a document, phone, email, account or wallet identifier, name, ...) is replaced by `****` followed
+	// by its last four characters with spaces, hyphens, dots and slashes removed (`****3XYZ`), or by `****`
+	// alone when it has fewer than ten such characters. The unmasked value is never returned. Personal data:
+	// keep it out of logs. Absent when you sent none.
+	//
+	//
+	// Example: {"bank_code":"sber","code":"****","document":"****3XYZ"}
+	PaymentMethodData *MaskedPaymentMethodData `json:"payment_method_data,omitempty"`
+
+	// PaymentMethods `payment_methods` sent when creating the session, one entry per method in the order sent. Absent when the
+	// request listed none and the session offers every available method.
+	PaymentMethods *[]struct {
+		// Method Canonical merchant-facing payment method code: 2-64 lowercase Latin
+		// letters, digits and `_`, starting with a letter.
+		//
+		// Built-in methods: `bank_card`, `sbp`, `sberpay`, `tpay`, `alfapay`,
+		// `dolyami`, `mirpay`, `apple_pay`, `google_pay`. Apple Pay and Google Pay are one
+		// method each: how a payment runs (the device-wallet token, or the provider's
+		// payment page) is a route interaction listed in `interactions` of
+		// `GET /payment-methods/available`, never a second code. The retired codes
+		// `applepay` and `googlepay` are refused. The set is open: Arc Pay also
+		// offers payment methods from provider catalogs (for example `pix` or
+		// `airtel_ghana`), and new codes can appear without an API version change.
+		// Clients must accept any code of this shape in responses and webhooks. Catalog
+		// methods such as `crypto` are open-set methods of this kind: their payer fields,
+		// limits and capabilities come from `GET /payment-methods/available`. Send
+		// only a method returned by `GET /payment-methods/available` for the
+		// same key environment; a well-formed code that is not enabled for the merchant
+		// is rejected when the payment, checkout session or payment link is created.
+		//
+		// Country brands. `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+		// `bank_transfer` name one product offered per country under its own codes (for
+		// example `mtn_momo_ghana`, listed in `GET /payment-methods/available` with that
+		// `brand`). You may send the brand with `payer_country` instead of the code: the
+		// payment runs on the route of that country, keeps the brand as its
+		// `payment_method` in responses and webhooks, and accepts the brand on execute.
+		// Without `payer_country`, or for a country your shop does not serve, the request
+		// is refused with `payment_not_routable` and `param: payer_country`. A checkout
+		// session or payment link takes a brand the same way and keeps it as sent: its
+		// responses name the brand, and so does its payment. If the country offers the
+		// brand under more than one code, the payment names the code the buyer paid with.
+		//
+		// `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
+		// `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
+		// exposed by any configured acquiring route, not only by the bank named in the
+		// method. Discovery (`payer_input`, `card_entry`, `capabilities`) tells how the
+		// buyer completes the method.
+		// Wallet/APM flows return method-agnostic details in `wallet_action` on
+		// hosted/HPP execution surfaces when an explicit next action is required.
+		//
+		// Card payments use only `bank_card`. Provider card routes (for example the
+		// Azerbaijan, international, Mexico, China or Peru card routes) are routes of
+		// `bank_card`, not separate methods: Arc Pay resolves the route from the payment
+		// (currency, `payer_country`) and discovery tells how the buyer completes it in
+		// `capabilities.interactions`. A `card_entry` interaction means the card is
+		// entered in Hosted Fields, tokenized, and the token is sent as
+		// `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
+		// the buyer pays on the provider's page and no token is sent.
+		//
+		// Direct execute supports `bank_card` with a card token and enabled wallet
+		// and catalog methods such as `sbp`, `sberpay` or `pix` with
+		// `wallet_interaction`.
+		//
+		//
+		// Example: bank_card
+		Method PaymentMethod `json:"method"`
+	} `json:"payment_methods,omitempty"`
 
 	// PaymentStatus Canonical payment status (the same values as `status` of a payment) of `payment_id` as last seen by Arc Pay. Before the buyer starts paying it is `created` while `payments` is empty and `payment_id` is absent; it does not mean a payment exists. Absent when the status could not be read. `GET /payments/{id}` stays the authoritative source.
 	PaymentStatus *PaymentStatus `json:"payment_status,omitempty"`
@@ -6526,6 +7878,9 @@ type CheckoutSessionDetails struct {
 
 	// SuccessUrl `success_url` sent when creating the session. Absent when the request had none.
 	SuccessUrl *string `json:"success_url,omitempty"`
+
+	// Theme `theme` sent when creating the session. Absent when the request had none (the form's setting applies).
+	Theme *CheckoutSessionDetailsTheme `json:"theme,omitempty"`
 }
 
 // CheckoutSessionDetailsLocale Buyer UI locale of the session.
@@ -6542,6 +7897,9 @@ type CheckoutSessionDetailsLocale string
 // confirm money movement with `payment_status`, `GET /payments/{id}` and
 // webhooks.
 type CheckoutSessionDetailsStatus string
+
+// CheckoutSessionDetailsTheme `theme` sent when creating the session. Absent when the request had none (the form's setting applies).
+type CheckoutSessionDetailsTheme string
 
 // CheckoutSessionPayment One payment of a hosted checkout session.
 type CheckoutSessionPayment struct {
@@ -6615,16 +7973,22 @@ type Complete3dsMethodRequest struct {
 		WindowSize *string `json:"window_size,omitempty"`
 	} `json:"browser_info,omitempty"`
 
-	// CompletionIndicator Y = method loaded successfully, N = browser does not support,
-	// U = method timed out or unknown result.
+	// CompletionIndicator Y = the Method iframe loaded in the payer's browser, N = it did not run
+	// (blocked, unsupported or timed out), U = unknown result. Arc Pay verifies
+	// `Y` and `U` against the issuer's notification and sends `N` to the bank
+	// when none arrived (the call then takes up to about 25 seconds longer);
+	// `N` is forwarded as given.
 	CompletionIndicator Complete3dsMethodRequestCompletionIndicator `json:"completion_indicator"`
 
 	// ThreeDsServerTransId Returned in next_action.three_ds.three_ds_server_trans_id when next_action.type=three_ds_method.
 	ThreeDsServerTransId string `json:"three_ds_server_trans_id"`
 }
 
-// Complete3dsMethodRequestCompletionIndicator Y = method loaded successfully, N = browser does not support,
-// U = method timed out or unknown result.
+// Complete3dsMethodRequestCompletionIndicator Y = the Method iframe loaded in the payer's browser, N = it did not run
+// (blocked, unsupported or timed out), U = unknown result. Arc Pay verifies
+// `Y` and `U` against the issuer's notification and sends `N` to the bank
+// when none arrived (the call then takes up to about 25 seconds longer);
+// `N` is forwarded as given.
 type Complete3dsMethodRequestCompletionIndicator string
 
 // CreateBillingHoldRequest defines model for create-billing-hold-request.
@@ -6635,7 +7999,7 @@ type CreateBillingHoldRequest struct {
 
 // CreateCardSetupRequest defines model for create-card-setup-request.
 type CreateCardSetupRequest struct {
-	// CallbackUrl Optional webhook endpoint for this setup payment lifecycle.
+	// CallbackUrl Optional webhook endpoint for this setup payment lifecycle. The request approves the host of this URL for webhooks for all shops of the account when the host is a DNS name. Webhooks are delivered only to HTTPS on port 443: a URL with another port is accepted here, but every delivery to it fails without retries with failure code `destination_port_not_allowed` (shown in the merchant portal delivery log).
 	CallbackUrl *string `json:"callback_url,omitempty"`
 
 	// Currency Asset code of the associated monetary values: an ISO 4217 alphabetic currency such as RUB or JPY, or a registered non-ISO asset code such as USDT (2-12 uppercase letters and digits, starting with a letter). Use only an asset accepted by this operation and enabled for the merchant.
@@ -6647,14 +8011,14 @@ type CreateCardSetupRequest struct {
 	// ExternalId Optional merchant reference for this setup attempt.
 	ExternalId *string `json:"external_id,omitempty"`
 
-	// FailUrl HTTPS browser return URL after failed authentication.
-	FailUrl string `json:"fail_url"`
+	// FailUrl Optional HTTPS browser return URL after failed authentication. When it is absent, the buyer sees an Arc Pay result page.
+	FailUrl *string `json:"fail_url,omitempty"`
 
 	// Metadata Merchant-defined string key/value metadata for correlation. Do not include card data, credentials or other secrets. Keys starting with `arcpay_` are reserved for the platform; a request that sets one is refused with `reserved_metadata_key` (HTTP 422).
 	Metadata *map[string]string `json:"metadata,omitempty"`
 
-	// SuccessUrl HTTPS browser return URL after successful authentication.
-	SuccessUrl string `json:"success_url"`
+	// SuccessUrl Optional HTTPS browser return URL after successful authentication. When it is absent, the buyer sees an Arc Pay result page.
+	SuccessUrl *string `json:"success_url,omitempty"`
 }
 
 // CreateCheckoutSessionRequest Creates a hosted checkout session. `payment_methods`, when sent, must use
@@ -6704,7 +8068,7 @@ type CreateCheckoutSessionRequest struct {
 
 	// CaptureMode `two_stage` is accepted with `sbp` (the SBP payment is processed as
 	// `one_stage`) and holds funds when the buyer pays by card; with only
-	// provider wallets that cannot hold funds (for example `airtel_gh`) the
+	// provider wallets that cannot hold funds (for example `airtel_ghana`) the
 	// session is refused with `payment_not_routable`, cause `two_stage_not_supported`.
 	CaptureMode CaptureMode `json:"capture_mode"`
 
@@ -6815,8 +8179,10 @@ type CreateCheckoutSessionRequest struct {
 	// (a shop without them does not use the value, as for `customer_phone`); more than 8 keys or a value over
 	// 128 characters are refused the same way. The card form is the only place a card is entered. A property
 	// the method declares as a phone or email closes the payer's phone or email field like `customer_phone`
-	// and `customer_email`. The values are personal data: they are never logged and no read returns them.
-	// Without this field nothing changes.
+	// and `customer_email`. The values are personal data: they are never logged. The merchant reads of the
+	// resource (`POST /checkout/sessions` and `GET /checkout/sessions/{id}`) return them in `payment_method_data` masked (only a few
+	// non-sensitive method selections such as `bank_code` or `network` stay readable);
+	// the payer's page never shows them unmasked. Without this field nothing changes.
 	//
 	//
 	// Example: {"document":"ABCD123456XYZ"}
@@ -6842,13 +8208,25 @@ type CreateCheckoutSessionRequest struct {
 		// `GET /payment-methods/available`, never a second code. The retired codes
 		// `applepay` and `googlepay` are refused. The set is open: Arc Pay also
 		// offers payment methods from provider catalogs (for example `pix` or
-		// `airtel_gh`), and new codes can appear without an API version change.
+		// `airtel_ghana`), and new codes can appear without an API version change.
 		// Clients must accept any code of this shape in responses and webhooks. Catalog
 		// methods such as `crypto` are open-set methods of this kind: their payer fields,
 		// limits and capabilities come from `GET /payment-methods/available`. Send
 		// only a method returned by `GET /payment-methods/available` for the
 		// same key environment; a well-formed code that is not enabled for the merchant
 		// is rejected when the payment, checkout session or payment link is created.
+		//
+		// Country brands. `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+		// `bank_transfer` name one product offered per country under its own codes (for
+		// example `mtn_momo_ghana`, listed in `GET /payment-methods/available` with that
+		// `brand`). You may send the brand with `payer_country` instead of the code: the
+		// payment runs on the route of that country, keeps the brand as its
+		// `payment_method` in responses and webhooks, and accepts the brand on execute.
+		// Without `payer_country`, or for a country your shop does not serve, the request
+		// is refused with `payment_not_routable` and `param: payer_country`. A checkout
+		// session or payment link takes a brand the same way and keeps it as sent: its
+		// responses name the brand, and so does its payment. If the country offers the
+		// brand under more than one code, the payment names the code the buyer paid with.
 		//
 		// `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
 		// `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
@@ -6863,7 +8241,7 @@ type CreateCheckoutSessionRequest struct {
 		// `bank_card`, not separate methods: Arc Pay resolves the route from the payment
 		// (currency, `payer_country`) and discovery tells how the buyer completes it in
 		// `capabilities.interactions`. A `card_entry` interaction means the card is
-		// entered with a card-entry ticket, tokenized, and the token is sent as
+		// entered in Hosted Fields, tokenized, and the token is sent as
 		// `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
 		// the buyer pays on the provider's page and no token is sent.
 		//
@@ -6922,10 +8300,10 @@ type CreateForeignPosSaleRequest struct {
 
 // CreateLinkRequest Creates one-time, reusable, invoice, or recurring payment links.
 // Conditional rules enforced at runtime:
-// - `link_type=invoice` takes its amount from `items[]`; without items `amount` must be positive.
+// - `link_type=invoice` takes its amount from `fiscal_items[]`; without them `amount` must be positive.
 // - `link_type=recurring` requires `billing_config`, `customer_id`, and `capture_mode=one_stage`.
-// - `description` must be omitted or empty on creation. Arc Pay generates the bank-visible payment text from the order/link identifier; admins can edit it after creation.
-// - `redirect_url` and `webhook_url` must be HTTPS URLs.
+// - Arc Pay generates the bank-visible payment text from the order or link identifier.
+// - `redirect_url` and `callback_url` must be HTTPS URLs.
 type CreateLinkRequest struct {
 	// Amount Amount in minor units. For one-time and reusable links, 0 lets the buyer enter the amount. The link
 	// accepts at most 100000000000000 (10^14) minor units; a larger value is refused. The merchant's own
@@ -6960,6 +8338,9 @@ type CreateLinkRequest struct {
 		TrialPrice *int64 `json:"trial_price,omitempty"`
 	} `json:"billing_config,omitempty"`
 
+	// CallbackUrl Webhook endpoint for payment events created from this link. Arc Pay approves the host for your account when the link is created; when it cannot, the response carries a `callback_url_not_approved` warning and deliveries stop with failure code `destination_not_approved`. Webhooks are delivered only to HTTPS on port 443: a URL with another port is accepted here, but every delivery to it fails without retries with failure code `destination_port_not_allowed` (shown in the merchant portal delivery log).
+	CallbackUrl *string `json:"callback_url,omitempty"`
+
 	// CaptureMode Explicit capture stage mode. Recurring links require `one_stage`.
 	// For mixed card + SBP links, `two_stage` applies only to card payments;
 	// SBP payments created from the same link are one-stage.
@@ -6967,7 +8348,7 @@ type CreateLinkRequest struct {
 	// `one_stage`. A `two_stage` link is refused with `payment_not_routable`
 	// (HTTP 422, cause `two_stage_not_supported`) when every offered method that
 	// accepts the amount is a provider method that cannot hold funds (for
-	// example a phone-approved wallet such as `airtel_gh`).
+	// example a phone-approved wallet such as `airtel_ghana`).
 	CaptureMode CaptureMode `json:"capture_mode"`
 
 	// Currency Asset code of the associated monetary values: an ISO 4217 alphabetic currency such as RUB or JPY, or a registered non-ISO asset code such as USDT (2-12 uppercase letters and digits, starting with a letter). Use only an asset accepted by this operation and enabled for the merchant.
@@ -7010,8 +8391,44 @@ type CreateLinkRequest struct {
 	// ExpiresAt Resource expiry timestamp in RFC 3339 format. Expiry of a link or token is separate from the result of a payment already submitted.
 	ExpiresAt *string `json:"expires_at,omitempty"`
 
+	// ExternalId Your order reference for this payment link.
+	ExternalId *string `json:"external_id,omitempty"`
+
 	// ExternalOrderId Merchant order reference associated with this payment link.
 	ExternalOrderId *string `json:"external_order_id,omitempty"`
+
+	// FiscalItems Optional receipt line items, for any link type (technical limits: 1000 items, 1024
+	// characters per field, no negative price or quantity). An invoice link takes its amount from
+	// them, so each of its items needs a positive quantity and unit_price. A recurring link sends
+	// them with every charge of the full amount, including signup and renewals.
+	FiscalItems *[]struct {
+		// ItemCode Item code some banks need for a receipt.
+		ItemCode *string `json:"item_code,omitempty"`
+
+		// Measure Fiscal unit-of-measure code for the line item.
+		Measure *string `json:"measure,omitempty"`
+
+		// Name Receipt line-item name.
+		Name *string `json:"name,omitempty"`
+
+		// PaymentMethod Fiscal receipt settlement-method code; this is not the top-level payment method such as bank_card.
+		PaymentMethod *string `json:"payment_method,omitempty"`
+
+		// PaymentObject Fiscal receipt payment-object code of the acquiring/fiscal integration.
+		PaymentObject *string `json:"payment_object,omitempty"`
+
+		// Quantity Decimal quantity encoded as a string; not a floating-point monetary amount.
+		Quantity *string `json:"quantity,omitempty"`
+
+		// UnitPrice Price per unit in integer minor units of the payment currency.
+		UnitPrice *int64 `json:"unit_price,omitempty"`
+
+		// VatRate VAT rate code: no_vat or `vat` followed by the percent, for example vat0, vat5, vat7,
+		// vat10, vat20, vat22 or a calculated rate such as vat122. Absent means vat0. Any other
+		// code is refused with `422 invalid_request`. A code the routed bank cannot encode leaves
+		// the receipt out.
+		VatRate *string `json:"vat_rate,omitempty"`
+	} `json:"fiscal_items,omitempty"`
 
 	// HppConfigId Payment form to use, an `id` from `GET /payment-forms`. Omit it to use the shop's main form.
 	// A form that is not turned on for the shop of the API key is refused at creation with
@@ -7090,8 +8507,10 @@ type CreateLinkRequest struct {
 	// (a shop without them does not use the value, as for `customer_phone`); more than 8 keys or a value over
 	// 128 characters are refused the same way. The card form is the only place a card is entered. A property
 	// the method declares as a phone or email closes the payer's phone or email field like `customer_phone`
-	// and `customer_email`. The values are personal data: they are never logged and no read returns them.
-	// Without this field nothing changes.
+	// and `customer_email`. The values are personal data: they are never logged. The merchant reads of the
+	// resource return them in `payment_method_data` masked (only a few
+	// non-sensitive method selections such as `bank_code` or `network` stay readable);
+	// the payer's page never shows them unmasked. Without this field nothing changes.
 	//
 	//
 	// Example: {"document":"ABCD123456XYZ"}
@@ -7109,13 +8528,25 @@ type CreateLinkRequest struct {
 		// `GET /payment-methods/available`, never a second code. The retired codes
 		// `applepay` and `googlepay` are refused. The set is open: Arc Pay also
 		// offers payment methods from provider catalogs (for example `pix` or
-		// `airtel_gh`), and new codes can appear without an API version change.
+		// `airtel_ghana`), and new codes can appear without an API version change.
 		// Clients must accept any code of this shape in responses and webhooks. Catalog
 		// methods such as `crypto` are open-set methods of this kind: their payer fields,
 		// limits and capabilities come from `GET /payment-methods/available`. Send
 		// only a method returned by `GET /payment-methods/available` for the
 		// same key environment; a well-formed code that is not enabled for the merchant
 		// is rejected when the payment, checkout session or payment link is created.
+		//
+		// Country brands. `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+		// `bank_transfer` name one product offered per country under its own codes (for
+		// example `mtn_momo_ghana`, listed in `GET /payment-methods/available` with that
+		// `brand`). You may send the brand with `payer_country` instead of the code: the
+		// payment runs on the route of that country, keeps the brand as its
+		// `payment_method` in responses and webhooks, and accepts the brand on execute.
+		// Without `payer_country`, or for a country your shop does not serve, the request
+		// is refused with `payment_not_routable` and `param: payer_country`. A checkout
+		// session or payment link takes a brand the same way and keeps it as sent: its
+		// responses name the brand, and so does its payment. If the country offers the
+		// brand under more than one code, the payment names the code the buyer paid with.
 		//
 		// `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
 		// `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
@@ -7130,7 +8561,7 @@ type CreateLinkRequest struct {
 		// `bank_card`, not separate methods: Arc Pay resolves the route from the payment
 		// (currency, `payer_country`) and discovery tells how the buyer completes it in
 		// `capabilities.interactions`. A `card_entry` interaction means the card is
-		// entered with a card-entry ticket, tokenized, and the token is sent as
+		// entered in Hosted Fields, tokenized, and the token is sent as
 		// `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
 		// the buyer pays on the provider's page and no token is sent.
 		//
@@ -7145,7 +8576,7 @@ type CreateLinkRequest struct {
 
 	// RedirectUrl Single return URL used after hosted payment-link flow completion,
 	// cancellation, or pending handoff. Do not infer final payment state from
-	// this URL alone; use `webhook_url`, the payment webhook, or
+	// this URL alone; use `callback_url`, the payment webhook, or
 	// `GET /payments/{id}`.
 	RedirectUrl *string `json:"redirect_url,omitempty"`
 
@@ -7179,7 +8610,7 @@ type CreateLinkRequest struct {
 		VatRate *int32 `json:"vat_rate,omitempty"`
 	} `json:"trial_items,omitempty"`
 
-	// WebhookUrl Webhook endpoint for payment events created from this link.
+	// WebhookUrl Webhook endpoint for payment events created from this link. Creating a link does not approve the host of this URL: add it first in the merchant portal as an allowed origin or as a webhook domain for all shops, otherwise deliveries stop with failure code `destination_not_approved`. Webhooks are delivered only to HTTPS on port 443: a URL with another port is accepted here, but every delivery to it fails without retries with failure code `destination_port_not_allowed` (shown in the merchant portal delivery log).
 	WebhookUrl *string `json:"webhook_url,omitempty"`
 }
 
@@ -7209,7 +8640,24 @@ type CreatePaymentRequest struct {
 	// failure, timeout, refund, void, expiry, and chargeback transitions when
 	// delivery is configured. Synchronous execution failures still return in the
 	// API response; if a terminal payment record exists, a matching status event
-	// is also eligible for delivery.
+	// is also eligible for delivery. `payment.late_capture_detected`,
+	// `payment.cancellation_failed` and the opt-in events are sent only to
+	// merchant-portal webhook endpoints.
+	//
+	// The request approves the host of this URL for webhooks for all shops of the
+	// account when the host is a DNS name; the merchant's team gets a notice on
+	// the first approval. If the host could not be approved, the payment is
+	// still created and the response carries the `callback_url_not_approved`
+	// warning.
+	//
+	// If an active merchant-portal endpoint with the same URL is subscribed to
+	// the event, one request is sent, signed with the secret of that endpoint.
+	// Otherwise the request is signed with the tenant webhook secret.
+	//
+	// Webhooks are delivered only to HTTPS on port 443: a URL with another port
+	// is accepted here, but every delivery to it fails without retries with
+	// failure code `destination_port_not_allowed` (shown in the merchant portal
+	// webhook delivery log).
 	CallbackUrl *string `json:"callback_url,omitempty"`
 
 	// CaptureMode Payment capture stage mode. `one_stage` authorizes and captures in one bank
@@ -7220,7 +8668,7 @@ type CreatePaymentRequest struct {
 	// later capture, is refused with `payment_not_routable` (cause
 	// `two_stage_not_supported`) before anything is charged. A direct payment with
 	// `sbp` is accepted and runs as one stage (a provider wallet such as
-	// `airtel_gh`, `opay_nigeria` or `mtn_momo` is refused, see above): the
+	// `airtel_ghana`, `opay_nigeria` or `mtn_momo` is refused, see above): the
 	// payment is returned with `capture_mode: one_stage`, so read the field of the
 	// response. `sberpay` is not downgraded: it keeps `two_stage` and is held only
 	// on a route whose `capabilities.two_stage` is `supported`; when no route of the
@@ -7236,7 +8684,7 @@ type CreatePaymentRequest struct {
 	// one stage. The session or link is refused with the same code and cause when
 	// every offered method (for a payment link with a fixed amount, only the methods
 	// that accept the amount) is a provider method that cannot hold funds, for
-	// example only `airtel_gh`, `opay_nigeria` or `mtn_momo`; in a session or link a
+	// example only `airtel_ghana`, `opay_nigeria` or `mtn_momo`; in a session or link a
 	// provider wallet does not make `two_stage` possible.
 	// `POST /payments/saved-card` takes the same field: the hold runs on the route that issued
 	// the saved card token. A hold that is neither captured nor voided within 72 hours of
@@ -7258,8 +8706,8 @@ type CreatePaymentRequest struct {
 	// CustomerId Merchant's stable customer identifier for customer-scoped payment flows. Required when `save_card` is `true`. Card-on-file setup without a charge uses `POST /cards/setup`.
 	CustomerId *string `json:"customer_id,omitempty"`
 
-	// CustomerPhone Buyer phone in international E.164 format: `+`, the country code and the number. Spaces and
-	// hyphens are accepted and removed (`+7 912 345-67-89` is stored as `+79123456789`); the result
+	// CustomerPhone Buyer phone in international E.164 format: `+`, the country code and the number. Spaces,
+	// hyphens and parentheses are accepted and removed (`+7 (912) 345-67-89` is stored as `+79123456789`); the result
 	// must have 2 to 15 digits, otherwise the request is refused with `invalid_request`.
 	CustomerPhone *string `json:"customer_phone,omitempty"`
 
@@ -7273,9 +8721,11 @@ type CreatePaymentRequest struct {
 	ExternalId string `json:"external_id"`
 
 	// FailUrl Merchant browser return URL after failed direct card payment 3DS authentication.
-	// Required for `payment_method=bank_card`, used by provider card routes of
-	// `bank_card`, and required for `payment_method=tpay`
-	// because T-Bank marks it mandatory. Optional for other wallet/APM methods
+	// Optional for `payment_method=bank_card` and its provider card routes, like
+	// `success_url`: when it is absent, the buyer sees an Arc Pay result page after a failed
+	// 3DS or provider-page return. Required for `payment_method=tpay` because T-Bank marks
+	// it mandatory (a payment without it is refused with `invalid_request`, message
+	// `fail_url is required for tpay`). Optional for other wallet/APM methods
 	// unless the selected bank adapter requires it.
 	// Browser return is a UX signal only; final order confirmation must still
 	// use webhook delivery or GET /payments/{id}.
@@ -7324,10 +8774,20 @@ type CreatePaymentRequest struct {
 	// Omit it to let Arc Pay use the single token the routed terminal supports. A code
 	// equal to the order `currency` (without a network) is treated as absent: the payer
 	// then pays in the order currency.
-	// A token or network the routed terminal does not take (for example a terminal fixed to
-	// one network) is not a request error: execute answers HTTP 200 with `status` `failed`
-	// and `decline_code` `payer_asset_not_supported`, before any provider request is made,
-	// so nothing is created at the provider. Choose an asset and network the terminal accepts.
+	// An asset is refused in two places:
+	// - At create, an asset the payment method itself never accepts (for example `BTC` when
+	//   no route of `crypto` takes it) is refused with HTTP 422 `invalid_request`, message
+	//   `payer_asset <code>[@<network>] is not accepted by the payment method <method>`, and
+	//   no payment is created. The accepted assets are `capabilities.supported_assets` of the
+	//   method in `GET /payment-methods/available` for the payment currency and
+	//   `payer_country` (the union over its routes; an asset without `network` there accepts
+	//   any network). When that list is absent the assets are not restricted and create
+	//   accepts any well-formed asset.
+	// - At execute, a token or network the routed terminal does not take (for example a
+	//   terminal fixed to one network) is not a request error: execute answers HTTP 200 with
+	//   `status` `failed` and `decline_code` `payer_asset_not_supported`, before any provider
+	//   request is made, so nothing is created at the provider. Choose an asset and network
+	//   the terminal accepts.
 	PayerAsset *struct {
 		// Code Token code, for example `USDT`.
 		//
@@ -7367,13 +8827,25 @@ type CreatePaymentRequest struct {
 	// `GET /payment-methods/available`, never a second code. The retired codes
 	// `applepay` and `googlepay` are refused. The set is open: Arc Pay also
 	// offers payment methods from provider catalogs (for example `pix` or
-	// `airtel_gh`), and new codes can appear without an API version change.
+	// `airtel_ghana`), and new codes can appear without an API version change.
 	// Clients must accept any code of this shape in responses and webhooks. Catalog
 	// methods such as `crypto` are open-set methods of this kind: their payer fields,
 	// limits and capabilities come from `GET /payment-methods/available`. Send
 	// only a method returned by `GET /payment-methods/available` for the
 	// same key environment; a well-formed code that is not enabled for the merchant
 	// is rejected when the payment, checkout session or payment link is created.
+	//
+	// Country brands. `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+	// `bank_transfer` name one product offered per country under its own codes (for
+	// example `mtn_momo_ghana`, listed in `GET /payment-methods/available` with that
+	// `brand`). You may send the brand with `payer_country` instead of the code: the
+	// payment runs on the route of that country, keeps the brand as its
+	// `payment_method` in responses and webhooks, and accepts the brand on execute.
+	// Without `payer_country`, or for a country your shop does not serve, the request
+	// is refused with `payment_not_routable` and `param: payer_country`. A checkout
+	// session or payment link takes a brand the same way and keeps it as sent: its
+	// responses name the brand, and so does its payment. If the country offers the
+	// brand under more than one code, the payment names the code the buyer paid with.
 	//
 	// `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
 	// `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
@@ -7388,7 +8860,7 @@ type CreatePaymentRequest struct {
 	// `bank_card`, not separate methods: Arc Pay resolves the route from the payment
 	// (currency, `payer_country`) and discovery tells how the buyer completes it in
 	// `capabilities.interactions`. A `card_entry` interaction means the card is
-	// entered with a card-entry ticket, tokenized, and the token is sent as
+	// entered in Hosted Fields, tokenized, and the token is sent as
 	// `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
 	// the buyer pays on the provider's page and no token is sent.
 	//
@@ -7401,11 +8873,13 @@ type CreatePaymentRequest struct {
 	PaymentMethod PaymentMethod `json:"payment_method"`
 
 	// ReturnUrl Send it when discovery reports `capabilities.return_url_policy: required`
-	// (card methods may send `success_url` and `fail_url` instead). For a method
-	// the buyer pays on a provider page (`redirect` interaction, for example
-	// `upi_in`) a payment without it is still created and executed; after paying,
-	// the buyer lands on an Arc Pay page that links nowhere. Send both
-	// `return_url` and `fail_url` to get the buyer back to your site.
+	// (any method except `tpay` may send `success_url` instead: when `return_url`
+	// is not sent, `success_url` is used as the return URL, and `return_url` wins
+	// when both are sent). For a method the buyer pays on a provider page
+	// (`redirect` interaction, for example `upi_in`) a payment without either is
+	// still created and executed; after paying, the buyer lands on an Arc Pay page
+	// that links nowhere. Send `return_url` (or `success_url`) and `fail_url` to
+	// get the buyer back to your site.
 	// Single buyer return URL for wallet/APM methods such as `sbp`, `sberpay`,
 	// `tpay`, and `alfapay`. Arc Pay forwards this URL to acquiring adapters
 	// that need a bank-side `returnUrl`/`redirect_url`, and returns it as wallet
@@ -7423,15 +8897,20 @@ type CreatePaymentRequest struct {
 	// or with `false`, the payment behaves as before.
 	SaveCard *bool `json:"save_card,omitempty"`
 
-	// SplitExecutionMode Marketplace split execution mode. Omit or send `auto` to select
-	// bank-native split when the routed bank terminal supports it, otherwise
-	// Arc Pay platform split. `bank_native` fails closed if the selected bank
-	// cannot accept split instructions on authorization.
+	// SplitExecutionMode Execution mode of payment distribution among recipients (marketplace).
+	// Omit or send `auto` to select bank-native distribution when the routed
+	// bank terminal supports it, otherwise distribution by the Arc Pay
+	// platform. `bank_native` fails closed if the selected bank cannot accept
+	// distribution instructions on authorization. This is not a split payment
+	// (one order paid by several payers): see `POST /split-payments`.
 	SplitExecutionMode *CreatePaymentRequestSplitExecutionMode `json:"split_execution_mode,omitempty"`
 
-	// SplitRules Inline one-off split rules. Mutually exclusive with `split_template_id`.
+	// SplitRules One-off rules of payment distribution among recipients: how this one
+	// payment is divided between them. Mutually exclusive with
+	// `split_template_id`. This is not a split payment (one order paid by
+	// several payers): see `POST /split-payments`.
 	SplitRules *[]struct {
-		// RecipientId Identifier of the configured split recipient; not a bank account number.
+		// RecipientId Identifier of the configured distribution recipient; not a bank account number.
 		RecipientId string `json:"recipient_id"`
 
 		// Type Allocation rule: percentage in basis points, fixed amount in minor units, or the remaining amount.
@@ -7441,24 +8920,29 @@ type CreatePaymentRequest struct {
 		Value *int64 `json:"value,omitempty"`
 	} `json:"split_rules,omitempty"`
 
-	// SplitTemplateId Reusable split template identifier. Mutually exclusive with `split_rules`.
+	// SplitTemplateId Identifier of a reusable template of payment distribution among
+	// recipients. Mutually exclusive with `split_rules`. This is not a split
+	// payment (one order paid by several payers): see `POST /split-payments`.
 	SplitTemplateId *string `json:"split_template_id,omitempty"`
 
-	// SuccessUrl Merchant browser return URL after successful direct card payment 3DS authentication.
-	// Required when discovery reports `capabilities.return_url_policy: required`
-	// for a card method. Required for `payment_method=bank_card`. Also used by provider card routes of
-	// `bank_card`, where it is optional: when it is
-	// absent, `return_url` is used as the success URL. Wallet/APM methods use
-	// `return_url` when a bank-side buyer return URL is needed.
+	// SuccessUrl The buyer's return URL: the page the buyer comes back to after paying on a bank, wallet or
+	// provider page or after 3-D Secure. Send it when discovery reports
+	// `capabilities.return_url_policy: required`. Required for `payment_method=tpay`; for `sbp` it is
+	// required only when the selected bank asks for a return URL. For `bank_card` and its provider
+	// card routes it is optional: without it the buyer sees an Arc Pay result page. For a method paid
+	// on a provider page a payment without it is still created, and the buyer lands on an Arc Pay page
+	// that links nowhere.
 	// Browser return is a UX signal only; final order confirmation must still
 	// use webhook delivery or GET /payments/{id}.
 	SuccessUrl *string `json:"success_url,omitempty"`
 }
 
-// CreatePaymentRequestSplitExecutionMode Marketplace split execution mode. Omit or send `auto` to select
-// bank-native split when the routed bank terminal supports it, otherwise
-// Arc Pay platform split. `bank_native` fails closed if the selected bank
-// cannot accept split instructions on authorization.
+// CreatePaymentRequestSplitExecutionMode Execution mode of payment distribution among recipients (marketplace).
+// Omit or send `auto` to select bank-native distribution when the routed
+// bank terminal supports it, otherwise distribution by the Arc Pay
+// platform. `bank_native` fails closed if the selected bank cannot accept
+// distribution instructions on authorization. This is not a split payment
+// (one order paid by several payers): see `POST /split-payments`.
 type CreatePaymentRequestSplitExecutionMode string
 
 // CreatePaymentRequestSplitRulesType Allocation rule: percentage in basis points, fixed amount in minor units, or the remaining amount.
@@ -7474,10 +8958,80 @@ type CreateRefundRequest struct {
 	Reason *string `json:"reason,omitempty"`
 }
 
+// CreateSplitPaymentRequest One order to be paid by several payers. This is not payment distribution among recipients
+// (`split_rules` of `POST /payments`), and the two cannot be combined.
+type CreateSplitPaymentRequest struct {
+	// Amount Order total in minor units of `currency`.
+	Amount int64 `json:"amount"`
+
+	// Currency Asset code of every amount of the split payment: an ISO 4217 currency such as RUB, or a registered non-ISO asset code (2-12 uppercase letters and digits, starting with a letter).
+	Currency string `json:"currency"`
+
+	// Description What the order is for, shown to payers.
+	Description *string `json:"description,omitempty"`
+
+	// ExpiresAt First deadline, in the future. Default: the lifetime from the split payment settings of your shop, 72 hours unless you changed it. Not accepted together with `no_expiry`.
+	ExpiresAt *string `json:"expires_at,omitempty"`
+
+	// ExternalId Your order reference. It is not unique and can be used as a list filter.
+	ExternalId *string `json:"external_id,omitempty"`
+
+	// Items Receipt lines; they must add up to `amount`. Required for `items`, where payers choose them. In the other modes they are optional and every payment gets its proportional part of each line on its receipt.
+	Items *[]SplitPaymentItemInput `json:"items,omitempty"`
+
+	// Locale Language of the pages and messages. Omit it to follow the payer's browser language.
+	Locale *CreateSplitPaymentRequestLocale `json:"locale,omitempty"`
+
+	// Metadata Merchant-defined string key/value metadata, returned by the API and in webhooks. Do not include card data, credentials or other secrets. Keys starting with `arcpay_` are reserved for the platform; a request that sets one is refused with `reserved_metadata_key` (HTTP 422).
+	Metadata *map[string]string `json:"metadata,omitempty"`
+
+	// NoExpiry `true`: the collection has no deadline. Requires `terms.on_incomplete` `keep` or `manual`.
+	NoExpiry *bool `json:"no_expiry,omitempty"`
+
+	// Organizer A person to invite, remind and notify. Every field is optional; without an email (or a phone where SMS is
+	// available) nothing is sent. Personal data: other payers never see the email or the phone.
+	Organizer *SplitPaymentContact `json:"organizer,omitempty"`
+
+	// RedirectUrl HTTPS page a payer can return to after the total is collected. Opening it does not prove payment.
+	RedirectUrl *string `json:"redirect_url,omitempty"`
+
+	// ShareCount Number of shares, for `equal` only. When `shares` is sent too, it must have the same length.
+	ShareCount *int32 `json:"share_count,omitempty"`
+
+	// ShareMode How the total is divided.
+	//
+	// - `equal`: into `share_count` equal shares; leftover minor units go to the first shares, so the shares
+	//   always add up to `amount`.
+	// - `custom`: you set the amount of every share in `shares`; they must add up to `amount`.
+	// - `open`: every payer chooses an amount until the total is collected.
+	// - `items`: payers choose lines of `items`; the lines must add up to `amount`.
+	ShareMode CreateSplitPaymentRequestShareMode `json:"share_mode"`
+
+	// Shares `custom`: the amount and, optionally, the participant of every share. `equal`: optional participants without amounts. Not accepted for `open` and `items`.
+	Shares *[]SplitPaymentShareInput `json:"shares,omitempty"`
+
+	// Terms Rules of the collection. They are fixed when the split payment is created. Every field you omit, or the whole
+	// object, takes the value from the split payment settings of your shop (Dashboard). The defaults given here are the
+	// settings of a shop that has not changed them.
+	Terms *SplitPaymentTerms `json:"terms,omitempty"`
+}
+
+// CreateSplitPaymentRequestLocale Language of the pages and messages. Omit it to follow the payer's browser language.
+type CreateSplitPaymentRequestLocale string
+
+// CreateSplitPaymentRequestShareMode How the total is divided.
+//
+//   - `equal`: into `share_count` equal shares; leftover minor units go to the first shares, so the shares
+//     always add up to `amount`.
+//   - `custom`: you set the amount of every share in `shares`; they must add up to `amount`.
+//   - `open`: every payer chooses an amount until the total is collected.
+//   - `items`: payers choose lines of `items`; the lines must add up to `amount`.
+type CreateSplitPaymentRequestShareMode string
+
 // CreateSubscriptionRequest Creates a subscription for direct API integrations that do not use Arc Pay
 // HPP. HPP recurring checkout creates the subscription automatically after the
 // signup payment succeeds; do not call this endpoint for the same HPP signup.
-// For no-link creation on /subscriptions-v2, send amount, currency, and billing_interval_* directly.
+// For no-link creation, send amount, currency, and billing_interval_* directly.
 type CreateSubscriptionRequest struct {
 	// Amount Subscription amount in minor units. Required when link_id is omitted.
 	Amount *int64 `json:"amount,omitempty"`
@@ -7509,7 +9063,7 @@ type CreateSubscriptionRequest struct {
 	// ExternalId Merchant-assigned reference for correlation with the originating business operation; distinct from the Arc Pay resource identifier.
 	ExternalId *string `json:"external_id,omitempty"`
 
-	// InitialPaymentId Optional, `/subscriptions-v2` without `link_id` only. A captured payment of the same
+	// InitialPaymentId Optional, only without `link_id`. A captured payment of the same
 	// `customer_id` that pays the first period: create it with `save_card: true`, the subscription
 	// currency and payment method, and the amount due now (`amount`, or `billing_trial_price` for
 	// a paid trial), at most 24 hours before this call. The subscription starts with that period
@@ -7555,7 +9109,7 @@ type CreateSubscriptionRequest struct {
 		VatRate *int32 `json:"vat_rate,omitempty"`
 	} `json:"items,omitempty"`
 
-	// LinkId Recurring payment link template. Required by /subscriptions; omit only on /subscriptions-v2 for direct subscriptions.
+	// LinkId Recurring payment link template. Omit it for a direct subscription.
 	LinkId *string `json:"link_id,omitempty"`
 
 	// Metadata Merchant-defined string key/value metadata for correlation. Do not include card data, credentials or other secrets. Keys starting with `arcpay_` are reserved for the platform; a request that sets one is refused with `reserved_metadata_key` (HTTP 422).
@@ -7622,6 +9176,15 @@ type CreateSubscriptionRequestBillingIntervalType string
 // CreateSubscriptionRequestPaymentMethod Recurring charge rail. bank_card requires a reusable saved-card token (card_token_id or the card saved by initial_payment_id); sbp uses the documented bank-native subscription credential.
 type CreateSubscriptionRequestPaymentMethod string
 
+// DecideSplitPaymentRequest defines model for decide-split-payment-request.
+type DecideSplitPaymentRequest struct {
+	// Action `keep`: end the collection and keep what was collected. `refund`: end it and return everything to the payers.
+	Action DecideSplitPaymentRequestAction `json:"action"`
+}
+
+// DecideSplitPaymentRequestAction `keep`: end the collection and keep what was collected. `refund`: end it and return everything to the payers.
+type DecideSplitPaymentRequestAction string
+
 // Error defines model for error.
 type Error struct {
 	Error ErrorDetail `json:"error"`
@@ -7629,7 +9192,15 @@ type Error struct {
 
 // ErrorDetail defines model for error-detail.
 type ErrorDetail struct {
-	// Cause Machine-readable cause of a `payment_not_routable` refusal, on every endpoint that answers that
+	// Cause Machine-readable cause of a refusal. Present on `payment_not_routable` and on one
+	// `already_exists` refusal.
+	//
+	// `order_already_paid` (HTTP 409, `code` `already_exists`): a payment of the order of a hosted
+	// checkout session already succeeded, so no new payment was created and nothing was charged.
+	// Answered by `POST /hpp-sessions/{id}/card-entry-ticket`. Do not retry. Other `already_exists`
+	// refusals carry no `cause`.
+	//
+	// The other values belong to `payment_not_routable`, on every endpoint that answers that
 	// code (`POST /payments`, `POST /payments/{id}/execute`, `POST /payments/saved-card`,
 	// `POST /checkout/sessions`, `POST /links`). Values: `amount_below_min`, `amount_above_max`,
 	// `amount_step` (the amount is outside `capabilities.amount_limits` of the method, and its `amount_limits` if set),
@@ -7638,8 +9209,8 @@ type ErrorDetail struct {
 	// `card_entry_not_supported` and `configuration` (no route is configured; contact Arc Pay
 	// support). A method with no route in the currency has no `cause` value: `POST /payments` answers
 	// `invalid_request` (`payment rejected: currency_not_allowed`), a checkout session or `POST /links`
-	// answers `payment_method_currency_not_supported`. Absent on other codes and on responses of earlier releases, where the cause is only
-	// in the message. The list can grow; treat an unknown value like `configuration`.
+	// answers `payment_method_currency_not_supported`. Absent on other refusals and on responses of earlier releases, where the cause is only
+	// in the message. The list can grow; treat an unknown `payment_not_routable` cause like `configuration`.
 	Cause *string `json:"cause,omitempty"`
 
 	// Code Stable machine-readable error code. `service_unavailable` means an Arc Pay
@@ -7731,18 +9302,19 @@ type ErrorDetail struct {
 	// `payment_missing_buyer_field` (HTTP 400, `type` `validation_error`) names buyer fields the
 	// resolved route needs (`customer_email`, `customer_name`, `customer_phone`, `billing.line1`,
 	// `billing.city`, `billing.post_code`, `billing.country`); the address object of execute is
-	// `billing`. It is also the refusal of a catalog method such as `crypto` whose route requires
+	// `billing_address`. It is also the refusal of a catalog method such as `crypto` whose route requires
 	// `customer_email` or `customer_phone` that neither the payment nor the execute body carries: a payment
 	// for such a method is created without them, the refusal comes at execute, the payment stays `created`
 	// and can be executed again once the field is supplied. `missing_idempotency_key` and `invalid_idempotency_key` (HTTP 400) are returned
 	// by `POST /payments/{id}/execute` and `POST /payments/{id}/complete-3ds-method` only; every other
 	// endpoint answers a missing or malformed `Idempotency-Key` with `422 invalid_request`. `parse_error` (HTTP 400) means a value cannot be decoded, for
 	// example a payment `{id}` in the path that is not a UUID; a `customer_email` that is not an
-	// e-mail address is `422 invalid_request`. A path or HTTP method the API does not define is
-	// also `422 invalid_request` (message `no matching operation was found` or `method not
-	// allowed`); the API does not answer 404 or 405 for an unknown route, so a client must not
-	// read 422 alone as a problem with a body it sent. `404 not_found` means a resource that
-	// does not exist for the calling merchant; another merchant's resource looks the same.
+	// e-mail address is `422 invalid_request`. A path the API does not define (for example
+	// `/v1/refunds`) is `404 not_found`, whose message does not repeat the path; an HTTP method
+	// a defined path does not support is `422 invalid_request` (message `method not allowed`),
+	// not 405, so a client must not read 422 alone as a problem with a body it sent.
+	// `404 not_found` on a defined path means a resource that does not exist for the calling
+	// merchant; another merchant's resource looks the same.
 	// `refund_not_supported` (HTTP 409, `type` `state_error`) means `POST /payments/{id}/refunds`
 	// was refused because the provider that processed the payment has no refund API. Nothing was
 	// reserved, sent to the provider or refunded, and retrying cannot succeed: return the money to
@@ -7755,9 +9327,7 @@ type ErrorDetail struct {
 	// minimum, above the maximum or off the step of the method is refused with this code already on
 	// `POST /payments`, when a checkout session is created and when a payment link with a fixed
 	// amount that none of its methods accepts is created (`POST /links`; the limits are listed in
-	// `capabilities.amount_limits` of `GET /payment-methods/available` and, when set, in its
-	// top-level `amount_limits`; the terminal limits of `sbp` and `crypto` are only in
-	// `capabilities.amount_limits`), and again on execute.
+	// `capabilities.amount_limits` of `GET /payment-methods/available`), and again on execute.
 	// `payment_not_routable` has one more cause on create and execute: `two_stage_not_supported`, a
 	// payment with `capture_mode` `two_stage` whose method cannot hold funds for a later capture on
 	// the routes available to the merchant (see `capabilities.two_stage` of `GET /payment-methods/available`).
@@ -7827,7 +9397,7 @@ type ErrorDetail struct {
 	// for the other method; built-in methods keep their behavior); a `card_token_id` on a wallet or
 	// APM method; and, for `bank_card` on a route
 	// that takes buyer data, a `customer_phone` that is not in international E.164 form (`+`, country
-	// code and number, 8 to 15 digits, no separators), a `billing.country` that is not an assigned
+	// code and number, 8 to 15 digits, no separators), a `billing_address.country` that is not an assigned
 	// ISO 3166-1 alpha-2 code, or, where the provider needs first and last name, a `customer_name`
 	// without a first and a last name of at least 2 characters each. The message names the field
 	// (`<field> is invalid`), never its value.
@@ -7867,11 +9437,12 @@ type ErrorDetail struct {
 	// `payment_missing_buyer_field` (HTTP 400, `type` `validation_error`) means
 	// `POST /payments/{id}/execute` of a catalog method
 	// whose route requires buyer data (such as `crypto`), or of `bank_card`
-	// when the resolved route needs buyer data, was refused before any money was reserved or any provider was called because a buyer field the provider
-	// requires was missing; nothing was charged. The message lists only field names (`customer_email`,
+	// when the resolved route needs buyer data, was refused before any money was reserved or any provider was called because a buyer field the resolved
+	// route declares (`required_payer_fields`) was missing from both the request and the payment; nothing was charged.
+	// The message lists only those fields, by name (`customer_email`,
 	// `customer_phone`, `customer_name`, `billing.line1`, `billing.city`,
 	// `billing.country`, `billing.post_code`), never values. Each name is the request field to supply
-	// (`billing.*` are the members of the `billing` object of the execute request). Supply them on execute
+	// (`billing.*` are the members of the `billing_address` object of the execute request). Supply them on execute
 	// (`customer_email` can also be set on `POST /payments`) and retry with a new
 	// `Idempotency-Key`. Earlier gateway releases named the billing
 	// fields `billing_address.*` in this message; only the message text changed, the code and HTTP status
@@ -7916,13 +9487,34 @@ type ErrorDetail struct {
 	// DeclineCode Canonical payment decline code when applicable.
 	DeclineCode *string `json:"decline_code,omitempty"`
 
-	// Details What the request can use instead, when the refusal knows it.
+	// Details What the request can use instead, or which fields to correct, when the refusal knows it.
 	Details *struct {
 		// AvailableActions The `wallet_interaction.action` values the method takes.
 		AvailableActions *[]ErrorDetailDetailsAvailableActions `json:"available_actions,omitempty"`
 
 		// AvailableInteractions The interactions the payment can be completed with, as in `capabilities.interactions`.
 		AvailableInteractions *[]ErrorDetailDetailsAvailableInteractions `json:"available_interactions,omitempty"`
+
+		// FieldSets Sent when `execute` of a method with alternatives (`upi`) lacks payer
+		// data: the alternative sets of request fields. Send every field of any
+		// one set, as in `requirements.field_sets` of
+		// `GET /v1/payment-methods/available`.
+		FieldSets *[][]string `json:"field_sets,omitempty"`
+
+		// Fields The refused payer fields of `payment_method_input_invalid`, one entry per field. A
+		// submitted value is never returned.
+		Fields *[]struct {
+			// Expected What the field takes, in words for a developer. Absent when it is not known; do not parse it.
+			Expected *string `json:"expected,omitempty"`
+
+			// Field The request field to send or correct, as a path in the body, for example
+			// `customer_phone` or `wallet_interaction.payment_method_data.phone_number`.
+			Field string `json:"field"`
+
+			// Problem `missing`: the method requires the field. `invalid`: the value does not fit.
+			// `not_accepted`: the method does not take the field, remove it.
+			Problem ErrorDetailDetailsFieldsProblem `json:"problem"`
+		} `json:"fields,omitempty"`
 	} `json:"details,omitempty"`
 
 	// Message Safe human-readable message.
@@ -7947,6 +9539,10 @@ type ErrorDetailDetailsAvailableActions string
 
 // ErrorDetailDetailsAvailableInteractions defines model for ErrorDetail.Details.AvailableInteractions.
 type ErrorDetailDetailsAvailableInteractions string
+
+// ErrorDetailDetailsFieldsProblem `missing`: the method requires the field. `invalid`: the value does not fit.
+// `not_accepted`: the method does not take the field, remove it.
+type ErrorDetailDetailsFieldsProblem string
 
 // ErrorDetailType Stable error category. Combine with the HTTP status and code to decide whether to correct input, reauthenticate, reconcile or retry.
 type ErrorDetailType string
@@ -7991,7 +9587,7 @@ type EventBillingFailed struct {
 		RetryCount     int32   `json:"retry_count"`
 		SubscriptionId string  `json:"subscription_id"`
 
-		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
 		Version *int64 `json:"version,omitempty"`
 	} `json:"data"`
 
@@ -8062,7 +9658,7 @@ type EventBillingSuccess struct {
 		PeriodStart    *string `json:"period_start,omitempty"`
 		SubscriptionId string  `json:"subscription_id"`
 
-		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
 		Version *int64 `json:"version,omitempty"`
 	} `json:"data"`
 
@@ -8138,6 +9734,11 @@ type EventCustomerTransferCardSetupCompleted struct {
 		// ExpiresAt When the stored token is erased because its storage period ends, as of completion; omitted when no storage period applies. Not the card expiry.
 		ExpiresAt *string `json:"expires_at,omitempty"`
 
+		// IssuerBankName Name of the bank that issued the recipient card, taken from the BIN directory. It is not translated or normalized. Omitted when the issuer is unknown.
+		//
+		// Example: Сбербанк
+		IssuerBankName *string `json:"issuer_bank_name,omitempty"`
+
 		// OccurredAt When the setup completed.
 		OccurredAt string `json:"occurred_at"`
 	} `json:"data"`
@@ -8196,10 +9797,8 @@ type EventCustomerTransferStatusChanged struct {
 		AggregateVersion int64 `json:"aggregate_version"`
 
 		// AmountMinor Amount sent to the recipient in integer minor units.
-		AmountMinor int64  `json:"amount_minor"`
-		Currency    string `json:"currency"`
-
-		// CurrentStatus Customer-transfer lifecycle state. `outcome_unknown` requires reconciliation before a new mutation.
+		AmountMinor   int64                      `json:"amount_minor"`
+		Currency      string                     `json:"currency"`
 		CurrentStatus CustomerDisbursementStatus `json:"current_status"`
 
 		// CustomerReference Merchant-owned customer reference supplied when the transfer was created; present only when one was supplied.
@@ -8210,6 +9809,9 @@ type EventCustomerTransferStatusChanged struct {
 
 		// DebitMinor Total source debit including disclosed fees, in integer minor units.
 		DebitMinor int64 `json:"debit_minor"`
+
+		// ExternalId Your reference supplied when the transfer was created; present only when one was supplied. It is not unique.
+		ExternalId *string `json:"external_id,omitempty"`
 
 		// ExternalReference Merchant-owned reference supplied when the transfer was created; present only when one was supplied. It is not unique.
 		ExternalReference *string `json:"external_reference,omitempty"`
@@ -8282,6 +9884,123 @@ type EventCustomerTransferStatusChangedEnvironment string
 // EventCustomerTransferStatusChangedEventType defines model for EventCustomerTransferStatusChanged.EventType.
 type EventCustomerTransferStatusChangedEventType string
 
+// EventPaymentAuthorizationReleased Opt-in. The uncaptured remainder of a partially captured authorization was
+// released: POST /payments/{id}/void after one or more partial captures, or
+// the automatic void of a hold not fully captured within 72 hours. The
+// payment stays `captured` with `captured_amount`; no money was taken for
+// `released_amount`, and `amount` = `captured_amount` + `released_amount`.
+// Nothing to undo: the charge was already reported by `payment.captured`.
+//
+// Delivered only to endpoints that subscribe to
+// `payment.authorization_released` by name. Wildcard subscriptions (`*`,
+// `payment.*`) and per-payment `callback_url` endpoints do not receive it.
+// In this case no `payment.voided` is sent: a payment with captured money is
+// never reported as voided.
+type EventPaymentAuthorizationReleased struct {
+	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
+	// not the event time and must not be used to order events: use
+	// `occurred_at`.
+	CreatedAt string `json:"created_at"`
+	Data      struct {
+		// Amount Authorized amount of the payment in minor units.
+		Amount int64 `json:"amount"`
+
+		// BankAuthCode Issuer authorization code for the original payment.
+		BankAuthCode *string `json:"bank_auth_code,omitempty"`
+
+		// BankInternalRef Bank/acquirer internal reference for dispute matching.
+		BankInternalRef *string `json:"bank_internal_ref,omitempty"`
+
+		// BankRrn Retrieval Reference Number from the card network or bank registry.
+		BankRrn        *string `json:"bank_rrn,omitempty"`
+		BankTerminalId *string `json:"bank_terminal_id,omitempty"`
+
+		// CapturedAmount Total captured amount in minor units; the payment keeps this amount.
+		CapturedAmount int64 `json:"captured_amount"`
+
+		// CapturedAt When the payment became captured; equals the release time when the release itself closed the payment.
+		CapturedAt *string `json:"captured_at,omitempty"`
+
+		// CheckoutAttempt Number of this payment within its checkout, starting at 1. Present together with `checkout_session_id`.
+		CheckoutAttempt *int `json:"checkout_attempt,omitempty"`
+
+		// CheckoutSessionId Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout.
+		CheckoutSessionId *string `json:"checkout_session_id,omitempty"`
+		Currency          string  `json:"currency"`
+
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
+
+		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
+		Metadata *map[string]string `json:"metadata,omitempty"`
+
+		// OrderId Merchant order identifier propagated from the payment link external_order_id or payment external_id.
+		OrderId *string `json:"order_id,omitempty"`
+
+		// OrganizationId Merchant organization/shop that owns the payment.
+		OrganizationId *string `json:"organization_id,omitempty"`
+
+		// PayerCountry Payer country (ISO 3166-1 alpha-2) as sent when the payment was created; absent when none was sent.
+		PayerCountry *string `json:"payer_country,omitempty"`
+
+		// PaymentFlowId Payment flow/route that created or processed the payment.
+		PaymentFlowId *string `json:"payment_flow_id,omitempty"`
+		PaymentId     string  `json:"payment_id"`
+
+		// PaymentLinkId Hosted payment link that created the payment, when applicable.
+		PaymentLinkId *string `json:"payment_link_id,omitempty"`
+
+		// PaymentMethod Payment method code the payment was made with.
+		PaymentMethod *string `json:"payment_method,omitempty"`
+
+		// ReleasedAmount Uncaptured remainder whose hold was released, in minor units.
+		ReleasedAmount int64 `json:"released_amount"`
+
+		// ReleasedAt When Arc Pay recorded the release of the remainder.
+		ReleasedAt *string `json:"released_at,omitempty"`
+
+		// Status Status of the payment after the release; always `captured`.
+		Status string `json:"status"`
+	} `json:"data"`
+
+	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
+	Environment EventPaymentAuthorizationReleasedEnvironment `json:"environment"`
+
+	// EventId Deduplicate on this field — Arc Pay guarantees at-least-once delivery.
+	// The value is the same on every retry and manual resend.
+	//
+	// Delivery order is not guaranteed. Events of one payment can reach your
+	// endpoint out of order, with a typical skew of about 10 seconds, and a
+	// retried delivery arrives minutes to hours later. Order events by
+	// `occurred_at` and the payment status, never by arrival time. When in
+	// doubt, call `GET /payments/{id}`.
+	EventId   string                                     `json:"event_id"`
+	EventType EventPaymentAuthorizationReleasedEventType `json:"event_type"`
+
+	// Livemode true for live events, false for sandbox events.
+	Livemode bool `json:"livemode"`
+
+	// OccurredAt When the event happened in Arc Pay, in RFC 3339 format (UTC, sub-second
+	// precision). Stable across retries and manual resends. Use it to order
+	// events of the same payment: apply an event only if its `occurred_at` is
+	// newer than the last one you applied, and reconcile with
+	// `GET /payments/{id}` when two events carry the same value or the order
+	// looks wrong. This is the envelope field; the `data.occurred_at` of
+	// subscription events is a separate field of the subscription change. The
+	// signature covers the raw body, so reading this field does not change
+	// verification.
+	OccurredAt string `json:"occurred_at"`
+
+	// TenantId Merchant tenant that owns the event.
+	TenantId string `json:"tenant_id"`
+}
+
+// EventPaymentAuthorizationReleasedEnvironment Environment of the event. Keep sandbox and live processing and credentials separate.
+type EventPaymentAuthorizationReleasedEnvironment string
+
+// EventPaymentAuthorizationReleasedEventType defines model for EventPaymentAuthorizationReleased.EventType.
+type EventPaymentAuthorizationReleasedEventType string
+
 // EventPaymentAuthorized Emitted when the issuing bank approves the auth-hold on the
 // cardholder's funds. Funds are reserved but not yet captured.
 // Two-stage payments stay in AUTHORIZED until your capture call;
@@ -8306,6 +10025,9 @@ type EventPaymentAuthorized struct {
 		CheckoutSessionId *string `json:"checkout_session_id,omitempty"`
 		Currency          string  `json:"currency"`
 
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
+
 		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
 		Metadata *map[string]string `json:"metadata,omitempty"`
 
@@ -8327,6 +10049,9 @@ type EventPaymentAuthorized struct {
 
 		// PaymentMethod Payment method code the payment was made with.
 		PaymentMethod *string `json:"payment_method,omitempty"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -8403,6 +10128,9 @@ type EventPaymentCancellationFailed struct {
 		CheckoutSessionId *string `json:"checkout_session_id,omitempty"`
 		Currency          string  `json:"currency"`
 
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
+
 		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
 		Metadata *map[string]string `json:"metadata,omitempty"`
 
@@ -8424,6 +10152,9 @@ type EventPaymentCancellationFailed struct {
 
 		// PaymentMethod Payment method of the payment.
 		PaymentMethod *string `json:"payment_method,omitempty"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
 
 		// Status Status the payment has when the cancellation closed.
 		Status string `json:"status"`
@@ -8503,6 +10234,9 @@ type EventPaymentCaptured struct {
 		CheckoutSessionId *string `json:"checkout_session_id,omitempty"`
 		Currency          string  `json:"currency"`
 
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
+
 		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
 		Metadata *map[string]string `json:"metadata,omitempty"`
 
@@ -8522,6 +10256,9 @@ type EventPaymentCaptured struct {
 		// PaymentLinkId Hosted payment link that created the payment, when applicable.
 		PaymentLinkId *string `json:"payment_link_id,omitempty"`
 		PaymentMethod string  `json:"payment_method"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -8591,6 +10328,9 @@ type EventPaymentChargeback struct {
 		CheckoutSessionId *string `json:"checkout_session_id,omitempty"`
 		Currency          string  `json:"currency"`
 
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
+
 		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
 		Metadata *map[string]string `json:"metadata,omitempty"`
 
@@ -8606,6 +10346,9 @@ type EventPaymentChargeback struct {
 
 		// PaymentLinkId Hosted payment link that created the payment, when applicable.
 		PaymentLinkId *string `json:"payment_link_id,omitempty"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -8663,6 +10406,9 @@ type EventPaymentCreated struct {
 		CheckoutSessionId *string `json:"checkout_session_id,omitempty"`
 		Currency          string  `json:"currency"`
 
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
+
 		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
 		Metadata *map[string]string `json:"metadata,omitempty"`
 
@@ -8682,6 +10428,9 @@ type EventPaymentCreated struct {
 		// PaymentLinkId Hosted payment link that created the payment, when applicable.
 		PaymentLinkId *string `json:"payment_link_id,omitempty"`
 		PaymentMethod string  `json:"payment_method"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -8736,7 +10485,7 @@ type EventPaymentCreatedEventType string
 // A hosted checkout can make several payments for one order: a retry after a
 // decline, or another payment method chosen by the buyer. Each is its own
 // `payment_id` and ends with its own event, and the payments of one checkout
-// share `data.checkout_session_id` (and the `order_id` you supplied), with
+// share `data.checkout_session_id` (and the `external_id` you supplied), with
 // `data.checkout_attempt` counting them. A declined payment with a
 // `checkout_session_id` therefore does not by itself end the order: the buyer
 // may still pay in the same checkout. Decide the order from the last payment
@@ -8766,8 +10515,11 @@ type EventPaymentDeclined struct {
 		CheckoutSessionId *string `json:"checkout_session_id,omitempty"`
 		Currency          string  `json:"currency"`
 
-		// DeclineCode Canonical decline code; `merchant_canceled` when your cancellation closed the payment, `payment_expired` when the bank closed an SBP order by its own timer without a reason.
+		// DeclineCode Canonical decline code; `merchant_canceled` when your cancellation closed the payment, `payment_expired` when the bank closed an unpaid SBP order by its own timer without a reason, a UPI QR was not paid before its `expires_at`, or a card payment was not completed on the provider's page before the page closed.
 		DeclineCode string `json:"decline_code"`
+
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
 
 		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
 		Metadata *map[string]string `json:"metadata,omitempty"`
@@ -8790,6 +10542,9 @@ type EventPaymentDeclined struct {
 
 		// PaymentMethod Payment method code the payment was made with.
 		PaymentMethod *string `json:"payment_method,omitempty"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -8840,9 +10595,9 @@ type EventPaymentDeclinedEnvironment string
 type EventPaymentDeclinedEventType string
 
 // EventPaymentExpired A payment ended without money because its time ran out: it was never paid,
-// the bank reported the order expired, or an authorization hold was not
-// captured in time (typically 7 days; varies per bank). `from_status` tells
-// which. It describes one payment: a hosted checkout session can have several.
+// or the bank reported that the order or the hold expired. A hold that is not
+// captured within 72 hours is released by Arc Pay with `payment.voided`
+// instead. `from_status` tells the previous status. It describes one payment: a hosted checkout session can have several.
 type EventPaymentExpired struct {
 	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
 	// not the event time and must not be used to order events: use
@@ -8857,7 +10612,10 @@ type EventPaymentExpired struct {
 		// CheckoutSessionId Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout.
 		CheckoutSessionId *string `json:"checkout_session_id,omitempty"`
 		Currency          string  `json:"currency"`
-		FromStatus        string  `json:"from_status"`
+
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
+		FromStatus string  `json:"from_status"`
 
 		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
 		Metadata *map[string]string `json:"metadata,omitempty"`
@@ -8880,6 +10638,9 @@ type EventPaymentExpired struct {
 
 		// PaymentMethod Payment method code the payment was made with.
 		PaymentMethod *string `json:"payment_method,omitempty"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -8939,6 +10700,9 @@ type EventPaymentFailed struct {
 		Currency          string  `json:"currency"`
 		DeclineCode       *string `json:"decline_code,omitempty"`
 
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
+
 		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
 		Metadata *map[string]string `json:"metadata,omitempty"`
 
@@ -8960,6 +10724,9 @@ type EventPaymentFailed struct {
 
 		// PaymentMethod Payment method code the payment was made with.
 		PaymentMethod *string `json:"payment_method,omitempty"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -9030,6 +10797,9 @@ type EventPaymentLateCaptureDetected struct {
 		// DetectedAt When Arc Pay detected the charge.
 		DetectedAt string `json:"detected_at"`
 
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
+
 		// LateMoney Stage and outcome of the late money; present when Arc Pay recorded any of them.
 		LateMoney *struct {
 			// Kind `authorized` or `captured`. Tolerate values you do not know.
@@ -9066,6 +10836,9 @@ type EventPaymentLateCaptureDetected struct {
 
 		// PaymentMethod Payment method of the payment.
 		PaymentMethod *string `json:"payment_method,omitempty"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -9106,6 +10879,104 @@ type EventPaymentLateCaptureDetectedEnvironment string
 // EventPaymentLateCaptureDetectedEventType defines model for EventPaymentLateCaptureDetected.EventType.
 type EventPaymentLateCaptureDetectedEventType string
 
+// EventPaymentOverpaid A payment charged the payer for something that had already been paid: a
+// payment link, a share of a split payment or a subscription period. The bank
+// of this payment cannot refund it, so you hold the money: **return
+// `data.amount` to the payer**. This is not a second successful order: do not
+// ship, credit or activate anything for it. `payment.*` events of the same
+// `payment_id` can also reach you; this event says that this payment is
+// surplus. Sent once per payment.
+//
+// Delivered only to endpoints that subscribe to `payment.overpaid` by name.
+// Wildcard subscriptions (`*`, `payment.*`) and per-payment `callback_url`
+// endpoints do not receive it.
+type EventPaymentOverpaid struct {
+	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
+	// not the event time and must not be used to order events: use
+	// `occurred_at`.
+	CreatedAt string `json:"created_at"`
+	Data      struct {
+		// Amount Money to return to the payer, in integer minor units of `currency`.
+		Amount int64 `json:"amount"`
+
+		// BillingCycleId Billing cycle that was already paid, for `source` `subscription`.
+		BillingCycleId *string `json:"billing_cycle_id,omitempty"`
+
+		// Currency Asset code of `amount`.
+		Currency string `json:"currency"`
+
+		// ExternalId Merchant reference of the subscription, when one was set.
+		ExternalId *string `json:"external_id,omitempty"`
+
+		// ExternalOrderId Merchant order reference of the link or split payment, when one was set.
+		ExternalOrderId *string `json:"external_order_id,omitempty"`
+
+		// LinkId Payment link, for `source` `payment_link`.
+		LinkId *string `json:"link_id,omitempty"`
+
+		// Metadata Merchant metadata of the paid object.
+		Metadata *map[string]string `json:"metadata,omitempty"`
+
+		// OccurredAt When Arc Pay recorded the overpayment.
+		OccurredAt *string `json:"occurred_at,omitempty"`
+
+		// OrganizationId Merchant organization/shop that owns the paid object.
+		OrganizationId *string `json:"organization_id,omitempty"`
+
+		// PaymentId The surplus payment.
+		PaymentId string `json:"payment_id"`
+
+		// ShareId Share that was already paid, for `source` `split_payment`.
+		ShareId *string `json:"share_id,omitempty"`
+
+		// Source What had already been paid. Tolerate values you do not know.
+		Source string `json:"source"`
+
+		// SplitPaymentId Split payment, for `source` `split_payment`.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
+
+		// SubscriptionId Subscription, for `source` `subscription`.
+		SubscriptionId *string `json:"subscription_id,omitempty"`
+	} `json:"data"`
+
+	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
+	Environment EventPaymentOverpaidEnvironment `json:"environment"`
+
+	// EventId Deduplicate on this field — Arc Pay guarantees at-least-once delivery.
+	// The value is the same on every retry and manual resend.
+	//
+	// Delivery order is not guaranteed. Events of one payment can reach your
+	// endpoint out of order, with a typical skew of about 10 seconds, and a
+	// retried delivery arrives minutes to hours later. Order events by
+	// `occurred_at` and the payment status, never by arrival time. When in
+	// doubt, call `GET /payments/{id}`.
+	EventId   string                        `json:"event_id"`
+	EventType EventPaymentOverpaidEventType `json:"event_type"`
+
+	// Livemode true for live events, false for sandbox events.
+	Livemode bool `json:"livemode"`
+
+	// OccurredAt When the event happened in Arc Pay, in RFC 3339 format (UTC, sub-second
+	// precision). Stable across retries and manual resends. Use it to order
+	// events of the same payment: apply an event only if its `occurred_at` is
+	// newer than the last one you applied, and reconcile with
+	// `GET /payments/{id}` when two events carry the same value or the order
+	// looks wrong. This is the envelope field; the `data.occurred_at` of
+	// subscription events is a separate field of the subscription change. The
+	// signature covers the raw body, so reading this field does not change
+	// verification.
+	OccurredAt string `json:"occurred_at"`
+
+	// TenantId Merchant tenant that owns the event.
+	TenantId string `json:"tenant_id"`
+}
+
+// EventPaymentOverpaidEnvironment Environment of the event. Keep sandbox and live processing and credentials separate.
+type EventPaymentOverpaidEnvironment string
+
+// EventPaymentOverpaidEventType defines model for EventPaymentOverpaid.EventType.
+type EventPaymentOverpaidEventType string
+
 // EventPaymentPending3ds Emitted when a card payment is waiting for cardholder 3DS authentication.
 // Your frontend should continue the 3DS flow using the execute response;
 // this webhook is an asynchronous status signal for your backend.
@@ -9123,6 +10994,9 @@ type EventPaymentPending3ds struct {
 		// CheckoutSessionId Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout.
 		CheckoutSessionId *string `json:"checkout_session_id,omitempty"`
 		Currency          string  `json:"currency"`
+
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
 
 		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
 		Metadata *map[string]string `json:"metadata,omitempty"`
@@ -9143,6 +11017,9 @@ type EventPaymentPending3ds struct {
 		// PaymentLinkId Hosted payment link that created the payment, when applicable.
 		PaymentLinkId *string `json:"payment_link_id,omitempty"`
 		PaymentMethod string  `json:"payment_method"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -9205,7 +11082,10 @@ type EventPaymentRefunded struct {
 		// CheckoutSessionId Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout.
 		CheckoutSessionId *string `json:"checkout_session_id,omitempty"`
 		Currency          string  `json:"currency"`
-		IsPartial         *bool   `json:"is_partial,omitempty"`
+
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
+		IsPartial  *bool   `json:"is_partial,omitempty"`
 
 		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
 		Metadata *map[string]string `json:"metadata,omitempty"`
@@ -9230,8 +11110,11 @@ type EventPaymentRefunded struct {
 		PaymentMethod *string `json:"payment_method,omitempty"`
 		RefundAmount  int64   `json:"refund_amount"`
 		RefundId      string  `json:"refund_id"`
-		TerminalId    *string `json:"terminal_id,omitempty"`
-		TotalRefunded int64   `json:"total_refunded"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
+		TerminalId     *string `json:"terminal_id,omitempty"`
+		TotalRefunded  int64   `json:"total_refunded"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -9299,6 +11182,9 @@ type EventPaymentSettled struct {
 		CheckoutSessionId *string `json:"checkout_session_id,omitempty"`
 		Currency          string  `json:"currency"`
 
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
+
 		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
 		Metadata *map[string]string `json:"metadata,omitempty"`
 
@@ -9320,6 +11206,9 @@ type EventPaymentSettled struct {
 
 		// PaymentMethod Payment method code the payment was made with.
 		PaymentMethod *string `json:"payment_method,omitempty"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -9379,6 +11268,9 @@ type EventPaymentTimeout struct {
 		CheckoutSessionId *string `json:"checkout_session_id,omitempty"`
 		Currency          string  `json:"currency"`
 
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
+
 		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
 		Metadata *map[string]string `json:"metadata,omitempty"`
 
@@ -9400,6 +11292,9 @@ type EventPaymentTimeout struct {
 
 		// PaymentMethod Payment method code the payment was made with.
 		PaymentMethod *string `json:"payment_method,omitempty"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -9440,9 +11335,113 @@ type EventPaymentTimeoutEnvironment string
 // EventPaymentTimeoutEventType defines model for EventPaymentTimeout.EventType.
 type EventPaymentTimeoutEventType string
 
-// EventPaymentVoided Authorization-hold released without capture, typically because the
-// merchant called POST /payments/{id}/void before capture, or
-// partial capture left a remainder that auto-voids.
+// EventPaymentUnderpaid A charge for a payment link, a share of a split payment or a subscription
+// period took less than was asked, at a bank that cannot refund it. **What it
+// was for is not paid**: do not ship, credit or activate anything on it. You
+// keep `data.captured_amount` of `data.requested_amount`. A subscription goes
+// `past_due` and Arc Pay schedules no retry. `payment.captured` of the same
+// `payment_id` can also reach you, with the same `captured_amount`. Sent once
+// per payment.
+//
+// Delivered only to endpoints that subscribe to `payment.underpaid` by name.
+// Wildcard subscriptions (`*`, `payment.*`) and per-payment `callback_url`
+// endpoints do not receive it.
+type EventPaymentUnderpaid struct {
+	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
+	// not the event time and must not be used to order events: use
+	// `occurred_at`.
+	CreatedAt string `json:"created_at"`
+	Data      struct {
+		// BillingCycleId Billing cycle that was not paid, for `source` `subscription`.
+		BillingCycleId *string `json:"billing_cycle_id,omitempty"`
+
+		// CapturedAmount Amount that was charged and that you hold.
+		CapturedAmount int64 `json:"captured_amount"`
+
+		// Currency Asset code of the amounts.
+		Currency string `json:"currency"`
+
+		// ExternalId Merchant reference of the subscription, when one was set.
+		ExternalId *string `json:"external_id,omitempty"`
+
+		// ExternalOrderId Merchant order reference of the link or split payment, when one was set.
+		ExternalOrderId *string `json:"external_order_id,omitempty"`
+
+		// LinkId Payment link, for `source` `payment_link`.
+		LinkId *string `json:"link_id,omitempty"`
+
+		// Metadata Merchant metadata of the charged object.
+		Metadata *map[string]string `json:"metadata,omitempty"`
+
+		// OccurredAt When Arc Pay recorded the underpayment.
+		OccurredAt *string `json:"occurred_at,omitempty"`
+
+		// OrganizationId Merchant organization/shop that owns the charged object.
+		OrganizationId *string `json:"organization_id,omitempty"`
+
+		// PaymentId The short payment.
+		PaymentId string `json:"payment_id"`
+
+		// RequestedAmount Amount that was asked, in integer minor units of `currency`.
+		RequestedAmount int64 `json:"requested_amount"`
+
+		// ShareId Share that was not paid, for `source` `split_payment`.
+		ShareId *string `json:"share_id,omitempty"`
+
+		// Source What the payment was for. Tolerate values you do not know.
+		Source string `json:"source"`
+
+		// SplitPaymentId Split payment, for `source` `split_payment`.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
+
+		// SubscriptionId Subscription, for `source` `subscription`.
+		SubscriptionId *string `json:"subscription_id,omitempty"`
+	} `json:"data"`
+
+	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
+	Environment EventPaymentUnderpaidEnvironment `json:"environment"`
+
+	// EventId Deduplicate on this field — Arc Pay guarantees at-least-once delivery.
+	// The value is the same on every retry and manual resend.
+	//
+	// Delivery order is not guaranteed. Events of one payment can reach your
+	// endpoint out of order, with a typical skew of about 10 seconds, and a
+	// retried delivery arrives minutes to hours later. Order events by
+	// `occurred_at` and the payment status, never by arrival time. When in
+	// doubt, call `GET /payments/{id}`.
+	EventId   string                         `json:"event_id"`
+	EventType EventPaymentUnderpaidEventType `json:"event_type"`
+
+	// Livemode true for live events, false for sandbox events.
+	Livemode bool `json:"livemode"`
+
+	// OccurredAt When the event happened in Arc Pay, in RFC 3339 format (UTC, sub-second
+	// precision). Stable across retries and manual resends. Use it to order
+	// events of the same payment: apply an event only if its `occurred_at` is
+	// newer than the last one you applied, and reconcile with
+	// `GET /payments/{id}` when two events carry the same value or the order
+	// looks wrong. This is the envelope field; the `data.occurred_at` of
+	// subscription events is a separate field of the subscription change. The
+	// signature covers the raw body, so reading this field does not change
+	// verification.
+	OccurredAt string `json:"occurred_at"`
+
+	// TenantId Merchant tenant that owns the event.
+	TenantId string `json:"tenant_id"`
+}
+
+// EventPaymentUnderpaidEnvironment Environment of the event. Keep sandbox and live processing and credentials separate.
+type EventPaymentUnderpaidEnvironment string
+
+// EventPaymentUnderpaidEventType defines model for EventPaymentUnderpaid.EventType.
+type EventPaymentUnderpaidEventType string
+
+// EventPaymentVoided Authorization hold released without any capture: the merchant voided or
+// canceled the payment, or Arc Pay released a hold that was not captured
+// within 72 hours of authorization. The payment ends `voided` and no money
+// was taken. The release of the remainder of a partially captured payment is
+// not `payment.voided`: that payment ends `captured` and the release is
+// reported as the opt-in `payment.authorization_released`.
 type EventPaymentVoided struct {
 	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
 	// not the event time and must not be used to order events: use
@@ -9457,6 +11456,9 @@ type EventPaymentVoided struct {
 		// CheckoutSessionId Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout.
 		CheckoutSessionId *string `json:"checkout_session_id,omitempty"`
 		Currency          string  `json:"currency"`
+
+		// ExternalId Your order reference, from the payment link or the payment. Absent when none was set.
+		ExternalId *string `json:"external_id,omitempty"`
 
 		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
 		Metadata *map[string]string `json:"metadata,omitempty"`
@@ -9479,6 +11481,9 @@ type EventPaymentVoided struct {
 
 		// PaymentMethod Payment method code the payment was made with.
 		PaymentMethod *string `json:"payment_method,omitempty"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -9519,6 +11524,506 @@ type EventPaymentVoidedEnvironment string
 // EventPaymentVoidedEventType defines model for EventPaymentVoided.EventType.
 type EventPaymentVoidedEventType string
 
+// EventSplitPaymentAwaitingDecision The last deadline passed with `on_incomplete` `manual`. Call `/decision`, `/extend` or `/cancel`.
+// Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+type EventSplitPaymentAwaitingDecision struct {
+	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
+	// not the event time and must not be used to order events: use
+	// `occurred_at`.
+	CreatedAt string `json:"created_at"`
+
+	// Data State of the split payment right after the change. It carries no contacts and no page addresses; read
+	// `GET /split-payments/{id}` for them.
+	Data SplitPaymentEventData `json:"data"`
+
+	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
+	Environment EventSplitPaymentAwaitingDecisionEnvironment `json:"environment"`
+
+	// EventId Deduplicate on this field — Arc Pay guarantees at-least-once delivery.
+	// The value is the same on every retry and manual resend.
+	//
+	// Delivery order is not guaranteed. Events of one payment can reach your
+	// endpoint out of order, with a typical skew of about 10 seconds, and a
+	// retried delivery arrives minutes to hours later. Order events by
+	// `occurred_at` and the payment status, never by arrival time. When in
+	// doubt, call `GET /payments/{id}`.
+	EventId   string                                     `json:"event_id"`
+	EventType EventSplitPaymentAwaitingDecisionEventType `json:"event_type"`
+
+	// Livemode true for live events, false for sandbox events.
+	Livemode bool `json:"livemode"`
+
+	// OccurredAt When the event happened in Arc Pay, in RFC 3339 format (UTC, sub-second
+	// precision). Stable across retries and manual resends. Use it to order
+	// events of the same payment: apply an event only if its `occurred_at` is
+	// newer than the last one you applied, and reconcile with
+	// `GET /payments/{id}` when two events carry the same value or the order
+	// looks wrong. This is the envelope field; the `data.occurred_at` of
+	// subscription events is a separate field of the subscription change. The
+	// signature covers the raw body, so reading this field does not change
+	// verification.
+	OccurredAt string `json:"occurred_at"`
+
+	// TenantId Merchant tenant that owns the event.
+	TenantId string `json:"tenant_id"`
+}
+
+// EventSplitPaymentAwaitingDecisionEnvironment Environment of the event. Keep sandbox and live processing and credentials separate.
+type EventSplitPaymentAwaitingDecisionEnvironment string
+
+// EventSplitPaymentAwaitingDecisionEventType defines model for EventSplitPaymentAwaitingDecision.EventType.
+type EventSplitPaymentAwaitingDecisionEventType string
+
+// EventSplitPaymentCanceled The split payment was canceled and everything collected was returned to the payers.
+// Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+type EventSplitPaymentCanceled struct {
+	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
+	// not the event time and must not be used to order events: use
+	// `occurred_at`.
+	CreatedAt string `json:"created_at"`
+
+	// Data State of the split payment right after the change. It carries no contacts and no page addresses; read
+	// `GET /split-payments/{id}` for them.
+	Data SplitPaymentEventData `json:"data"`
+
+	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
+	Environment EventSplitPaymentCanceledEnvironment `json:"environment"`
+
+	// EventId Deduplicate on this field — Arc Pay guarantees at-least-once delivery.
+	// The value is the same on every retry and manual resend.
+	//
+	// Delivery order is not guaranteed. Events of one payment can reach your
+	// endpoint out of order, with a typical skew of about 10 seconds, and a
+	// retried delivery arrives minutes to hours later. Order events by
+	// `occurred_at` and the payment status, never by arrival time. When in
+	// doubt, call `GET /payments/{id}`.
+	EventId   string                             `json:"event_id"`
+	EventType EventSplitPaymentCanceledEventType `json:"event_type"`
+
+	// Livemode true for live events, false for sandbox events.
+	Livemode bool `json:"livemode"`
+
+	// OccurredAt When the event happened in Arc Pay, in RFC 3339 format (UTC, sub-second
+	// precision). Stable across retries and manual resends. Use it to order
+	// events of the same payment: apply an event only if its `occurred_at` is
+	// newer than the last one you applied, and reconcile with
+	// `GET /payments/{id}` when two events carry the same value or the order
+	// looks wrong. This is the envelope field; the `data.occurred_at` of
+	// subscription events is a separate field of the subscription change. The
+	// signature covers the raw body, so reading this field does not change
+	// verification.
+	OccurredAt string `json:"occurred_at"`
+
+	// TenantId Merchant tenant that owns the event.
+	TenantId string `json:"tenant_id"`
+}
+
+// EventSplitPaymentCanceledEnvironment Environment of the event. Keep sandbox and live processing and credentials separate.
+type EventSplitPaymentCanceledEnvironment string
+
+// EventSplitPaymentCanceledEventType defines model for EventSplitPaymentCanceled.EventType.
+type EventSplitPaymentCanceledEventType string
+
+// EventSplitPaymentClosedPartial The collection ended with part of the amount, which you keep (`captured_amount`).
+// Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+type EventSplitPaymentClosedPartial struct {
+	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
+	// not the event time and must not be used to order events: use
+	// `occurred_at`.
+	CreatedAt string `json:"created_at"`
+
+	// Data State of the split payment right after the change. It carries no contacts and no page addresses; read
+	// `GET /split-payments/{id}` for them.
+	Data SplitPaymentEventData `json:"data"`
+
+	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
+	Environment EventSplitPaymentClosedPartialEnvironment `json:"environment"`
+
+	// EventId Deduplicate on this field — Arc Pay guarantees at-least-once delivery.
+	// The value is the same on every retry and manual resend.
+	//
+	// Delivery order is not guaranteed. Events of one payment can reach your
+	// endpoint out of order, with a typical skew of about 10 seconds, and a
+	// retried delivery arrives minutes to hours later. Order events by
+	// `occurred_at` and the payment status, never by arrival time. When in
+	// doubt, call `GET /payments/{id}`.
+	EventId   string                                  `json:"event_id"`
+	EventType EventSplitPaymentClosedPartialEventType `json:"event_type"`
+
+	// Livemode true for live events, false for sandbox events.
+	Livemode bool `json:"livemode"`
+
+	// OccurredAt When the event happened in Arc Pay, in RFC 3339 format (UTC, sub-second
+	// precision). Stable across retries and manual resends. Use it to order
+	// events of the same payment: apply an event only if its `occurred_at` is
+	// newer than the last one you applied, and reconcile with
+	// `GET /payments/{id}` when two events carry the same value or the order
+	// looks wrong. This is the envelope field; the `data.occurred_at` of
+	// subscription events is a separate field of the subscription change. The
+	// signature covers the raw body, so reading this field does not change
+	// verification.
+	OccurredAt string `json:"occurred_at"`
+
+	// TenantId Merchant tenant that owns the event.
+	TenantId string `json:"tenant_id"`
+}
+
+// EventSplitPaymentClosedPartialEnvironment Environment of the event. Keep sandbox and live processing and credentials separate.
+type EventSplitPaymentClosedPartialEnvironment string
+
+// EventSplitPaymentClosedPartialEventType defines model for EventSplitPaymentClosedPartial.EventType.
+type EventSplitPaymentClosedPartialEventType string
+
+// EventSplitPaymentCreated A split payment was created.
+// Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+type EventSplitPaymentCreated struct {
+	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
+	// not the event time and must not be used to order events: use
+	// `occurred_at`.
+	CreatedAt string `json:"created_at"`
+
+	// Data State of the split payment right after the change. It carries no contacts and no page addresses; read
+	// `GET /split-payments/{id}` for them.
+	Data SplitPaymentEventData `json:"data"`
+
+	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
+	Environment EventSplitPaymentCreatedEnvironment `json:"environment"`
+
+	// EventId Deduplicate on this field — Arc Pay guarantees at-least-once delivery.
+	// The value is the same on every retry and manual resend.
+	//
+	// Delivery order is not guaranteed. Events of one payment can reach your
+	// endpoint out of order, with a typical skew of about 10 seconds, and a
+	// retried delivery arrives minutes to hours later. Order events by
+	// `occurred_at` and the payment status, never by arrival time. When in
+	// doubt, call `GET /payments/{id}`.
+	EventId   string                            `json:"event_id"`
+	EventType EventSplitPaymentCreatedEventType `json:"event_type"`
+
+	// Livemode true for live events, false for sandbox events.
+	Livemode bool `json:"livemode"`
+
+	// OccurredAt When the event happened in Arc Pay, in RFC 3339 format (UTC, sub-second
+	// precision). Stable across retries and manual resends. Use it to order
+	// events of the same payment: apply an event only if its `occurred_at` is
+	// newer than the last one you applied, and reconcile with
+	// `GET /payments/{id}` when two events carry the same value or the order
+	// looks wrong. This is the envelope field; the `data.occurred_at` of
+	// subscription events is a separate field of the subscription change. The
+	// signature covers the raw body, so reading this field does not change
+	// verification.
+	OccurredAt string `json:"occurred_at"`
+
+	// TenantId Merchant tenant that owns the event.
+	TenantId string `json:"tenant_id"`
+}
+
+// EventSplitPaymentCreatedEnvironment Environment of the event. Keep sandbox and live processing and credentials separate.
+type EventSplitPaymentCreatedEnvironment string
+
+// EventSplitPaymentCreatedEventType defines model for EventSplitPaymentCreated.EventType.
+type EventSplitPaymentCreatedEventType string
+
+// EventSplitPaymentExpired The collection ended without the full amount and everything collected was returned to the payers.
+// Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+type EventSplitPaymentExpired struct {
+	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
+	// not the event time and must not be used to order events: use
+	// `occurred_at`.
+	CreatedAt string `json:"created_at"`
+
+	// Data State of the split payment right after the change. It carries no contacts and no page addresses; read
+	// `GET /split-payments/{id}` for them.
+	Data SplitPaymentEventData `json:"data"`
+
+	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
+	Environment EventSplitPaymentExpiredEnvironment `json:"environment"`
+
+	// EventId Deduplicate on this field — Arc Pay guarantees at-least-once delivery.
+	// The value is the same on every retry and manual resend.
+	//
+	// Delivery order is not guaranteed. Events of one payment can reach your
+	// endpoint out of order, with a typical skew of about 10 seconds, and a
+	// retried delivery arrives minutes to hours later. Order events by
+	// `occurred_at` and the payment status, never by arrival time. When in
+	// doubt, call `GET /payments/{id}`.
+	EventId   string                            `json:"event_id"`
+	EventType EventSplitPaymentExpiredEventType `json:"event_type"`
+
+	// Livemode true for live events, false for sandbox events.
+	Livemode bool `json:"livemode"`
+
+	// OccurredAt When the event happened in Arc Pay, in RFC 3339 format (UTC, sub-second
+	// precision). Stable across retries and manual resends. Use it to order
+	// events of the same payment: apply an event only if its `occurred_at` is
+	// newer than the last one you applied, and reconcile with
+	// `GET /payments/{id}` when two events carry the same value or the order
+	// looks wrong. This is the envelope field; the `data.occurred_at` of
+	// subscription events is a separate field of the subscription change. The
+	// signature covers the raw body, so reading this field does not change
+	// verification.
+	OccurredAt string `json:"occurred_at"`
+
+	// TenantId Merchant tenant that owns the event.
+	TenantId string `json:"tenant_id"`
+}
+
+// EventSplitPaymentExpiredEnvironment Environment of the event. Keep sandbox and live processing and credentials separate.
+type EventSplitPaymentExpiredEnvironment string
+
+// EventSplitPaymentExpiredEventType defines model for EventSplitPaymentExpired.EventType.
+type EventSplitPaymentExpiredEventType string
+
+// EventSplitPaymentExtended The deadline moved, automatically or with `POST /split-payments/{id}/extend`; `expires_at` is the new one.
+// Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+type EventSplitPaymentExtended struct {
+	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
+	// not the event time and must not be used to order events: use
+	// `occurred_at`.
+	CreatedAt string `json:"created_at"`
+
+	// Data State of the split payment right after the change. It carries no contacts and no page addresses; read
+	// `GET /split-payments/{id}` for them.
+	Data SplitPaymentEventData `json:"data"`
+
+	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
+	Environment EventSplitPaymentExtendedEnvironment `json:"environment"`
+
+	// EventId Deduplicate on this field — Arc Pay guarantees at-least-once delivery.
+	// The value is the same on every retry and manual resend.
+	//
+	// Delivery order is not guaranteed. Events of one payment can reach your
+	// endpoint out of order, with a typical skew of about 10 seconds, and a
+	// retried delivery arrives minutes to hours later. Order events by
+	// `occurred_at` and the payment status, never by arrival time. When in
+	// doubt, call `GET /payments/{id}`.
+	EventId   string                             `json:"event_id"`
+	EventType EventSplitPaymentExtendedEventType `json:"event_type"`
+
+	// Livemode true for live events, false for sandbox events.
+	Livemode bool `json:"livemode"`
+
+	// OccurredAt When the event happened in Arc Pay, in RFC 3339 format (UTC, sub-second
+	// precision). Stable across retries and manual resends. Use it to order
+	// events of the same payment: apply an event only if its `occurred_at` is
+	// newer than the last one you applied, and reconcile with
+	// `GET /payments/{id}` when two events carry the same value or the order
+	// looks wrong. This is the envelope field; the `data.occurred_at` of
+	// subscription events is a separate field of the subscription change. The
+	// signature covers the raw body, so reading this field does not change
+	// verification.
+	OccurredAt string `json:"occurred_at"`
+
+	// TenantId Merchant tenant that owns the event.
+	TenantId string `json:"tenant_id"`
+}
+
+// EventSplitPaymentExtendedEnvironment Environment of the event. Keep sandbox and live processing and credentials separate.
+type EventSplitPaymentExtendedEnvironment string
+
+// EventSplitPaymentExtendedEventType defines model for EventSplitPaymentExtended.EventType.
+type EventSplitPaymentExtendedEventType string
+
+// EventSplitPaymentPaid The whole amount is captured, holds included. This is the event to fulfil the order on.
+// Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+type EventSplitPaymentPaid struct {
+	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
+	// not the event time and must not be used to order events: use
+	// `occurred_at`.
+	CreatedAt string `json:"created_at"`
+
+	// Data State of the split payment right after the change. It carries no contacts and no page addresses; read
+	// `GET /split-payments/{id}` for them.
+	Data SplitPaymentEventData `json:"data"`
+
+	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
+	Environment EventSplitPaymentPaidEnvironment `json:"environment"`
+
+	// EventId Deduplicate on this field — Arc Pay guarantees at-least-once delivery.
+	// The value is the same on every retry and manual resend.
+	//
+	// Delivery order is not guaranteed. Events of one payment can reach your
+	// endpoint out of order, with a typical skew of about 10 seconds, and a
+	// retried delivery arrives minutes to hours later. Order events by
+	// `occurred_at` and the payment status, never by arrival time. When in
+	// doubt, call `GET /payments/{id}`.
+	EventId   string                         `json:"event_id"`
+	EventType EventSplitPaymentPaidEventType `json:"event_type"`
+
+	// Livemode true for live events, false for sandbox events.
+	Livemode bool `json:"livemode"`
+
+	// OccurredAt When the event happened in Arc Pay, in RFC 3339 format (UTC, sub-second
+	// precision). Stable across retries and manual resends. Use it to order
+	// events of the same payment: apply an event only if its `occurred_at` is
+	// newer than the last one you applied, and reconcile with
+	// `GET /payments/{id}` when two events carry the same value or the order
+	// looks wrong. This is the envelope field; the `data.occurred_at` of
+	// subscription events is a separate field of the subscription change. The
+	// signature covers the raw body, so reading this field does not change
+	// verification.
+	OccurredAt string `json:"occurred_at"`
+
+	// TenantId Merchant tenant that owns the event.
+	TenantId string `json:"tenant_id"`
+}
+
+// EventSplitPaymentPaidEnvironment Environment of the event. Keep sandbox and live processing and credentials separate.
+type EventSplitPaymentPaidEnvironment string
+
+// EventSplitPaymentPaidEventType defines model for EventSplitPaymentPaid.EventType.
+type EventSplitPaymentPaidEventType string
+
+// EventSplitPaymentRefunded Money of a share was refunded or charged back, by any cause, also after `split_payment.paid`. `payment_amount` is the amount of this refund.
+// Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+type EventSplitPaymentRefunded struct {
+	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
+	// not the event time and must not be used to order events: use
+	// `occurred_at`.
+	CreatedAt string `json:"created_at"`
+
+	// Data State of the split payment right after the change. It carries no contacts and no page addresses; read
+	// `GET /split-payments/{id}` for them.
+	Data SplitPaymentEventData `json:"data"`
+
+	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
+	Environment EventSplitPaymentRefundedEnvironment `json:"environment"`
+
+	// EventId Deduplicate on this field — Arc Pay guarantees at-least-once delivery.
+	// The value is the same on every retry and manual resend.
+	//
+	// Delivery order is not guaranteed. Events of one payment can reach your
+	// endpoint out of order, with a typical skew of about 10 seconds, and a
+	// retried delivery arrives minutes to hours later. Order events by
+	// `occurred_at` and the payment status, never by arrival time. When in
+	// doubt, call `GET /payments/{id}`.
+	EventId   string                             `json:"event_id"`
+	EventType EventSplitPaymentRefundedEventType `json:"event_type"`
+
+	// Livemode true for live events, false for sandbox events.
+	Livemode bool `json:"livemode"`
+
+	// OccurredAt When the event happened in Arc Pay, in RFC 3339 format (UTC, sub-second
+	// precision). Stable across retries and manual resends. Use it to order
+	// events of the same payment: apply an event only if its `occurred_at` is
+	// newer than the last one you applied, and reconcile with
+	// `GET /payments/{id}` when two events carry the same value or the order
+	// looks wrong. This is the envelope field; the `data.occurred_at` of
+	// subscription events is a separate field of the subscription change. The
+	// signature covers the raw body, so reading this field does not change
+	// verification.
+	OccurredAt string `json:"occurred_at"`
+
+	// TenantId Merchant tenant that owns the event.
+	TenantId string `json:"tenant_id"`
+}
+
+// EventSplitPaymentRefundedEnvironment Environment of the event. Keep sandbox and live processing and credentials separate.
+type EventSplitPaymentRefundedEnvironment string
+
+// EventSplitPaymentRefundedEventType defines model for EventSplitPaymentRefunded.EventType.
+type EventSplitPaymentRefundedEventType string
+
+// EventSplitPaymentShareFailed A payment for a share ended without money. The share can be paid again; the split payment goes on.
+// Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+type EventSplitPaymentShareFailed struct {
+	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
+	// not the event time and must not be used to order events: use
+	// `occurred_at`.
+	CreatedAt string `json:"created_at"`
+
+	// Data State of the split payment right after the change. It carries no contacts and no page addresses; read
+	// `GET /split-payments/{id}` for them.
+	Data SplitPaymentEventData `json:"data"`
+
+	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
+	Environment EventSplitPaymentShareFailedEnvironment `json:"environment"`
+
+	// EventId Deduplicate on this field — Arc Pay guarantees at-least-once delivery.
+	// The value is the same on every retry and manual resend.
+	//
+	// Delivery order is not guaranteed. Events of one payment can reach your
+	// endpoint out of order, with a typical skew of about 10 seconds, and a
+	// retried delivery arrives minutes to hours later. Order events by
+	// `occurred_at` and the payment status, never by arrival time. When in
+	// doubt, call `GET /payments/{id}`.
+	EventId   string                                `json:"event_id"`
+	EventType EventSplitPaymentShareFailedEventType `json:"event_type"`
+
+	// Livemode true for live events, false for sandbox events.
+	Livemode bool `json:"livemode"`
+
+	// OccurredAt When the event happened in Arc Pay, in RFC 3339 format (UTC, sub-second
+	// precision). Stable across retries and manual resends. Use it to order
+	// events of the same payment: apply an event only if its `occurred_at` is
+	// newer than the last one you applied, and reconcile with
+	// `GET /payments/{id}` when two events carry the same value or the order
+	// looks wrong. This is the envelope field; the `data.occurred_at` of
+	// subscription events is a separate field of the subscription change. The
+	// signature covers the raw body, so reading this field does not change
+	// verification.
+	OccurredAt string `json:"occurred_at"`
+
+	// TenantId Merchant tenant that owns the event.
+	TenantId string `json:"tenant_id"`
+}
+
+// EventSplitPaymentShareFailedEnvironment Environment of the event. Keep sandbox and live processing and credentials separate.
+type EventSplitPaymentShareFailedEnvironment string
+
+// EventSplitPaymentShareFailedEventType defines model for EventSplitPaymentShareFailed.EventType.
+type EventSplitPaymentShareFailedEventType string
+
+// EventSplitPaymentSharePaid The money of one share was captured. The order is not paid yet: wait for `split_payment.paid`.
+// Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+type EventSplitPaymentSharePaid struct {
+	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
+	// not the event time and must not be used to order events: use
+	// `occurred_at`.
+	CreatedAt string `json:"created_at"`
+
+	// Data State of the split payment right after the change. It carries no contacts and no page addresses; read
+	// `GET /split-payments/{id}` for them.
+	Data SplitPaymentEventData `json:"data"`
+
+	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
+	Environment EventSplitPaymentSharePaidEnvironment `json:"environment"`
+
+	// EventId Deduplicate on this field — Arc Pay guarantees at-least-once delivery.
+	// The value is the same on every retry and manual resend.
+	//
+	// Delivery order is not guaranteed. Events of one payment can reach your
+	// endpoint out of order, with a typical skew of about 10 seconds, and a
+	// retried delivery arrives minutes to hours later. Order events by
+	// `occurred_at` and the payment status, never by arrival time. When in
+	// doubt, call `GET /payments/{id}`.
+	EventId   string                              `json:"event_id"`
+	EventType EventSplitPaymentSharePaidEventType `json:"event_type"`
+
+	// Livemode true for live events, false for sandbox events.
+	Livemode bool `json:"livemode"`
+
+	// OccurredAt When the event happened in Arc Pay, in RFC 3339 format (UTC, sub-second
+	// precision). Stable across retries and manual resends. Use it to order
+	// events of the same payment: apply an event only if its `occurred_at` is
+	// newer than the last one you applied, and reconcile with
+	// `GET /payments/{id}` when two events carry the same value or the order
+	// looks wrong. This is the envelope field; the `data.occurred_at` of
+	// subscription events is a separate field of the subscription change. The
+	// signature covers the raw body, so reading this field does not change
+	// verification.
+	OccurredAt string `json:"occurred_at"`
+
+	// TenantId Merchant tenant that owns the event.
+	TenantId string `json:"tenant_id"`
+}
+
+// EventSplitPaymentSharePaidEnvironment Environment of the event. Keep sandbox and live processing and credentials separate.
+type EventSplitPaymentSharePaidEnvironment string
+
+// EventSplitPaymentSharePaidEventType defines model for EventSplitPaymentSharePaid.EventType.
+type EventSplitPaymentSharePaidEventType string
+
 // EventSubscriptionActivated Emitted when a trial subscription activates after successful billing.
 type EventSubscriptionActivated struct {
 	// CreatedAt When Arc Pay built this webhook body, in RFC 3339 format (UTC). This is
@@ -9540,7 +12045,7 @@ type EventSubscriptionActivated struct {
 		OccurredAt     *string `json:"occurred_at,omitempty"`
 		SubscriptionId string  `json:"subscription_id"`
 
-		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
 		Version *int64 `json:"version,omitempty"`
 	} `json:"data"`
 
@@ -9606,7 +12111,7 @@ type EventSubscriptionCanceled struct {
 		OccurredAt     *string `json:"occurred_at,omitempty"`
 		SubscriptionId string  `json:"subscription_id"`
 
-		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
 		Version *int64 `json:"version,omitempty"`
 	} `json:"data"`
 
@@ -9679,7 +12184,7 @@ type EventSubscriptionCreated struct {
 		SubscriptionId string  `json:"subscription_id"`
 		TrialDays      *int32  `json:"trial_days,omitempty"`
 
-		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
 		Version *int64 `json:"version,omitempty"`
 	} `json:"data"`
 
@@ -9762,7 +12267,7 @@ type EventSubscriptionPastDue struct {
 		RetryCount     int32   `json:"retry_count"`
 		SubscriptionId string  `json:"subscription_id"`
 
-		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
 		Version *int64 `json:"version,omitempty"`
 	} `json:"data"`
 
@@ -9823,7 +12328,7 @@ type EventSubscriptionPaused struct {
 		PausedAt       string  `json:"paused_at"`
 		SubscriptionId string  `json:"subscription_id"`
 
-		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
 		Version *int64 `json:"version,omitempty"`
 	} `json:"data"`
 
@@ -9884,7 +12389,7 @@ type EventSubscriptionResumed struct {
 		ResumedAt      string  `json:"resumed_at"`
 		SubscriptionId string  `json:"subscription_id"`
 
-		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
 		Version *int64 `json:"version,omitempty"`
 	} `json:"data"`
 
@@ -9927,7 +12432,7 @@ type EventSubscriptionResumedEnvironment string
 type EventSubscriptionResumedEventType string
 
 // EventSubscriptionUpdated Emitted when the price and/or payment method of a subscription is changed with
-// `POST /subscriptions-v2/{subscription_id}/update` (or the v1 route), and when a change that waits for the
+// `POST /subscriptions/{subscription_id}/update`, and when a change that waits for the
 // next period is removed. `change` tells which:
 //
 //   - `accepted`: a change for the next period (`apply` `next_period`) was stored as `pending_update`;
@@ -9984,7 +12489,7 @@ type EventSubscriptionUpdated struct {
 		// TopUpAmount Amount of the top-up payment in minor units.
 		TopUpAmount *int64 `json:"top_up_amount,omitempty"`
 
-		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+		// Version State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
 		Version *int64 `json:"version,omitempty"`
 	} `json:"data"`
 
@@ -10090,11 +12595,13 @@ type EventWebhookTestEventType string
 
 // ExecutePaymentRequest defines model for execute-payment-request.
 type ExecutePaymentRequest struct {
-	// Billing Cardholder billing address. Optional field for `bank_card` routes
-	// whose provider requires `line1`, `city`, `post_code` and `country`
-	// (missing parts are refused with `payment_missing_buyer_field`); also accepted for
-	// `bank_card`, required only when the resolved route needs it. Ignored for every other
-	// method.
+	// Billing Cardholder billing address for `bank_card`. Optional: a part (`line1`, `city`,
+	// `post_code`, `country`) is required only when the resolved route declares it
+	// (`billing.line1` and so on in `required_payer_fields`), and a declared part that is
+	// missing is refused with `payment_missing_buyer_field`. Ignored for every other
+	// method. For `upi` an Indian or country-less
+	// address fills `address_line1`, `city`, `state` and `postal_code` of
+	// `wallet_interaction.payment_method_data` that the request leaves out.
 	Billing *struct {
 		// City Example: Baku
 		City *string `json:"city,omitempty"`
@@ -10117,6 +12624,36 @@ type ExecutePaymentRequest struct {
 		// Example: Baku
 		State *string `json:"state,omitempty"`
 	} `json:"billing,omitempty"`
+
+	// BillingAddress Cardholder billing address for `bank_card`. Optional: a part (`line1`, `city`,
+	// `post_code`, `country`) is required only when the resolved route declares it
+	// (named `billing.line1` and so on in `required_payer_fields`), and a declared part that is
+	// missing is refused with `payment_missing_buyer_field`. Ignored for every other
+	// method. For `upi` an Indian or country-less
+	// address fills `address_line1`, `city`, `state` and `postal_code` of
+	// `wallet_interaction.payment_method_data` that the request leaves out.
+	BillingAddress *struct {
+		// City Example: Baku
+		City *string `json:"city,omitempty"`
+
+		// Country ISO 3166-1 alpha-2 country code, upper case.
+		//
+		// Example: AZ
+		Country *string `json:"country,omitempty"`
+
+		// Line1 Street and house.
+		//
+		// Example: Nizami 10
+		Line1 *string `json:"line1,omitempty"`
+
+		// PostCode Example: AZ1000
+		PostCode *string `json:"post_code,omitempty"`
+
+		// State State or region. Optional.
+		//
+		// Example: Baku
+		State *string `json:"state,omitempty"`
+	} `json:"billing_address,omitempty"`
 
 	// BrowserInfo Browser fingerprint for card 3DS 2.x device identification, used by `bank_card`. Every field is optional: Arc Pay fills defaults and normalizes
 	// the values server-side, so a missing or out-of-range value of the documented
@@ -10167,7 +12704,7 @@ type ExecutePaymentRequest struct {
 		WindowSize *string `json:"window_size,omitempty"`
 	} `json:"browser_info,omitempty"`
 
-	// CardTokenId Token returned by `POST /card-entry/payment`. Required for `bank_card` when the resolved route is card entry
+	// CardTokenId Single-use token returned by `elements.tokenize()` of the JS SDK Hosted Fields. Required for `bank_card` when the resolved route is card entry
 	// (a `card_entry` interaction, including provider card routes). For
 	// `bank_card` the route is resolved from the payment (amount currency, `payer_country`):
 	// when it is a provider-page route the request carries no card data, send no
@@ -10208,8 +12745,9 @@ type ExecutePaymentRequest struct {
 	CustomerName *string `json:"customer_name,omitempty"`
 
 	// CustomerPhone Buyer phone in international format. Optional field for card payment
-	// methods; overrides the `customer_phone` of the payment. The
-	// provider requires a phone, so one of the two must be present. For a `bank_card` provider route, spaces and hyphens are removed and the result must be
+	// methods; overrides the `customer_phone` of the payment. When the resolved route
+	// declares `customer_phone` (`required_payer_fields`), one of the two must be present,
+	// otherwise execute is refused with `payment_missing_buyer_field`. For a `bank_card` provider route, spaces and hyphens are removed and the result must be
 	// `+`, the country code and the number (7 to 15 digits). Built-in wallet/APM methods ignore it;
 	// a wallet or crypto method from a provider catalog (for example `crypto`) whose route requires
 	// a phone takes a well-formed value (`+`, country code, 7 to 15 digits; spaces and hyphens are removed),
@@ -10243,13 +12781,25 @@ type ExecutePaymentRequest struct {
 	// `GET /payment-methods/available`, never a second code. The retired codes
 	// `applepay` and `googlepay` are refused. The set is open: Arc Pay also
 	// offers payment methods from provider catalogs (for example `pix` or
-	// `airtel_gh`), and new codes can appear without an API version change.
+	// `airtel_ghana`), and new codes can appear without an API version change.
 	// Clients must accept any code of this shape in responses and webhooks. Catalog
 	// methods such as `crypto` are open-set methods of this kind: their payer fields,
 	// limits and capabilities come from `GET /payment-methods/available`. Send
 	// only a method returned by `GET /payment-methods/available` for the
 	// same key environment; a well-formed code that is not enabled for the merchant
 	// is rejected when the payment, checkout session or payment link is created.
+	//
+	// Country brands. `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+	// `bank_transfer` name one product offered per country under its own codes (for
+	// example `mtn_momo_ghana`, listed in `GET /payment-methods/available` with that
+	// `brand`). You may send the brand with `payer_country` instead of the code: the
+	// payment runs on the route of that country, keeps the brand as its
+	// `payment_method` in responses and webhooks, and accepts the brand on execute.
+	// Without `payer_country`, or for a country your shop does not serve, the request
+	// is refused with `payment_not_routable` and `param: payer_country`. A checkout
+	// session or payment link takes a brand the same way and keeps it as sent: its
+	// responses name the brand, and so does its payment. If the country offers the
+	// brand under more than one code, the payment names the code the buyer paid with.
 	//
 	// `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
 	// `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
@@ -10264,7 +12814,7 @@ type ExecutePaymentRequest struct {
 	// `bank_card`, not separate methods: Arc Pay resolves the route from the payment
 	// (currency, `payer_country`) and discovery tells how the buyer completes it in
 	// `capabilities.interactions`. A `card_entry` interaction means the card is
-	// entered with a card-entry ticket, tokenized, and the token is sent as
+	// entered in Hosted Fields, tokenized, and the token is sent as
 	// `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
 	// the buyer pays on the provider's page and no token is sent.
 	//
@@ -10277,23 +12827,44 @@ type ExecutePaymentRequest struct {
 	PaymentMethod PaymentMethod `json:"payment_method"`
 
 	// WalletInteraction Explicit wallet/APM interaction requested by a merchant-hosted direct API form.
-	// Optional for the built-in wallet/APM methods such as `sbp`, `sberpay` and `tpay`: an
-	// absent object or field takes the default
-	// (`provider` = `payment_method`, `surface: merchant_web`, `action: redirect`); a field
-	// that is sent must be valid. Also optional for a method of a payment provider: an
-	// absent object or field is filled from the method itself (`provider` = `payment_method`,
-	// `surface: merchant_web`, `action: redirect` for a method completed on the provider's
-	// page, `action: phone_push` for a method that takes `payer_input`). A method with
-	// required `payer_input` fields still needs `payment_method_data`.
-	// `provider` must match `payment_method`: for the `crypto` method send `provider: crypto`;
-	// the answer carries a `crypto_transfer` action.
+	// Optional for every method; card methods (`bank_card` and card methods of a provider)
+	// do not accept it. A sent object is validated: `surface` and `action` must be listed values
+	// (for the `crypto` method the answer carries a `crypto_transfer` action).
+	// An absent object or field is filled. For the built-in wallet/APM methods such as `sbp`,
+	// `sberpay` and `tpay` the default is
+	// `surface: merchant_web`, `action: redirect`. For a method of a payment provider the
+	// action comes from the resolved route: `redirect` when the route is paid on the
+	// provider's page, `phone_push` when it takes `payer_input` (`surface: merchant_web`). A route that offers neither needs the
+	// merchant's choice: without `action` execute is refused with `400 invalid_request`,
+	// message `wallet_interaction is required for <payment_method> execute` (or
+	// `wallet_interaction.action is invalid` when an object without `action` was sent),
+	// before anything is reserved. A method with required `payer_input` fields still needs
+	// `payment_method_data`.
+	//
+	// UPI (`upi`, India, INR) is one method with two ways to pay: a QR code made by Arc Pay
+	// (`qr_code` in `interactions`) and the provider's page (`redirect`). Send the action you
+	// want, or none:
+	//
+	// - `action: redirect` opens the provider's page: the answer carries `redirect_url`.
+	// - `action: qr` (or `phone_push`) asks for the QR code: `wallet_action.action` is `qr` and
+	//   the UPI text is in `wallet_action.params.qr_raw_data`, with `expires_at`.
+	// - Without `action` the QR code is chosen when its required fields are known, otherwise
+	//   the provider's page. When the payment can only be paid by QR and a required field is
+	//   missing, execute answers `400 invalid_request` and names the fields.
+	//
+	// The QR code takes `name` (the payment's `customer_name` counts), `address_line1` and
+	// `postal_code` (six digits) and optionally `city`, `state` and `email` in
+	// `payment_method_data`; `payer_input` of discovery lists them. It has its own amount
+	// limits (at least 300.00 INR); a smaller payment is paid on the provider's page when
+	// your account has one. The codes `upi_in` and `upi_v2_in` keep working and mean the
+	// provider's page.
 	//
 	// SberPay processed by Sber has these rules:
 	// - The return URL is `back_url`, otherwise the return URL given when the payment was created. It must be an
 	//   HTTPS URL.
 	// - With `action: deeplink`, a non-empty `app_deep_link` replaces the return URL. It needs a host and one of the
 	//   schemes `merchant-app`, `sberbankonline`, `sberpay` or `bank100000000111`.
-	// - `action: phone_push` needs a phone: the payment's `customer_phone`, otherwise `phone`. After removing a
+	// - `action: phone_push` needs a phone: the payment's `customer_phone`. After removing a
 	//   leading `+`, spaces, hyphens and parentheses it must be 11 digits starting with `7`.
 	WalletInteraction *struct {
 		// Action Requested buyer interaction for this wallet/APM execution.
@@ -10312,66 +12883,18 @@ type ExecutePaymentRequest struct {
 		// the payer approves the payment on their phone, the response is
 		// `pending` with a `phone_push` `wallet_action` and no URL, and the
 		// final status arrives by webhook or `GET /v1/payments/{id}`.
-		// Spaces and hyphens in `phone_number` are removed before it is checked.
+		// Spaces, hyphens and parentheses in `phone_number` are removed before it is checked.
 		// Field names are lower-case snake_case (up to 32 characters). The
 		// values are personal data and are not echoed back.
 		PaymentMethodData *map[string]string `json:"payment_method_data,omitempty"`
-
-		// Phone Buyer phone for phone-push wallet flows when the provider requires it.
-		// For a method with `payer_input`, prefer
-		// `payment_method_data.phone_number`; this field is read as
-		// `phone_number` when that one is absent, with `action: phone_push` only.
-		Phone *string `json:"phone,omitempty"`
-
-		// Provider Canonical merchant-facing payment method code: 2-64 lowercase Latin
-		// letters, digits and `_`, starting with a letter.
-		//
-		// Built-in methods: `bank_card`, `sbp`, `sberpay`, `tpay`, `alfapay`,
-		// `dolyami`, `mirpay`, `apple_pay`, `google_pay`. Apple Pay and Google Pay are one
-		// method each: how a payment runs (the device-wallet token, or the provider's
-		// payment page) is a route interaction listed in `interactions` of
-		// `GET /payment-methods/available`, never a second code. The retired codes
-		// `applepay` and `googlepay` are refused. The set is open: Arc Pay also
-		// offers payment methods from provider catalogs (for example `pix` or
-		// `airtel_gh`), and new codes can appear without an API version change.
-		// Clients must accept any code of this shape in responses and webhooks. Catalog
-		// methods such as `crypto` are open-set methods of this kind: their payer fields,
-		// limits and capabilities come from `GET /payment-methods/available`. Send
-		// only a method returned by `GET /payment-methods/available` for the
-		// same key environment; a well-formed code that is not enabled for the merchant
-		// is rejected when the payment, checkout session or payment link is created.
-		//
-		// `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
-		// `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
-		// exposed by any configured acquiring route, not only by the bank named in the
-		// method. Discovery (`payer_input`, `card_entry`, `capabilities`) tells how the
-		// buyer completes the method.
-		// Wallet/APM flows return method-agnostic details in `wallet_action` on
-		// hosted/HPP execution surfaces when an explicit next action is required.
-		//
-		// Card payments use only `bank_card`. Provider card routes (for example the
-		// Azerbaijan, international, Mexico, China or Peru card routes) are routes of
-		// `bank_card`, not separate methods: Arc Pay resolves the route from the payment
-		// (currency, `payer_country`) and discovery tells how the buyer completes it in
-		// `capabilities.interactions`. A `card_entry` interaction means the card is
-		// entered with a card-entry ticket, tokenized, and the token is sent as
-		// `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
-		// the buyer pays on the provider's page and no token is sent.
-		//
-		// Direct execute supports `bank_card` with a card token and enabled wallet
-		// and catalog methods such as `sbp`, `sberpay` or `pix` with
-		// `wallet_interaction`.
-		//
-		//
-		// Example: bank_card
-		Provider *PaymentMethod `json:"provider,omitempty"`
+		Provider          *PaymentMethod     `json:"provider,omitempty"`
 
 		// Surface Merchant-controlled buyer surface that will render the next action.
 		Surface *ExecutePaymentRequestWalletInteractionSurface `json:"surface,omitempty"`
 	} `json:"wallet_interaction,omitempty"`
 
-	// WalletTokenId Identifier returned by `POST /card-entry/wallet-token` after the payer authorized the
-	// payment in Apple Pay or Google Pay. Accepted for `apple_pay` and `google_pay` only (malformed
+	// WalletTokenId Identifier of an Apple Pay or Google Pay token accepted by an Arc Pay page. A merchant
+	// page cannot obtain it: use a hosted checkout session, or omit the field for the provider page. Accepted for `apple_pay` and `google_pay` only (malformed
 	// is refused with `400 invalid_request`); refused with `400 invalid_request` for every other
 	// method. With a token the payment runs on the `wallet_token` route; `wallet_interaction` is not
 	// accepted then. Without a token the payment asks for a provider-page route (`redirect` in
@@ -10391,6 +12914,12 @@ type ExecutePaymentRequestWalletInteractionSurface string
 
 // ExecutePaymentResponse defines model for execute-payment-response.
 type ExecutePaymentResponse struct {
+	// AppliedCompletionIndicator Only on the response of `POST /payments/{id}/complete-3ds-method`: the completion indicator
+	// Arc Pay actually sent to the bank. It differs from your `completion_indicator` when Arc Pay
+	// downgraded `Y` to `N` because the issuer's Method notification did not arrive. Absent when
+	// no indicator was sent by this call (for example a repeated call after the payment moved on).
+	AppliedCompletionIndicator *ExecutePaymentResponseAppliedCompletionIndicator `json:"applied_completion_indicator,omitempty"`
+
 	// AuthorizedAmount Amount placed on hold in minor units of the payment currency. Populated for two-stage payments.
 	AuthorizedAmount *int64 `json:"authorized_amount,omitempty"`
 
@@ -10412,6 +12941,15 @@ type ExecutePaymentResponse struct {
 	// DeclineMessage Human-readable decline explanation. Branch application logic on the documented code, not this text.
 	DeclineMessage *string `json:"decline_message,omitempty"`
 
+	// FailureReason Optional machine-readable sub-reason of a failed 3-D Secure step, in addition to
+	// `decline_code` (which stays `3ds_failed`; statuses and codes do not change).
+	// `three_ds_method_not_completed`: the issuer declined and the 3DS Method step did not run
+	// (no ACS notification, so Arc Pay sent `N`); retry from a real browser step and send `Y` only
+	// after the iframe loaded. `three_ds_challenge_failed`: the buyer's challenge was rejected or
+	// not passed. Absent when the payment did not fail in 3-D Secure or the bank gave no
+	// evidence to tell the two apart. Treat an unknown value as absent.
+	FailureReason *ExecutePaymentResponseFailureReason `json:"failure_reason,omitempty"`
+
 	// LiabilityShifted True when 3DS liability shift was achieved.
 	LiabilityShifted *bool              `json:"liability_shifted,omitempty"`
 	NextAction       *PaymentNextAction `json:"next_action,omitempty"`
@@ -10429,13 +12967,25 @@ type ExecutePaymentResponse struct {
 	// `GET /payment-methods/available`, never a second code. The retired codes
 	// `applepay` and `googlepay` are refused. The set is open: Arc Pay also
 	// offers payment methods from provider catalogs (for example `pix` or
-	// `airtel_gh`), and new codes can appear without an API version change.
+	// `airtel_ghana`), and new codes can appear without an API version change.
 	// Clients must accept any code of this shape in responses and webhooks. Catalog
 	// methods such as `crypto` are open-set methods of this kind: their payer fields,
 	// limits and capabilities come from `GET /payment-methods/available`. Send
 	// only a method returned by `GET /payment-methods/available` for the
 	// same key environment; a well-formed code that is not enabled for the merchant
 	// is rejected when the payment, checkout session or payment link is created.
+	//
+	// Country brands. `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+	// `bank_transfer` name one product offered per country under its own codes (for
+	// example `mtn_momo_ghana`, listed in `GET /payment-methods/available` with that
+	// `brand`). You may send the brand with `payer_country` instead of the code: the
+	// payment runs on the route of that country, keeps the brand as its
+	// `payment_method` in responses and webhooks, and accepts the brand on execute.
+	// Without `payer_country`, or for a country your shop does not serve, the request
+	// is refused with `payment_not_routable` and `param: payer_country`. A checkout
+	// session or payment link takes a brand the same way and keeps it as sent: its
+	// responses name the brand, and so does its payment. If the country offers the
+	// brand under more than one code, the payment names the code the buyer paid with.
 	//
 	// `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
 	// `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
@@ -10450,7 +13000,7 @@ type ExecutePaymentResponse struct {
 	// `bank_card`, not separate methods: Arc Pay resolves the route from the payment
 	// (currency, `payer_country`) and discovery tells how the buyer completes it in
 	// `capabilities.interactions`. A `card_entry` interaction means the card is
-	// entered with a card-entry ticket, tokenized, and the token is sent as
+	// entered in Hosted Fields, tokenized, and the token is sent as
 	// `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
 	// the buyer pays on the provider's page and no token is sent.
 	//
@@ -10484,6 +13034,21 @@ type ExecutePaymentResponse struct {
 	WalletAction *WalletAction `json:"wallet_action,omitempty"`
 }
 
+// ExecutePaymentResponseAppliedCompletionIndicator Only on the response of `POST /payments/{id}/complete-3ds-method`: the completion indicator
+// Arc Pay actually sent to the bank. It differs from your `completion_indicator` when Arc Pay
+// downgraded `Y` to `N` because the issuer's Method notification did not arrive. Absent when
+// no indicator was sent by this call (for example a repeated call after the payment moved on).
+type ExecutePaymentResponseAppliedCompletionIndicator string
+
+// ExecutePaymentResponseFailureReason Optional machine-readable sub-reason of a failed 3-D Secure step, in addition to
+// `decline_code` (which stays `3ds_failed`; statuses and codes do not change).
+// `three_ds_method_not_completed`: the issuer declined and the 3DS Method step did not run
+// (no ACS notification, so Arc Pay sent `N`); retry from a real browser step and send `Y` only
+// after the iframe loaded. `three_ds_challenge_failed`: the buyer's challenge was rejected or
+// not passed. Absent when the payment did not fail in 3-D Secure or the bank gave no
+// evidence to tell the two apart. Treat an unknown value as absent.
+type ExecutePaymentResponseFailureReason string
+
 // ExecutePaymentResponseRouteInteraction How the payment was carried out on the route that was chosen, in the values of
 // `capabilities.interactions`. Absent when it was not recorded. Treat an unknown
 // value as absent.
@@ -10492,6 +13057,39 @@ type ExecutePaymentResponseRouteInteraction string
 // ExecutePaymentStatus Subset of `payment-status` that an execution step (execute, completion of
 // the 3-D Secure method, saved-card charge) can answer.
 type ExecutePaymentStatus string
+
+// ExtendSplitPaymentRequest defines model for extend-split-payment-request.
+type ExtendSplitPaymentRequest struct {
+	// ExpiresAt New deadline: in the future and later than the current one.
+	ExpiresAt string `json:"expires_at"`
+}
+
+// FiscalItemEcho One receipt line as you sent it when creating the resource.
+type FiscalItemEcho struct {
+	// ItemCode Item code some banks need for a receipt.
+	ItemCode *string `json:"item_code,omitempty"`
+
+	// Measure Fiscal unit-of-measure code for the line item.
+	Measure *string `json:"measure,omitempty"`
+
+	// Name Receipt line-item name.
+	Name *string `json:"name,omitempty"`
+
+	// PaymentMethod Fiscal receipt settlement-method code; this is not the top-level payment method such as bank_card.
+	PaymentMethod *string `json:"payment_method,omitempty"`
+
+	// PaymentObject Fiscal receipt payment-object code of the acquiring/fiscal integration.
+	PaymentObject *string `json:"payment_object,omitempty"`
+
+	// Quantity Decimal quantity encoded as a string; not a floating-point monetary amount.
+	Quantity *string `json:"quantity,omitempty"`
+
+	// UnitPrice Price per unit in integer minor units of the payment currency.
+	UnitPrice *int64 `json:"unit_price,omitempty"`
+
+	// VatRate VAT rate code as sent.
+	VatRate *string `json:"vat_rate,omitempty"`
+}
 
 // ForeignPosFeeBreakdown defines model for foreign-pos-fee-breakdown.
 type ForeignPosFeeBreakdown struct {
@@ -10584,7 +13182,13 @@ type ForeignPosRefund struct {
 
 	// Sale Sale whose customer-payable amount is being refunded.
 	Sale ForeignPosSale `json:"sale"`
+
+	// Status Status of this refund. `succeeded`: the money went back to the customer. `failed`: the bank refused the refund, no money moved and the sale is unchanged; another refund may be created with a new `Idempotency-Key`. `pending`: not yet confirmed as succeeded or failed (also while the bank answer is unknown); do not create another refund, read the sale again until its refunded amount or status changes. Absent only while the service is being updated.
+	Status *ForeignPosRefundStatus `json:"status,omitempty"`
 }
+
+// ForeignPosRefundStatus Status of this refund. `succeeded`: the money went back to the customer. `failed`: the bank refused the refund, no money moved and the sale is unchanged; another refund may be created with a new `Idempotency-Key`. `pending`: not yet confirmed as succeeded or failed (also while the bank answer is unknown); do not create another refund, read the sale again until its refunded amount or status changes. Absent only while the service is being updated.
+type ForeignPosRefundStatus string
 
 // ForeignPosSale defines model for foreign-pos-sale.
 type ForeignPosSale struct {
@@ -10662,8 +13266,8 @@ type ForeignPosSale struct {
 	// (authorized), `captured` (captured or settled), `partially_refunded` and
 	// `refunded` (refunds), `declined` (declined), `failed` (failed, or the QR
 	// expired: see `reason`), `timeout` (payment timeout, non-terminal),
-	// `needs_review` (the amounts did not reconcile, or a chargeback needs
-	// manual review: see `reason`; non-terminal), `voided` (voided).
+	// `needs_review` (the amounts did not reconcile, or a chargeback is open:
+	// see `reason`; non-terminal), `voided` (voided).
 	//
 	// The status set can only grow by a versioned API migration; the public
 	// enum is not extended in place. States that have no public status are
@@ -10693,8 +13297,8 @@ type ForeignPosSaleReason string
 // (authorized), `captured` (captured or settled), `partially_refunded` and
 // `refunded` (refunds), `declined` (declined), `failed` (failed, or the QR
 // expired: see `reason`), `timeout` (payment timeout, non-terminal),
-// `needs_review` (the amounts did not reconcile, or a chargeback needs
-// manual review: see `reason`; non-terminal), `voided` (voided).
+// `needs_review` (the amounts did not reconcile, or a chargeback is open:
+// see `reason`; non-terminal), `voided` (voided).
 //
 // The status set can only grow by a versioned API migration; the public
 // enum is not extended in place. States that have no public status are
@@ -10721,7 +13325,7 @@ type ForeignPosSaleItem struct {
 	// manual line priced only by `name` and `unit_price`.
 	Sku *string `json:"sku,omitempty"`
 
-	// UnitPrice Unit price in integer minor units and its currency (asset code); line total is derived from quantity.
+	// UnitPrice Unit price in integer minor units and its currency (asset code); line total is derived from quantity. Required on every line; on a catalog line Arc Pay replaces it with the catalog price.
 	UnitPrice ForeignPosMoney `json:"unit_price"`
 }
 
@@ -10825,6 +13429,9 @@ type Link struct {
 	// AutocompletionDate Bank-side auto-capture time for card two-stage payments.
 	AutocompletionDate *string `json:"autocompletion_date,omitempty"`
 
+	// BillingAddress Payer billing address you sent when creating the link, as stored. Absent when you sent none.
+	BillingAddress *PayerBillingAddress `json:"billing_address,omitempty"`
+
 	// BillingConfig Configured recurring billing schedule for this link.
 	BillingConfig *struct {
 		// IntervalCount Number of interval_type units between scheduled billing cycles.
@@ -10840,6 +13447,9 @@ type Link struct {
 		TrialPrice *int64 `json:"trial_price,omitempty"`
 	} `json:"billing_config,omitempty"`
 
+	// CallbackUrl Webhook endpoint used for payments created from this link.
+	CallbackUrl *string `json:"callback_url,omitempty"`
+
 	// CaptureMode Payment capture stage mode. `one_stage` authorizes and captures in one bank
 	// operation. `two_stage` authorizes funds first; capture or void happens later.
 	// Only card routes can run in two stages. A `two_stage` payment with a payment
@@ -10848,7 +13458,7 @@ type Link struct {
 	// later capture, is refused with `payment_not_routable` (cause
 	// `two_stage_not_supported`) before anything is charged. A direct payment with
 	// `sbp` is accepted and runs as one stage (a provider wallet such as
-	// `airtel_gh`, `opay_nigeria` or `mtn_momo` is refused, see above): the
+	// `airtel_ghana`, `opay_nigeria` or `mtn_momo` is refused, see above): the
 	// payment is returned with `capture_mode: one_stage`, so read the field of the
 	// response. `sberpay` is not downgraded: it keeps `two_stage` and is held only
 	// on a route whose `capabilities.two_stage` is `supported`; when no route of the
@@ -10864,7 +13474,7 @@ type Link struct {
 	// one stage. The session or link is refused with the same code and cause when
 	// every offered method (for a payment link with a fixed amount, only the methods
 	// that accept the amount) is a provider method that cannot hold funds, for
-	// example only `airtel_gh`, `opay_nigeria` or `mtn_momo`; in a session or link a
+	// example only `airtel_ghana`, `opay_nigeria` or `mtn_momo`; in a session or link a
 	// provider wallet does not make `two_stage` possible.
 	// `POST /payments/saved-card` takes the same field: the hold runs on the route that issued
 	// the saved card token. A hold that is neither captured nor voided within 72 hours of
@@ -10892,6 +13502,9 @@ type Link struct {
 	// CustomerName Customer display name supplied by the merchant.
 	CustomerName *string `json:"customer_name,omitempty"`
 
+	// CustomerPhone Payer phone you sent when creating the link, as stored. Absent when you sent none.
+	CustomerPhone *string `json:"customer_phone,omitempty"`
+
 	// Description Payment link description returned by Arc Pay.
 	Description *string `json:"description,omitempty"`
 
@@ -10904,8 +13517,14 @@ type Link struct {
 	// ExpiresAt Resource expiry timestamp in RFC 3339 format. Expiry of a link or token is separate from the result of a payment already submitted.
 	ExpiresAt *string `json:"expires_at,omitempty"`
 
+	// ExternalId Your order reference of this payment link.
+	ExternalId *string `json:"external_id,omitempty"`
+
 	// ExternalOrderId Merchant order reference associated with this payment link.
 	ExternalOrderId *string `json:"external_order_id,omitempty"`
+
+	// FiscalItems Receipt line items of this link; for an invoice link they define the amount.
+	FiscalItems *[]FiscalItemEcho `json:"fiscal_items,omitempty"`
 
 	// HppConfigId Payment form chosen at creation. Absent when the link uses the shop's main form.
 	HppConfigId *string `json:"hpp_config_id,omitempty"`
@@ -10965,6 +13584,25 @@ type Link struct {
 	// Example: GH
 	PayerCountry *string `json:"payer_country,omitempty"`
 
+	// PaymentMethodData The `payment_method_data` you sent when creating the resource, masked by Arc Pay before it leaves the
+	// platform. A key is returned as you sent it when it is a field name (starts with a letter or `_`, holds
+	// only ASCII letters, digits, `_`, `.` and `-`, at most 64 characters, fewer than 13 digits); any other key
+	// is returned as `invalid_field` (`invalid_field_2`, ... when repeated) with the value `****`.
+	// Every value is masked unless its key is one of these non-sensitive method selections: `bank`,
+	// `bank_code`, `bank_id`, `provider`, `wallet_provider`, `network`, `country`, `document_type`, and the
+	// value is a code (ASCII letters, digits, `_` and `-`, at most 64 characters, fewer than 13 digits). Any
+	// other value of these keys is masked like a value of any other key. A secret, code or card key (for
+	// example `code`, `otp`, `pin`, `password`, `token`, `cvv`, `card_number`) is replaced by `****`. A value
+	// with 13 or more digits is replaced by `****`, unless it is one card number and nothing else. Any other
+	// value (a document, phone, email, account or wallet identifier, name, ...) is replaced by `****` followed
+	// by its last four characters with spaces, hyphens, dots and slashes removed (`****3XYZ`), or by `****`
+	// alone when it has fewer than ten such characters. The unmasked value is never returned. Personal data:
+	// keep it out of logs. Absent when you sent none.
+	//
+	//
+	// Example: {"bank_code":"sber","code":"****","document":"****3XYZ"}
+	PaymentMethodData *MaskedPaymentMethodData `json:"payment_method_data,omitempty"`
+
 	// PaymentMethods Configured payment methods of this link, one entry per method.
 	PaymentMethods []struct {
 		// DisplayName Human-readable display label. Use the documented identifier fields for API requests rather than this label.
@@ -10980,13 +13618,25 @@ type Link struct {
 		// `GET /payment-methods/available`, never a second code. The retired codes
 		// `applepay` and `googlepay` are refused. The set is open: Arc Pay also
 		// offers payment methods from provider catalogs (for example `pix` or
-		// `airtel_gh`), and new codes can appear without an API version change.
+		// `airtel_ghana`), and new codes can appear without an API version change.
 		// Clients must accept any code of this shape in responses and webhooks. Catalog
 		// methods such as `crypto` are open-set methods of this kind: their payer fields,
 		// limits and capabilities come from `GET /payment-methods/available`. Send
 		// only a method returned by `GET /payment-methods/available` for the
 		// same key environment; a well-formed code that is not enabled for the merchant
 		// is rejected when the payment, checkout session or payment link is created.
+		//
+		// Country brands. `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+		// `bank_transfer` name one product offered per country under its own codes (for
+		// example `mtn_momo_ghana`, listed in `GET /payment-methods/available` with that
+		// `brand`). You may send the brand with `payer_country` instead of the code: the
+		// payment runs on the route of that country, keeps the brand as its
+		// `payment_method` in responses and webhooks, and accepts the brand on execute.
+		// Without `payer_country`, or for a country your shop does not serve, the request
+		// is refused with `payment_not_routable` and `param: payer_country`. A checkout
+		// session or payment link takes a brand the same way and keeps it as sent: its
+		// responses name the brand, and so does its payment. If the country offers the
+		// brand under more than one code, the payment names the code the buyer paid with.
 		//
 		// `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
 		// `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
@@ -11001,7 +13651,7 @@ type Link struct {
 		// `bank_card`, not separate methods: Arc Pay resolves the route from the payment
 		// (currency, `payer_country`) and discovery tells how the buyer completes it in
 		// `capabilities.interactions`. A `card_entry` interaction means the card is
-		// entered with a card-entry ticket, tokenized, and the token is sent as
+		// entered in Hosted Fields, tokenized, and the token is sent as
 		// `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
 		// the buyer pays on the provider's page and no token is sent.
 		//
@@ -11067,6 +13717,9 @@ type Link struct {
 	// UsesCount Recorded usage count for this link; use the payment resource to verify an individual charge.
 	UsesCount *int32 `json:"uses_count,omitempty"`
 
+	// Warnings Non-fatal notices of the create request, for example a `callback_url` host that could not be approved. Returned only by the create call.
+	Warnings *[]PaymentWarning `json:"warnings,omitempty"`
+
 	// WebhookUrl Webhook endpoint used for payments created from this link.
 	WebhookUrl *string `json:"webhook_url,omitempty"`
 }
@@ -11085,6 +13738,24 @@ type LinkStatus string
 
 // LinkTheme Colour theme chosen at creation. Absent when the form's setting applies.
 type LinkTheme string
+
+// MaskedPaymentMethodData The `payment_method_data` you sent when creating the resource, masked by Arc Pay before it leaves the
+// platform. A key is returned as you sent it when it is a field name (starts with a letter or `_`, holds
+// only ASCII letters, digits, `_`, `.` and `-`, at most 64 characters, fewer than 13 digits); any other key
+// is returned as `invalid_field` (`invalid_field_2`, ... when repeated) with the value `****`.
+// Every value is masked unless its key is one of these non-sensitive method selections: `bank`,
+// `bank_code`, `bank_id`, `provider`, `wallet_provider`, `network`, `country`, `document_type`, and the
+// value is a code (ASCII letters, digits, `_` and `-`, at most 64 characters, fewer than 13 digits). Any
+// other value of these keys is masked like a value of any other key. A secret, code or card key (for
+// example `code`, `otp`, `pin`, `password`, `token`, `cvv`, `card_number`) is replaced by `****`. A value
+// with 13 or more digits is replaced by `****`, unless it is one card number and nothing else. Any other
+// value (a document, phone, email, account or wallet identifier, name, ...) is replaced by `****` followed
+// by its last four characters with spaces, hyphens, dots and slashes removed (`****3XYZ`), or by `****`
+// alone when it has fewer than ten such characters. The unmasked value is never returned. Personal data:
+// keep it out of logs. Absent when you sent none.
+//
+// Example: {"bank_code":"sber","code":"****","document":"****3XYZ"}
+type MaskedPaymentMethodData map[string]string
 
 // MethodCapabilities What the routes behind a method can do, so a client can choose
 // the right request before sending it. Every field is optional and omitted
@@ -11113,15 +13784,13 @@ type LinkTheme string
 //     `refund_not_supported`, `partial_refund_not_supported` and
 //     `partial_capture_not_supported` for refunds and captures.
 //
-// Example: {"interactions":["card_entry","redirect"],"partial_capture":"none","partial_refund":"some","payer_fields":"some","refund":"all","required_payer_fields":["customer_name","customer_phone","billing.line1"],"return_url_policy":"optional","save_card":"some","three_ds":"embedded","two_stage":"some"}
+// Example: {"interactions":["card_entry","redirect"],"partial_capture":"none","partial_refund":"some","refund":"all","required_payer_fields":["customer_name","customer_phone","billing.line1"],"return_url_policy":"optional","save_card":"some","three_ds":"embedded","two_stage":"some"}
 type MethodCapabilities struct {
 	// AmountLimits Amount bounds the method enforces per currency, in minor units. Bounds set
 	// on the terminal win; a bound the terminal leaves unset is taken from the
-	// provider catalog. Omitted when no bound is set. Checkout sessions, links
+	// catalog entry rules or provider amount rules. Omitted when no bound is set. Checkout sessions, links
 	// and payments outside these bounds are refused with `payment_not_routable`
 	// (`amount_below_min`, `amount_above_max`, `amount_step`).
-	// The top-level `amount_limits` of the method can be empty while this list is not;
-	// read this one.
 	AmountLimits *[]struct {
 		AmountStep *int64 `json:"amount_step,omitempty"`
 		Currency   string `json:"currency"`
@@ -11132,7 +13801,7 @@ type MethodCapabilities struct {
 	// DefaultInteraction The interaction an execute without a card or wallet token and without
 	// `wallet_interaction.action` is completed with. Absent when the matching routes
 	// disagree, including `bank_card` served both by card entry and by a provider page.
-	// The values are those of `interaction`; treat an unknown value as absent.
+	// The values are those of `interactions`; treat an unknown value as absent.
 	DefaultInteraction *MethodCapabilitiesDefaultInteraction `json:"default_interaction,omitempty"`
 
 	// Interaction How the payer completes the payment: `card_entry` (card collected by
@@ -11147,14 +13816,17 @@ type MethodCapabilities struct {
 	Interaction *MethodCapabilitiesInteraction `json:"interaction,omitempty"`
 
 	// Interactions Every distinct interaction of the routes that match the discovery filters,
-	// also when there is only one route (then it has one element and equals
-	// `interaction`). `bank_card` can be served by card entry on one route and by
+	// also when there is only one route (then it has one element). `bank_card` can be served by card entry on one route and by
 	// a provider-hosted redirect on another. Narrow the discovery filters
 	// (`currency`, `payer_country`) to get the one the payment will use.
-	// For `bank_card` this list, not the `card_entry` block, says how the
+	// For `bank_card` this list says how the
 	// payment is executed: `card_entry` with `card_token_id` (Hosted Fields),
 	// `redirect` without a token (provider page).
-	// The values are those of `interaction`; treat an unknown value as absent.
+	// Values: `card_entry` (card collected by Hosted Fields or Elements), `redirect` (payer is sent
+	// to a page of the provider or bank), `payer_input` (payer data such as a phone number),
+	// `instructions` (transfer details shown to the payer), `qr_code`, `app_redirect` (deep link to
+	// the wallet or bank app), `wallet_token` (Apple Pay or Google Pay token). Treat an unknown
+	// value as absent.
 	//
 	// How an interaction maps to the execute and read answers (a guide; always
 	// branch on the fields actually returned, and treat an unknown value as an
@@ -11195,11 +13867,15 @@ type MethodCapabilities struct {
 	// Refund Refunds of a captured payment are available.
 	Refund *CapabilitySupport `json:"refund,omitempty"`
 
-	// RequiredPayerFields Buyer fields (by request field name, as in `card_entry.required_buyer_fields`)
-	// that at least one matching route requires. Read together with `payer_fields`.
+	// RequiredPayerFields Buyer fields (by request field name, for example `customer_phone`, or `billing.line1` for `line1` of the billing address)
+	// that at least one matching route requires. Send them: routes that do not need them ignore
+	// them, and a missing field on a route that needs it is refused with
+	// `payment_missing_buyer_field` before anything is reserved.
+	// `currency_coverage[].requirements`, when present, says per currency which fields are
+	// required or conditional.
 	RequiredPayerFields *[]string `json:"required_payer_fields,omitempty"`
 
-	// ReturnUrlPolicy Whether the payment needs return addresses (`return_url`, or `success_url` and `fail_url` for card methods). For a provider-page (`redirect`) method a missing address does not refuse the payment, but the buyer then ends on an Arc Pay page that links back nowhere. Omitted when unknown. Values may be added in the future; treat an unknown value as absent.
+	// ReturnUrlPolicy Whether the payment needs return addresses (`success_url` and `fail_url`). For a provider-page (`redirect`) method a missing address does not refuse the payment, but the buyer then ends on an Arc Pay page that links back nowhere. Omitted when unknown. Values may be added in the future; treat an unknown value as absent.
 	ReturnUrlPolicy *MethodCapabilitiesReturnUrlPolicy `json:"return_url_policy,omitempty"`
 
 	// SaveCard The card can be saved during the payment (`save_card`). Reflects the route's ability to set up or bind a card.
@@ -11221,14 +13897,14 @@ type MethodCapabilities struct {
 	// completes it on a full page. Omitted when unknown. Values may be added in the future; treat an unknown value as absent.
 	ThreeDs *MethodCapabilitiesThreeDs `json:"three_ds,omitempty"`
 
-	// TwoStage The payment can be authorized first and captured or voided later (`capture_mode` `two_stage`). A `two_stage` payment with a provider method, or on a card route that cannot hold funds, is refused with `payment_not_routable`, cause `two_stage_not_supported`; a direct `sbp` or `sberpay` payment is accepted and processed as `one_stage` whatever this field says, while a phone-approved provider wallet (for example `airtel_gh`, `opay_nigeria`, `mtn_momo`) is refused with `two_stage_not_supported` like any other provider method. A checkout session or payment link accepts `two_stage` with `sbp` (paid as `one_stage`, although `none` is published for it) and is refused the same way only when every method it can offer is a provider method with `none`.
+	// TwoStage The payment can be authorized first and captured or voided later (`capture_mode` `two_stage`). A `two_stage` payment with a provider method, or on a card route that cannot hold funds, is refused with `payment_not_routable`, cause `two_stage_not_supported`; a direct `sbp` or `sberpay` payment is accepted and processed as `one_stage` whatever this field says, while a phone-approved provider wallet (for example `airtel_ghana`, `opay_nigeria`, `mtn_momo`) is refused with `two_stage_not_supported` like any other provider method. A checkout session or payment link accepts `two_stage` with `sbp` (paid as `one_stage`, although `none` is published for it) and is refused the same way only when every method it can offer is a provider method with `none`.
 	TwoStage *CapabilitySupport `json:"two_stage,omitempty"`
 }
 
 // MethodCapabilitiesDefaultInteraction The interaction an execute without a card or wallet token and without
 // `wallet_interaction.action` is completed with. Absent when the matching routes
 // disagree, including `bank_card` served both by card entry and by a provider page.
-// The values are those of `interaction`; treat an unknown value as absent.
+// The values are those of `interactions`; treat an unknown value as absent.
 type MethodCapabilitiesDefaultInteraction string
 
 // MethodCapabilitiesInteraction How the payer completes the payment: `card_entry` (card collected by
@@ -11248,7 +13924,7 @@ type MethodCapabilitiesInteractions string
 // MethodCapabilitiesPresentations defines model for MethodCapabilities.Presentations.
 type MethodCapabilitiesPresentations string
 
-// MethodCapabilitiesReturnUrlPolicy Whether the payment needs return addresses (`return_url`, or `success_url` and `fail_url` for card methods). For a provider-page (`redirect`) method a missing address does not refuse the payment, but the buyer then ends on an Arc Pay page that links back nowhere. Omitted when unknown. Values may be added in the future; treat an unknown value as absent.
+// MethodCapabilitiesReturnUrlPolicy Whether the payment needs return addresses (`success_url` and `fail_url`). For a provider-page (`redirect`) method a missing address does not refuse the payment, but the buyer then ends on an Arc Pay page that links back nowhere. Omitted when unknown. Values may be added in the future; treat an unknown value as absent.
 type MethodCapabilitiesReturnUrlPolicy string
 
 // MethodCapabilitiesThreeDs For `card_entry` only: `embedded` when the 3-D Secure step is rendered
@@ -11398,6 +14074,9 @@ type Payment struct {
 	// Merchants do not need it to render SBP, wallet, or card next actions.
 	BankTerminalId *string `json:"bank_terminal_id,omitempty"`
 
+	// CallbackUrl `callback_url` sent when creating the payment. Absent when none was sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+	CallbackUrl *string `json:"callback_url,omitempty"`
+
 	// Cancellation The merchant cancellation of this payment; absent when none was requested.
 	// Returned by the cancel operation and by single-payment reads, not by
 	// payment lists.
@@ -11411,7 +14090,7 @@ type Payment struct {
 	// later capture, is refused with `payment_not_routable` (cause
 	// `two_stage_not_supported`) before anything is charged. A direct payment with
 	// `sbp` is accepted and runs as one stage (a provider wallet such as
-	// `airtel_gh`, `opay_nigeria` or `mtn_momo` is refused, see above): the
+	// `airtel_ghana`, `opay_nigeria` or `mtn_momo` is refused, see above): the
 	// payment is returned with `capture_mode: one_stage`, so read the field of the
 	// response. `sberpay` is not downgraded: it keeps `two_stage` and is held only
 	// on a route whose `capabilities.two_stage` is `supported`; when no route of the
@@ -11427,7 +14106,7 @@ type Payment struct {
 	// one stage. The session or link is refused with the same code and cause when
 	// every offered method (for a payment link with a fixed amount, only the methods
 	// that accept the amount) is a provider method that cannot hold funds, for
-	// example only `airtel_gh`, `opay_nigeria` or `mtn_momo`; in a session or link a
+	// example only `airtel_ghana`, `opay_nigeria` or `mtn_momo`; in a session or link a
 	// provider wallet does not make `two_stage` possible.
 	// `POST /payments/saved-card` takes the same field: the hold runs on the route that issued
 	// the saved card token. A hold that is neither captured nor voided within 72 hours of
@@ -11464,26 +14143,39 @@ type Payment struct {
 	// Currency ISO 4217 alphabetic code of the order currency, such as RUB or JPY (2-12 uppercase letters and digits, starting with a letter). The amount, fees, settlement and refunds are always in this currency; a non-ISO asset code such as USDT is refused. A crypto payment keeps the fiat order currency here and names the token in `payer_asset`. Use only a currency accepted by this operation and enabled for the merchant.
 	Currency string `json:"currency"`
 
+	// CustomerEmail `customer_email` sent when creating the payment. Absent when none was sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+	CustomerEmail *string `json:"customer_email,omitempty"`
+
 	// CustomerId Merchant's customer identifier sent when the payment was created; `null`
 	// when the payment has none.
 	CustomerId *string `json:"customer_id"`
 
+	// CustomerPhone Buyer phone as stored: the `customer_phone` sent when creating the payment (separators removed), or the
+	// phone the buyer gave on the hosted page. Absent when there is none. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+	CustomerPhone *string `json:"customer_phone,omitempty"`
+
 	// DeclineCode Canonical decline code when the payment is declined or failed.
 	// `merchant_canceled` marks an unpaid payment closed by your cancellation.
-	// `payment_expired` marks an SBP payment the bank closed on its own timer before the payment
-	// lifetime ran out, without giving a reason; nothing was charged and the buyer can pay again.
+	// `payment_expired` marks an SBP payment that was not paid: the bank closed it on its own
+	// timer without giving a reason, before or after the payment lifetime ran out; nothing was
+	// charged and the buyer can pay again.
+	// It also marks a UPI QR that was not paid before its `expires_at`.
+	// It also marks a card payment that was not completed on the provider's page before the page closed.
 	DeclineCode *string `json:"decline_code,omitempty"`
 
 	// Description Merchant note stored on the payment for reconciliation, support, and
-	// metadata. It is not the acquiring-bank payment text.
+	// metadata. It is not the acquiring-bank payment text. Absent when none was sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
 	Description *string `json:"description,omitempty"`
 
 	// ExpiresAt While the payment waits for the result of its execution (`pending`,
 	// `pending_3ds`), the time after which Arc Pay moves it to `timeout` if no
 	// final result has arrived. It stays on a payment that reached `timeout`
 	// this way. When the provider reports its own expiry for the page where the
-	// payer completes the payment, this is that moment (never earlier than 30
-	// minutes after the payment was created); do not assume a fixed duration. At
+	// payer completes the payment, this is that moment (never earlier than 5
+	// minutes after the payment was created). For a card payment the merchant's
+	// payment flow can set the lifetime of the bank order (at least 1 minute); the
+	// payment then expires with that order, counted from the moment it is sent to the
+	// bank. Do not assume a fixed duration. At
 	// that moment Arc Pay asks the provider for the result before moving the
 	// payment to `timeout`; it can stay `pending` for some time after
 	// `expires_at` while the provider cannot be reached. `timeout` is still
@@ -11495,13 +14187,37 @@ type Payment struct {
 	// ExternalId Merchant-assigned reference for correlation with the originating business operation; distinct from the Arc Pay resource identifier.
 	ExternalId *string `json:"external_id,omitempty"`
 
+	// FailUrl `fail_url` sent when creating the payment. Absent when none was sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+	FailUrl *string `json:"fail_url,omitempty"`
+
+	// FailureReason Optional machine-readable sub-reason of a failed 3-D Secure step, in addition to
+	// `decline_code` (which stays `3ds_failed`; statuses and codes do not change).
+	// `three_ds_method_not_completed`: the issuer declined and the 3DS Method step did not run
+	// (no ACS notification, so Arc Pay sent `N`); retry from a real browser step and send `Y` only
+	// after the iframe loaded. `three_ds_challenge_failed`: the buyer's challenge was rejected or
+	// not passed. Absent when the payment did not fail in 3-D Secure or the bank gave no
+	// evidence to tell the two apart. Treat an unknown value as absent.
+	FailureReason *PaymentFailureReason `json:"failure_reason,omitempty"`
+
+	// FiscalItems `fiscal_items` sent when creating the payment. Absent when none were sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+	FiscalItems *[]FiscalItemEcho `json:"fiscal_items,omitempty"`
+
 	// Id Arc Pay payment identifier. Treat it as opaque and use it in the corresponding resource endpoints.
 	Id string `json:"id"`
+
+	// IssuerBankName Name of the bank that issued the card: reported by the acquiring bank, otherwise taken from the BIN directory. It is shown as received and is not translated or normalized. Absent when the issuer is unknown or the payment is not a card payment.
+	//
+	// Example: Сбербанк
+	IssuerBankName *string `json:"issuer_bank_name,omitempty"`
 
 	// IssuerCountry Country of the card issuer as an ISO 3166-1 alpha-2 code (for example `DE`).
 	// Read-only and optional: absent when the issuer country is unknown or the
 	// payment is not a card payment.
 	IssuerCountry *string `json:"issuer_country,omitempty"`
+
+	// MerchantInn Seller INN of the receipt: the `merchant_inn` sent, or the INN stored for the merchant when
+	// `fiscal_items` were sent without one. Absent when there is none. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+	MerchantInn *string `json:"merchant_inn,omitempty"`
 
 	// Metadata Merchant-defined string key/value metadata for correlation. Do not include card data, credentials or other secrets. Keys starting with `arcpay_` are reserved: a payment made in a hosted checkout carries `arcpay_checkout_session_id` and `arcpay_checkout_attempt` (read-only), which link the payments of one checkout; webhooks publish them as `checkout_session_id` and `checkout_attempt`. A request that sets a reserved key is refused with `reserved_metadata_key` (HTTP 422). Responses also repeat every `arcpay_<name>` key as `platform_<name>` with the same value; a `platform_<name>` key you set yourself is left as you set it. `platform_` keys are not reserved.
 	Metadata *map[string]string `json:"metadata,omitempty"`
@@ -11543,13 +14259,25 @@ type Payment struct {
 	// `GET /payment-methods/available`, never a second code. The retired codes
 	// `applepay` and `googlepay` are refused. The set is open: Arc Pay also
 	// offers payment methods from provider catalogs (for example `pix` or
-	// `airtel_gh`), and new codes can appear without an API version change.
+	// `airtel_ghana`), and new codes can appear without an API version change.
 	// Clients must accept any code of this shape in responses and webhooks. Catalog
 	// methods such as `crypto` are open-set methods of this kind: their payer fields,
 	// limits and capabilities come from `GET /payment-methods/available`. Send
 	// only a method returned by `GET /payment-methods/available` for the
 	// same key environment; a well-formed code that is not enabled for the merchant
 	// is rejected when the payment, checkout session or payment link is created.
+	//
+	// Country brands. `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+	// `bank_transfer` name one product offered per country under its own codes (for
+	// example `mtn_momo_ghana`, listed in `GET /payment-methods/available` with that
+	// `brand`). You may send the brand with `payer_country` instead of the code: the
+	// payment runs on the route of that country, keeps the brand as its
+	// `payment_method` in responses and webhooks, and accepts the brand on execute.
+	// Without `payer_country`, or for a country your shop does not serve, the request
+	// is refused with `payment_not_routable` and `param: payer_country`. A checkout
+	// session or payment link takes a brand the same way and keeps it as sent: its
+	// responses name the brand, and so does its payment. If the country offers the
+	// brand under more than one code, the payment names the code the buyer paid with.
 	//
 	// `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
 	// `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
@@ -11564,7 +14292,7 @@ type Payment struct {
 	// `bank_card`, not separate methods: Arc Pay resolves the route from the payment
 	// (currency, `payer_country`) and discovery tells how the buyer completes it in
 	// `capabilities.interactions`. A `card_entry` interaction means the card is
-	// entered with a card-entry ticket, tokenized, and the token is sent as
+	// entered in Hosted Fields, tokenized, and the token is sent as
 	// `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
 	// the buyer pays on the provider's page and no token is sent.
 	//
@@ -11587,9 +14315,11 @@ type Payment struct {
 	// exposed through this object.
 	PreparationError *PaymentPreparationError `json:"preparation_error,omitempty"`
 
-	// RedirectUrl Provider-hosted or bank-hosted start URL. 3DS browser work is exposed
-	// only through `next_action.three_ds.submit`; do not use this field for
-	// 3DS Method or Challenge handling.
+	// RedirectUrl The provider or bank page to open while a redirect handoff is open: the same URL execute
+	// returned, also in `pending_action.redirect_url`. Returned by the reads of one payment (by id or
+	// idempotency key) while the payment is `pending`; absent in lists, after a final status or a
+	// requested cancellation, and for `sbp`. It carries a secret: do not log it. 3DS browser work is
+	// exposed only through `next_action.three_ds.submit`.
 	RedirectUrl *string `json:"redirect_url,omitempty"`
 
 	// RefundedAmount Cumulative refund principal recorded for this payment in minor units. Remaining captured principal is captured_amount minus refunded_amount, not amount minus refunded_amount. Check the refund resource or verified webhook for the refund outcome; this field does not establish bank settlement timing.
@@ -11604,6 +14334,27 @@ type Payment struct {
 	// (`save_card` on create). Clients must tolerate its absence.
 	SaveCard *bool `json:"save_card,omitempty"`
 
+	// SplitExecutionMode `split_execution_mode` sent when creating the payment (`auto`, `platform` or `bank_native`). Absent when none was sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+	SplitExecutionMode *string `json:"split_execution_mode,omitempty"`
+
+	// SplitPaymentId Split payment this payment is a share of: one order paid by several payers. Absent for an ordinary payment. The split payment itself captures, voids or returns it.
+	SplitPaymentId *string `json:"split_payment_id,omitempty"`
+
+	// SplitRules `split_rules` sent when creating the payment. Absent when none were sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+	SplitRules *[]struct {
+		// RecipientId Identifier of the configured distribution recipient; not a bank account number.
+		RecipientId string `json:"recipient_id"`
+
+		// Type Allocation rule as sent: `percent` (basis points), `fixed` (minor units) or `remainder`.
+		Type string `json:"type"`
+
+		// Value Basis points for percent, minor units for fixed, zero for remainder.
+		Value int64 `json:"value"`
+	} `json:"split_rules,omitempty"`
+
+	// SplitTemplateId `split_template_id` sent when creating the payment. Absent when none was sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+	SplitTemplateId *string `json:"split_template_id,omitempty"`
+
 	// Status Canonical Arc Pay payment status. Terminal statuses are only statuses that
 	// have no legal next state: `voided`, `expired`, `refunded`, `chargeback`,
 	// `declined`, and `failed`. `authorized`, `captured`, `settled`, and
@@ -11615,6 +14366,9 @@ type Payment struct {
 	// its outcome is unknown, reconcile with `GET /payments/{id}` and webhooks;
 	// a timeout does not authorize a new charge.
 	Status PaymentStatus `json:"status"`
+
+	// SuccessUrl The buyer's return URL after a successful payment page or 3-D Secure, as stored for the payment.
+	SuccessUrl *string `json:"success_url,omitempty"`
 
 	// UpdatedAt Most recent resource update timestamp in RFC 3339 format.
 	UpdatedAt string `json:"updated_at"`
@@ -11628,6 +14382,15 @@ type Payment struct {
 // PaymentCardType Card funding type. Read-only and optional: absent when the type is unknown
 // or the payment is not a card payment. Clients must tolerate its absence.
 type PaymentCardType string
+
+// PaymentFailureReason Optional machine-readable sub-reason of a failed 3-D Secure step, in addition to
+// `decline_code` (which stays `3ds_failed`; statuses and codes do not change).
+// `three_ds_method_not_completed`: the issuer declined and the 3DS Method step did not run
+// (no ACS notification, so Arc Pay sent `N`); retry from a real browser step and send `Y` only
+// after the iframe loaded. `three_ds_challenge_failed`: the buyer's challenge was rejected or
+// not passed. Absent when the payment did not fail in 3-D Secure or the bank gave no
+// evidence to tell the two apart. Treat an unknown value as absent.
+type PaymentFailureReason string
 
 // PaymentRouteInteraction How the payment was carried out on the route that was chosen, in the values of
 // `capabilities.interactions`. Absent when it was not recorded. Treat an unknown
@@ -11757,13 +14520,25 @@ type PaymentList struct {
 // `GET /payment-methods/available`, never a second code. The retired codes
 // `applepay` and `googlepay` are refused. The set is open: Arc Pay also
 // offers payment methods from provider catalogs (for example `pix` or
-// `airtel_gh`), and new codes can appear without an API version change.
+// `airtel_ghana`), and new codes can appear without an API version change.
 // Clients must accept any code of this shape in responses and webhooks. Catalog
 // methods such as `crypto` are open-set methods of this kind: their payer fields,
 // limits and capabilities come from `GET /payment-methods/available`. Send
 // only a method returned by `GET /payment-methods/available` for the
 // same key environment; a well-formed code that is not enabled for the merchant
 // is rejected when the payment, checkout session or payment link is created.
+//
+// Country brands. `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+// `bank_transfer` name one product offered per country under its own codes (for
+// example `mtn_momo_ghana`, listed in `GET /payment-methods/available` with that
+// `brand`). You may send the brand with `payer_country` instead of the code: the
+// payment runs on the route of that country, keeps the brand as its
+// `payment_method` in responses and webhooks, and accepts the brand on execute.
+// Without `payer_country`, or for a country your shop does not serve, the request
+// is refused with `payment_not_routable` and `param: payer_country`. A checkout
+// session or payment link takes a brand the same way and keeps it as sent: its
+// responses name the brand, and so does its payment. If the country offers the
+// brand under more than one code, the payment names the code the buyer paid with.
 //
 // `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
 // `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
@@ -11778,7 +14553,7 @@ type PaymentList struct {
 // `bank_card`, not separate methods: Arc Pay resolves the route from the payment
 // (currency, `payer_country`) and discovery tells how the buyer completes it in
 // `capabilities.interactions`. A `card_entry` interaction means the card is
-// entered with a card-entry ticket, tokenized, and the token is sent as
+// entered in Hosted Fields, tokenized, and the token is sent as
 // `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
 // the buyer pays on the provider's page and no token is sent.
 //
@@ -11876,13 +14651,25 @@ type PaymentMethodsSummaryMethod struct {
 	// `GET /payment-methods/available`, never a second code. The retired codes
 	// `applepay` and `googlepay` are refused. The set is open: Arc Pay also
 	// offers payment methods from provider catalogs (for example `pix` or
-	// `airtel_gh`), and new codes can appear without an API version change.
+	// `airtel_ghana`), and new codes can appear without an API version change.
 	// Clients must accept any code of this shape in responses and webhooks. Catalog
 	// methods such as `crypto` are open-set methods of this kind: their payer fields,
 	// limits and capabilities come from `GET /payment-methods/available`. Send
 	// only a method returned by `GET /payment-methods/available` for the
 	// same key environment; a well-formed code that is not enabled for the merchant
 	// is rejected when the payment, checkout session or payment link is created.
+	//
+	// Country brands. `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+	// `bank_transfer` name one product offered per country under its own codes (for
+	// example `mtn_momo_ghana`, listed in `GET /payment-methods/available` with that
+	// `brand`). You may send the brand with `payer_country` instead of the code: the
+	// payment runs on the route of that country, keeps the brand as its
+	// `payment_method` in responses and webhooks, and accepts the brand on execute.
+	// Without `payer_country`, or for a country your shop does not serve, the request
+	// is refused with `payment_not_routable` and `param: payer_country`. A checkout
+	// session or payment link takes a brand the same way and keeps it as sent: its
+	// responses name the brand, and so does its payment. If the country offers the
+	// brand under more than one code, the payment names the code the buyer paid with.
 	//
 	// `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
 	// `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
@@ -11897,7 +14684,7 @@ type PaymentMethodsSummaryMethod struct {
 	// `bank_card`, not separate methods: Arc Pay resolves the route from the payment
 	// (currency, `payer_country`) and discovery tells how the buyer completes it in
 	// `capabilities.interactions`. A `card_entry` interaction means the card is
-	// entered with a card-entry ticket, tokenized, and the token is sent as
+	// entered in Hosted Fields, tokenized, and the token is sent as
 	// `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
 	// the buyer pays on the provider's page and no token is sent.
 	//
@@ -11946,7 +14733,7 @@ type PaymentNextActionSubmit struct {
 	// Method HTTP method for the browser form submission.
 	Method PaymentNextActionSubmitMethod `json:"method"`
 
-	// Target Use hidden_iframe for 3DS Method and browser for visible ACS challenge.
+	// Target Use hidden_iframe for 3DS Method (submit it in the payer's real browser; the issuer script in the iframe notifies Arc Pay) and browser for visible ACS challenge.
 	Target PaymentNextActionSubmitTarget `json:"target"`
 
 	// Url Bank/ACS action URL supplied by Arc Pay. Submit the returned form fields to this URL in the specified browser target.
@@ -11956,21 +14743,29 @@ type PaymentNextActionSubmit struct {
 // PaymentNextActionSubmitMethod HTTP method for the browser form submission.
 type PaymentNextActionSubmitMethod string
 
-// PaymentNextActionSubmitTarget Use hidden_iframe for 3DS Method and browser for visible ACS challenge.
+// PaymentNextActionSubmitTarget Use hidden_iframe for 3DS Method (submit it in the payer's real browser; the issuer script in the iframe notifies Arc Pay) and browser for visible ACS challenge.
 type PaymentNextActionSubmitTarget string
 
 // PaymentNextActionThreeDs 3-D Secure action payload.
 type PaymentNextActionThreeDs struct {
-	// CompletionEndpoint Arc Pay endpoint your backend calls after the method step completes.
+	// CompletionEndpoint Arc Pay endpoint your backend calls after the method step completes. Returned by execute
+	// and by `GET /payments/{id}` while the method step is pending.
+	//
 	//
 	// Example: /v1/payments/019e.../complete-3ds-method
 	CompletionEndpoint *string `json:"completion_endpoint,omitempty"`
+
+	// MethodTimeoutMs Method step only. Recommended time in milliseconds to wait for the hidden iframe
+	// to finish before you call `completion_endpoint` with `N` (the bank documents 10 s for
+	// Sber). It comes from the bank adapter, so it differs by bank. Absent when the bank
+	// gave no recommendation; then use about 10 seconds.
+	MethodTimeoutMs *int32 `json:"method_timeout_ms,omitempty"`
 
 	// Phase Device-fingerprinting method step or visible ACS challenge.
 	Phase  PaymentNextActionThreeDsPhase `json:"phase"`
 	Submit PaymentNextActionSubmit       `json:"submit"`
 
-	// ThreeDsServerTransId 3DS Server Transaction ID; send it to /complete-3ds-method only after a method step.
+	// ThreeDsServerTransId 3DS Server Transaction ID; send it to /complete-3ds-method only after a method step (`next_action.type` `three_ds_method`). Run the method step in the payer's real browser first; a server-side call cannot replace it.
 	ThreeDsServerTransId *string `json:"three_ds_server_trans_id,omitempty"`
 
 	// Version Protocol family for the next 3-D Secure browser action.
@@ -12245,7 +15040,7 @@ type PaymentReferenceInstructions struct {
 // `payer_country` and which buyer fields to send. It is computed from the
 // routing configuration of the shop, counting only the routing branches that can
 // match the currency, so it is more precise than `supported_countries`,
-// `capabilities.required_payer_fields` and `card_entry.required_buyer_fields`,
+// `capabilities.required_payer_fields`,
 // which combine every route behind the method. Do not derive requirements from
 // those when this object is present.
 //
@@ -12270,6 +15065,15 @@ type PaymentReferenceInstructions struct {
 //
 // Example: {"interactions":["card_entry"],"payer_country":"conditional","payer_fields":[{"field":"customer_email","state":"conditional"},{"field":"customer_name","state":"conditional"}]}
 type PaymentRequirements struct {
+	// FieldSets Alternative sets of buyer fields, present for a method whose ways of paying
+	// ask for different data (`upi`). Each set lists request fields, as in
+	// `payer_fields`; a payment that sends every field of any one set can be
+	// routed, so there is no need to send all of `payer_fields`. The sets count
+	// when `execute` names no `wallet_interaction.action` and the payment was
+	// created with the method itself. Omitted when there are no alternatives:
+	// read `payer_fields` then.
+	FieldSets *[][]string `json:"field_sets,omitempty"`
+
 	// Interactions How the payer can complete the first attempt of a payment in this currency
 	// (values as in `capabilities.interactions`), limited by the `payer_country`
 	// filter like `payer_fields`. Omitted when none is known. Treat an unknown
@@ -12291,8 +15095,7 @@ type PaymentRequirements struct {
 	// this value is.
 	PayerCountry *PaymentRequirementsPayerCountry `json:"payer_country,omitempty"`
 
-	// PayerFields The buyer fields some route needs, in the order of
-	// `card_entry.required_buyer_fields`. A field that is not listed is not
+	// PayerFields The buyer fields some route needs. A field that is not listed is not
 	// needed; an empty array means no buyer field is needed. With a
 	// `payer_country` filter only the routes serving that country count.
 	PayerFields []struct {
@@ -12350,10 +15153,14 @@ type PaymentStatus string
 // PaymentWarning defines model for payment-warning.
 type PaymentWarning struct {
 	// Code `callback_url_not_approved`: the host of `callback_url` is not approved for
-	// your account, so webhooks for this payment will not be delivered until the
-	// host is added as an allowed origin or set as the account callback URL in
-	// the merchant portal. Arc Pay stops those deliveries and keeps them so they
-	// can be resent after approval.
+	// your account, so its webhooks will not be delivered. The payment or link
+	// itself is created. `POST /payments` and `POST /links` approve the host by themselves;
+	// the warning means that it could not: the host is an IP address, the account
+	// already has 200 approved webhook hosts, or the approval did not finish in
+	// time. Add the host in the merchant portal as an allowed origin or as a
+	// webhook domain for all shops, then retry the stopped deliveries (failure
+	// code `destination_not_approved`) from the delivery log. The check is best
+	// effort: the warning can be missing for a host that is not approved.
 	Code PaymentWarningCode `json:"code"`
 
 	// Field Request field the warning refers to, for example `callback_url`.
@@ -12364,10 +15171,14 @@ type PaymentWarning struct {
 }
 
 // PaymentWarningCode `callback_url_not_approved`: the host of `callback_url` is not approved for
-// your account, so webhooks for this payment will not be delivered until the
-// host is added as an allowed origin or set as the account callback URL in
-// the merchant portal. Arc Pay stops those deliveries and keeps them so they
-// can be resent after approval.
+// your account, so its webhooks will not be delivered. The payment or link
+// itself is created. `POST /payments` and `POST /links` approve the host by themselves;
+// the warning means that it could not: the host is an IP address, the account
+// already has 200 approved webhook hosts, or the approval did not finish in
+// time. Add the host in the merchant portal as an allowed origin or as a
+// webhook domain for all shops, then retry the stopped deliveries (failure
+// code `destination_not_approved`) from the delivery log. The check is best
+// effort: the warning can be missing for a host that is not approved.
 type PaymentWarningCode string
 
 // PendingUpdate Change of the price and/or the payment instrument that waits for the next period, accepted with `POST
@@ -12427,6 +15238,12 @@ type Refund struct {
 // RefundStatus Refund operation status. Pending means the refund has not yet been confirmed as succeeded or failed.
 type RefundStatus string
 
+// RemindSplitPaymentRequest defines model for remind-split-payment-request.
+type RemindSplitPaymentRequest struct {
+	// ShareIds Shares to remind. Omit it to remind every unpaid share that has a contact.
+	ShareIds *[]string `json:"share_ids,omitempty"`
+}
+
 // SavedCard defines model for saved-card.
 type SavedCard struct {
 	// BankCode Acquiring adapter that owns the saved bank binding.
@@ -12453,6 +15270,11 @@ type SavedCard struct {
 	// IsActive True while the card can be used for card-on-file payments. False after deletion, after the bank deactivated the binding, or after it was replaced; an inactive card stays listed for reference and a charge with it is refused.
 	IsActive bool `json:"is_active"`
 
+	// IssuerBankName Name of the bank that issued the card, as the acquiring bank or the BIN directory reported it. It is shown as received and is not translated or normalized. Absent when the issuer is unknown.
+	//
+	// Example: Сбербанк
+	IssuerBankName *string `json:"issuer_bank_name,omitempty"`
+
 	// LastUsedAt Last successful use time when available.
 	LastUsedAt *string `json:"last_used_at,omitempty"`
 }
@@ -12462,6 +15284,408 @@ type SavedCardList struct {
 	// Cards Saved-card credentials for the requested customer in the authenticated merchant scope.
 	Cards []SavedCard `json:"cards"`
 }
+
+// SplitPayment One order paid by several payers. All amounts are integer minor units of `currency`.
+//
+// **`organizer_url` and the `url` of every share are secrets**: they give access without a login. Send each one
+// only to its owner; never publish them and never write them to logs. Only the top-level `url` may be shared
+// with everybody. They are returned only by create and `/extend`, which need `links.write`: a repeat of the create
+// request with the same `Idempotency-Key` returns them again.
+type SplitPayment struct {
+	// Amount Order total in minor units of `currency`.
+	Amount int64 `json:"amount"`
+
+	// AttentionReason Why the split payment needs a look by you or Arc Pay support; absent when nothing is wrong. Tolerate values you do not know.
+	AttentionReason *string `json:"attention_reason,omitempty"`
+
+	// CapturedAmount Captured from payers, before later refunds. In minor units of `currency`.
+	CapturedAmount int64 `json:"captured_amount"`
+
+	// CreatedAt Creation time.
+	CreatedAt string `json:"created_at"`
+
+	// Currency Asset code of every amount of the split payment: an ISO 4217 currency such as RUB, or a registered non-ISO asset code (2-12 uppercase letters and digits, starting with a letter).
+	Currency string `json:"currency"`
+
+	// Description What the order is for, shown to payers.
+	Description *string `json:"description,omitempty"`
+
+	// Environment Environment of the API key that created it.
+	Environment SplitPaymentEnvironment `json:"environment"`
+
+	// ExpiresAt Current deadline; absent when the collection has none.
+	ExpiresAt *string `json:"expires_at,omitempty"`
+
+	// ExtensionsUsed Automatic extensions already used.
+	ExtensionsUsed int32 `json:"extensions_used"`
+
+	// ExternalId Your order reference, when one was set.
+	ExternalId *string `json:"external_id,omitempty"`
+
+	// ExternalOrderId Merchant order reference.
+	ExternalOrderId *string `json:"external_order_id,omitempty"`
+
+	// HeldAmount Authorized and not captured yet; it can still be released. In minor units of `currency`.
+	HeldAmount int64 `json:"held_amount"`
+
+	// Id Split payment identifier; `split_payment_id` in webhooks.
+	Id string `json:"id"`
+
+	// Items Receipt lines of the `items` mode. Absent in lists and for other modes.
+	Items *[]SplitPaymentItem `json:"items,omitempty"`
+
+	// Locale Language of the pages and messages; absent when they follow the payer's browser.
+	Locale *string `json:"locale,omitempty"`
+
+	// Metadata Merchant metadata of the split payment.
+	Metadata *map[string]string `json:"metadata,omitempty"`
+
+	// Organizer A person to invite, remind and notify. Every field is optional; without an email (or a phone where SMS is
+	// available) nothing is sent. Personal data: other payers never see the email or the phone.
+	Organizer *SplitPaymentContact `json:"organizer,omitempty"`
+
+	// OrganizerUrl Page of the organizer. **Secret:** whoever has it sees who paid and can send reminders. Send it only to
+	// the organizer, do not publish or log it.
+	OrganizerUrl *string `json:"organizer_url,omitempty"`
+
+	// PaidAt When the whole amount was captured.
+	PaidAt *string `json:"paid_at,omitempty"`
+
+	// PaidShareCount Shares that are held or paid. Absent in lists.
+	PaidShareCount *int32 `json:"paid_share_count,omitempty"`
+
+	// RedirectUrl Page a payer can return to after the total is collected.
+	RedirectUrl *string `json:"redirect_url,omitempty"`
+
+	// RefundedAmount Refunded to payers or lost in chargebacks. In minor units of `currency`.
+	RefundedAmount int64 `json:"refunded_amount"`
+
+	// RemainingAmount Still payable: `amount` minus captured, held and reserved. In minor units of `currency`.
+	RemainingAmount int64 `json:"remaining_amount"`
+
+	// ReservedAmount Reserved by payments in progress or with an unknown outcome. In minor units of `currency`.
+	ReservedAmount int64 `json:"reserved_amount"`
+
+	// ShareCount Shares that are not closed. Absent in lists.
+	ShareCount *int32 `json:"share_count,omitempty"`
+
+	// ShareMode How the total is divided.
+	ShareMode SplitPaymentShareMode `json:"share_mode"`
+
+	// Shares Shares. In `open` and `items` modes a share appears when somebody pays. Absent in lists.
+	Shares *[]SplitPaymentShare `json:"shares,omitempty"`
+
+	// Status State of the whole collection. **Fulfil the order only when it is `paid`.** Tolerate values you do not know.
+	//
+	// - `open`: nothing is held or charged yet.
+	// - `partially_paid`: part of the amount is held or charged.
+	// - `completing`: the amount is covered, held shares are being captured. Not paid yet: a capture can fail,
+	//   and the share then opens again.
+	// - `paid`: the whole amount is captured. Later refunds and chargebacks do not change this status; they grow
+	//   `refunded_amount`.
+	// - `awaiting_decision`: the deadline passed with `on_incomplete` `manual`; decide with `/decision`,
+	//   `/extend` or `/cancel`.
+	// - `reversing`: collected money is being returned to the payers.
+	// - `expired`: ended without the full amount, everything collected was returned.
+	// - `canceled`: ended by a cancellation, everything collected was returned.
+	// - `closed_partial`: ended with part of the amount, which you keep.
+	Status string `json:"status"`
+
+	// Terms Rules of the collection. They are fixed when the split payment is created. Every field you omit, or the whole
+	// object, takes the value from the split payment settings of your shop (Dashboard). The defaults given here are the
+	// settings of a shop that has not changed them.
+	Terms SplitPaymentTerms `json:"terms"`
+
+	// UpdatedAt Time of the last change.
+	UpdatedAt string `json:"updated_at"`
+
+	// Url Shared page of the split payment: progress, remaining amount and payment. Safe to send to every payer or show as a QR code.
+	Url string `json:"url"`
+}
+
+// SplitPaymentEnvironment Environment of the API key that created it.
+type SplitPaymentEnvironment string
+
+// SplitPaymentShareMode How the total is divided.
+type SplitPaymentShareMode string
+
+// SplitPaymentContact A person to invite, remind and notify. Every field is optional; without an email (or a phone where SMS is
+// available) nothing is sent. Personal data: other payers never see the email or the phone.
+type SplitPaymentContact struct {
+	// Email Email address for invitations and reminders.
+	Email *string `json:"email,omitempty"`
+
+	// Name Display name. Other payers see it only when `terms.show_participant_names` is `true`.
+	Name *string `json:"name,omitempty"`
+
+	// Phone Phone number in E.164 form.
+	//
+	// Example: +79991234567
+	Phone *string `json:"phone,omitempty"`
+}
+
+// SplitPaymentEventData State of the split payment right after the change. It carries no contacts and no page addresses; read
+// `GET /split-payments/{id}` for them.
+type SplitPaymentEventData struct {
+	// Amount Order total in minor units of `currency`.
+	Amount int64 `json:"amount"`
+
+	// AttentionReason Why the split payment needs a look by you or Arc Pay support; absent when nothing is wrong. Tolerate values you do not know.
+	AttentionReason *string `json:"attention_reason,omitempty"`
+
+	// CapturedAmount Captured from payers, before later refunds. In minor units of `currency`.
+	CapturedAmount int64 `json:"captured_amount"`
+
+	// Currency Asset code of every amount of the event.
+	Currency string `json:"currency"`
+
+	// ExpiresAt Current deadline; absent when the collection has none.
+	ExpiresAt *string `json:"expires_at,omitempty"`
+
+	// ExternalId Your order reference, when one was set.
+	ExternalId *string `json:"external_id,omitempty"`
+
+	// ExternalOrderId Merchant order reference, when one was set.
+	ExternalOrderId *string `json:"external_order_id,omitempty"`
+
+	// HeldAmount Authorized and not captured yet; it can still be released. In minor units of `currency`.
+	HeldAmount int64 `json:"held_amount"`
+
+	// Metadata Merchant metadata of the split payment.
+	Metadata *map[string]string `json:"metadata,omitempty"`
+
+	// OccurredAt When the change happened, in RFC 3339 format.
+	OccurredAt string `json:"occurred_at"`
+
+	// OrganizationId Merchant organization/shop that owns the split payment.
+	OrganizationId *string `json:"organization_id,omitempty"`
+
+	// PaymentAmount Amount of that payment, or of the refund for `split_payment.refunded`, in minor units.
+	PaymentAmount *int64 `json:"payment_amount,omitempty"`
+
+	// PaymentId Payment the event is about, when there is one.
+	PaymentId *string `json:"payment_id,omitempty"`
+
+	// RefundedAmount Refunded to payers or lost in chargebacks. In minor units of `currency`.
+	RefundedAmount int64 `json:"refunded_amount"`
+
+	// RemainingAmount Still payable: `amount` minus captured, held and reserved. In minor units of `currency`.
+	RemainingAmount int64 `json:"remaining_amount"`
+
+	// ReservedAmount Reserved by payments in progress or with an unknown outcome. In minor units of `currency`.
+	ReservedAmount int64 `json:"reserved_amount"`
+
+	// ShareId Share the event is about; absent for events of the whole collection.
+	ShareId *string `json:"share_id,omitempty"`
+
+	// SplitPaymentId Split payment identifier.
+	SplitPaymentId string `json:"split_payment_id"`
+
+	// Status State of the whole collection. **Fulfil the order only when it is `paid`.** Tolerate values you do not know.
+	//
+	// - `open`: nothing is held or charged yet.
+	// - `partially_paid`: part of the amount is held or charged.
+	// - `completing`: the amount is covered, held shares are being captured. Not paid yet: a capture can fail,
+	//   and the share then opens again.
+	// - `paid`: the whole amount is captured. Later refunds and chargebacks do not change this status; they grow
+	//   `refunded_amount`.
+	// - `awaiting_decision`: the deadline passed with `on_incomplete` `manual`; decide with `/decision`,
+	//   `/extend` or `/cancel`.
+	// - `reversing`: collected money is being returned to the payers.
+	// - `expired`: ended without the full amount, everything collected was returned.
+	// - `canceled`: ended by a cancellation, everything collected was returned.
+	// - `closed_partial`: ended with part of the amount, which you keep.
+	Status string `json:"status"`
+
+	// Version State version of the split payment after this change. Apply an event only if its `version` is greater than the one you stored; events of one change carry the same version.
+	Version int64 `json:"version"`
+}
+
+// SplitPaymentItem One receipt line of a split payment.
+type SplitPaymentItem struct {
+	// Amount Total of the line (not the unit price) in minor units of the split payment currency.
+	Amount int64 `json:"amount"`
+
+	// Id Line identifier.
+	Id string `json:"id"`
+
+	// Name Name of the line, shown to payers and printed on the receipt.
+	Name string `json:"name"`
+
+	// Quantity Decimal quantity as a string, greater than 0, at most 3 decimal places.
+	//
+	// Example: 1.5
+	Quantity string `json:"quantity"`
+
+	// ShareId Share that took the line; absent while the line is free.
+	ShareId *string `json:"share_id,omitempty"`
+
+	// VatRate VAT rate in percent, for example 10 or 20. Absent means 0.
+	VatRate *int32 `json:"vat_rate,omitempty"`
+}
+
+// SplitPaymentItemInput One receipt line of a split payment with `share_mode` `items`.
+type SplitPaymentItemInput struct {
+	// Amount Total of the line (not the unit price) in minor units of the split payment currency.
+	Amount int64 `json:"amount"`
+
+	// Name Name of the line, shown to payers and printed on the receipt.
+	Name string `json:"name"`
+
+	// Quantity Decimal quantity as a string, greater than 0, at most 3 decimal places.
+	//
+	// Example: 1.5
+	Quantity string `json:"quantity"`
+
+	// VatRate VAT rate in percent, for example 10 or 20. Absent means 0.
+	VatRate *int32 `json:"vat_rate,omitempty"`
+}
+
+// SplitPaymentList defines model for split-payment-list.
+type SplitPaymentList struct {
+	// NextCursor Opaque cursor of the next page; absent on the last page. Pass it unchanged (URL-encoded) with the same filters.
+	NextCursor *string `json:"next_cursor,omitempty"`
+
+	// SplitPayments Split payments of this page, newest first, without `shares`, `items` and the share counts.
+	SplitPayments []SplitPayment `json:"split_payments"`
+}
+
+// SplitPaymentReminderResult defines model for split-payment-reminder-result.
+type SplitPaymentReminderResult struct {
+	// Queued Messages accepted for sending. This is not a delivery confirmation.
+	Queued int32 `json:"queued"`
+
+	// Skipped Shares that got no message: paid or being paid, without a contact on the chosen channels, or reminded less than an hour ago.
+	Skipped int32 `json:"skipped"`
+}
+
+// SplitPaymentShare One share of a split payment.
+type SplitPaymentShare struct {
+	// Amount Amount of the share in minor units of the split payment currency.
+	Amount int64 `json:"amount"`
+
+	// Id Share identifier.
+	Id string `json:"id"`
+
+	// LastRemindedAt When a reminder was last requested.
+	LastRemindedAt *string `json:"last_reminded_at,omitempty"`
+
+	// PaidAt When the share was captured.
+	PaidAt *string `json:"paid_at,omitempty"`
+
+	// Participant A person to invite, remind and notify. Every field is optional; without an email (or a phone where SMS is
+	// available) nothing is sent. Personal data: other payers never see the email or the phone.
+	Participant *SplitPaymentContact `json:"participant,omitempty"`
+
+	// Payments Payments made for the share, oldest first, unsuccessful ones included.
+	Payments []SplitPaymentSharePayment `json:"payments"`
+
+	// Position Position in the split payment, from 1.
+	Position int32 `json:"position"`
+
+	// Status State of the share. `available`: can be paid. `reserved`: a payment is in progress or its outcome is
+	// unknown. `held`: authorized, not captured. `paid`: captured. `releasing`: its hold is being released or
+	// its payment refunded. `released`: closed without money. `refunded`: captured and then refunded in full.
+	// `underpaid`: charged less than the share at a bank that cannot refund; not paid and not payable again.
+	// Tolerate values you do not know.
+	Status string `json:"status"`
+
+	// Url Personal page of the participant. **Secret:** whoever has it acts as this participant. Send it only to that
+	// person, do not publish or log it. Absent for a share that was created by a payer.
+	Url *string `json:"url,omitempty"`
+}
+
+// SplitPaymentShareInput One share of a new split payment.
+type SplitPaymentShareInput struct {
+	// Amount Amount of the share in minor units. Required for `custom`; must be absent for `equal`, where Arc Pay calculates it.
+	Amount *int64 `json:"amount,omitempty"`
+
+	// Participant A person to invite, remind and notify. Every field is optional; without an email (or a phone where SMS is
+	// available) nothing is sent. Personal data: other payers never see the email or the phone.
+	Participant *SplitPaymentContact `json:"participant,omitempty"`
+}
+
+// SplitPaymentSharePayment A payment made for a share. Read it with `GET /payments/{id}`.
+type SplitPaymentSharePayment struct {
+	// Amount Amount of the payment in minor units. One payment can cover several shares.
+	Amount int64 `json:"amount"`
+
+	// CapturedAmount Charged amount in minor units; present when underpaid.
+	CapturedAmount *int64 `json:"captured_amount,omitempty"`
+
+	// CreatedAt When the payment was linked to the share.
+	CreatedAt string `json:"created_at"`
+
+	// Overpayment True when this payment charged a share another payment had already taken. It counts in no total: return the money to the payer.
+	Overpayment *bool `json:"overpayment,omitempty"`
+
+	// PaymentId Payment identifier.
+	PaymentId string `json:"payment_id"`
+
+	// RefundedAmount Refunded part of the payment in minor units.
+	RefundedAmount int64 `json:"refunded_amount"`
+
+	// Status Payment status as last seen by the split payment, a value of `PaymentStatus`. `GET /payments/{id}` returns the current one.
+	Status string `json:"status"`
+
+	// Underpaid True when this payment charged less than its amount and cannot be refunded: the share is not paid, you hold captured_amount.
+	Underpaid *bool `json:"underpaid,omitempty"`
+}
+
+// SplitPaymentTerms Rules of the collection. They are fixed when the split payment is created. Every field you omit, or the whole
+// object, takes the value from the split payment settings of your shop (Dashboard). The defaults given here are the
+// settings of a shop that has not changed them.
+type SplitPaymentTerms struct {
+	// AllowPayRemaining Whether a payer may pay the whole remaining amount at once.
+	AllowPayRemaining *bool `json:"allow_pay_remaining,omitempty"`
+
+	// AutoExtensions How many times the deadline moves by itself before `on_incomplete` applies. Default 1; send 0 for a fixed deadline.
+	AutoExtensions *int32 `json:"auto_extensions,omitempty"`
+
+	// Collection When a payer's money is taken. `auto` (default): the share is held where the payment route supports it and
+	// captured when the whole amount is covered; otherwise it is charged at once. A hold is captured after about
+	// 48 hours even if the collection still runs, because a hold cannot be kept longer. `immediate`: every share
+	// is charged at once.
+	Collection *SplitPaymentTermsCollection `json:"collection,omitempty"`
+
+	// ExtensionSeconds Length of one automatic extension in seconds, counted from the moment the deadline passes. Default 86400 (24 hours).
+	ExtensionSeconds *int64 `json:"extension_seconds,omitempty"`
+
+	// MinShareAmount Smallest amount of one payment in minor units of the split payment currency. `0` or absent applies only the
+	// minimum of the payment method.
+	MinShareAmount *int64 `json:"min_share_amount,omitempty"`
+
+	// OnIncomplete What happens when the last deadline passes and the amount is not collected. `refund` (default): holds are
+	// released, charged shares are refunded, the status becomes `expired`. `keep`: you keep what was collected,
+	// the status becomes `closed_partial` (`expired` when nothing was collected). `manual`: the status becomes
+	// `awaiting_decision` until you call `/decision`, `/extend` or `/cancel`.
+	OnIncomplete *SplitPaymentTermsOnIncomplete `json:"on_incomplete,omitempty"`
+
+	// ReminderChannels Channels of invitations, reminders and other messages to participants and the organizer. Default `[email]`.
+	// Send `[]` and Arc Pay sends nothing: you deliver the links yourself. `sms` works only where SMS sending is enabled.
+	ReminderChannels *[]SplitPaymentTermsReminderChannels `json:"reminder_channels,omitempty"`
+
+	// RemindersBeforeSeconds Moments of the automatic reminders, in seconds before the deadline, for example `[10800]` for 3 hours. Default `[86400, 10800]`; send `[]` for none.
+	RemindersBeforeSeconds *[]int64 `json:"reminders_before_seconds,omitempty"`
+
+	// ShowParticipantNames Whether payers see each other's display names. Emails and phones are never shown.
+	ShowParticipantNames *bool `json:"show_participant_names,omitempty"`
+}
+
+// SplitPaymentTermsCollection When a payer's money is taken. `auto` (default): the share is held where the payment route supports it and
+// captured when the whole amount is covered; otherwise it is charged at once. A hold is captured after about
+// 48 hours even if the collection still runs, because a hold cannot be kept longer. `immediate`: every share
+// is charged at once.
+type SplitPaymentTermsCollection string
+
+// SplitPaymentTermsOnIncomplete What happens when the last deadline passes and the amount is not collected. `refund` (default): holds are
+// released, charged shares are refunded, the status becomes `expired`. `keep`: you keep what was collected,
+// the status becomes `closed_partial` (`expired` when nothing was collected). `manual`: the status becomes
+// `awaiting_decision` until you call `/decision`, `/extend` or `/cancel`.
+type SplitPaymentTermsOnIncomplete string
+
+// SplitPaymentTermsReminderChannels defines model for SplitPaymentTerms.ReminderChannels.
+type SplitPaymentTermsReminderChannels string
 
 // Subscription defines model for subscription.
 type Subscription struct {
@@ -12516,14 +15740,44 @@ type Subscription struct {
 	// Id Arc Pay subscription identifier. Treat it as opaque and use it in the corresponding resource endpoints.
 	Id string `json:"id"`
 
+	// InitialPaymentId `initial_payment_id` sent when creating the subscription, or the payment the subscriber made when signing up through a recurring link. Absent otherwise.
+	InitialPaymentId *string `json:"initial_payment_id,omitempty"`
+
 	// IntervalCount Number of interval_type units between scheduled billing cycles.
 	IntervalCount int32 `json:"interval_count"`
 
 	// IntervalType Calendar unit used by the billing schedule; combine with interval_count.
 	IntervalType SubscriptionIntervalType `json:"interval_type"`
 
-	// LinkId Recurring payment link template associated with this subscription.
-	LinkId string `json:"link_id"`
+	// Items Receipt line items the subscription was sold with: the `items` of the create request, or the items of the recurring link it was signed up through. Absent when it has none.
+	Items *[]struct {
+		// ItemCode Fiscal item code required by the acquiring integration.
+		ItemCode *string `json:"item_code,omitempty"`
+
+		// Measure Fiscal unit-of-measure code for the line item.
+		Measure *string `json:"measure,omitempty"`
+
+		// Name Fiscal line-item name.
+		Name *string `json:"name,omitempty"`
+
+		// PaymentMethod Fiscal receipt settlement-method code; this is not the top-level payment method such as bank_card.
+		PaymentMethod *string `json:"payment_method,omitempty"`
+
+		// PaymentObject Fiscal receipt payment-object code required by the acquiring/fiscal integration.
+		PaymentObject *string `json:"payment_object,omitempty"`
+
+		// Quantity Positive decimal quantity encoded as a string; not a floating-point monetary amount.
+		Quantity *string `json:"quantity,omitempty"`
+
+		// UnitPrice Price per unit in integer minor units of the payment currency.
+		UnitPrice *int64 `json:"unit_price,omitempty"`
+
+		// VatRate Fiscal VAT rate in the representation accepted by this schema; string VAT codes and integer rates are not interchangeable.
+		VatRate *int32 `json:"vat_rate,omitempty"`
+	} `json:"items,omitempty"`
+
+	// LinkId Recurring payment link template. Omitted for direct subscriptions created without a link.
+	LinkId *string `json:"link_id,omitempty"`
 
 	// MaxRetries Configured retry limit for this subscription, not the webhook delivery retry limit.
 	MaxRetries *int32 `json:"max_retries,omitempty"`
@@ -12558,7 +15812,19 @@ type Subscription struct {
 	// RetrySchedule Days between consecutive charge attempts of a failed billing cycle, as set on create or the default schedule. Each retry runs no earlier than the stated day. Older deployments omit the field.
 	RetrySchedule *[]int32 `json:"retry_schedule,omitempty"`
 
-	// Status Current subscription schedule status. A subscription can be active while an individual billing cycle is pending; inspect billing cycles and payment outcomes separately.
+	// SbpBankCode `sbp_bank_code` you sent when creating the subscription, returned only in the create response; absent otherwise.
+	SbpBankCode *string `json:"sbp_bank_code,omitempty"`
+
+	// SbpBankTerminalId `sbp_bank_terminal_id` you sent when creating the subscription, returned only in the create response; absent otherwise.
+	SbpBankTerminalId *string `json:"sbp_bank_terminal_id,omitempty"`
+
+	// SbpMemberId `sbp_member_id` you sent when creating the subscription, returned only in the create response; absent otherwise.
+	SbpMemberId *string `json:"sbp_member_id,omitempty"`
+
+	// SbpSubscriptionId `sbp_subscription_id` you sent when creating the subscription, returned only in the create response. Never returned by reads, and absent when you sent none (a mandate Arc Pay resolved is not shown).
+	SbpSubscriptionId *string `json:"sbp_subscription_id,omitempty"`
+
+	// Status Current subscription schedule status, including trial when applicable. Confirm the outcome of each charge through its billing cycle or payment.
 	Status SubscriptionStatus `json:"status"`
 
 	// TenantId Arc Pay tenant owning this resource; access is scoped by the authenticated API key.
@@ -12569,6 +15835,33 @@ type Subscription struct {
 
 	// TrialEndDate End timestamp of the trial period in RFC 3339 format, when a trial exists.
 	TrialEndDate *string `json:"trial_end_date,omitempty"`
+
+	// TrialItems Receipt line items of the paid trial: the `trial_items` of the create request, or those of the recurring link. Absent when it has none.
+	TrialItems *[]struct {
+		// ItemCode Fiscal item code required by the acquiring integration.
+		ItemCode *string `json:"item_code,omitempty"`
+
+		// Measure Fiscal unit-of-measure code for the line item.
+		Measure *string `json:"measure,omitempty"`
+
+		// Name Fiscal line-item name.
+		Name *string `json:"name,omitempty"`
+
+		// PaymentMethod Fiscal receipt settlement-method code; this is not the top-level payment method such as bank_card.
+		PaymentMethod *string `json:"payment_method,omitempty"`
+
+		// PaymentObject Fiscal receipt payment-object code required by the acquiring/fiscal integration.
+		PaymentObject *string `json:"payment_object,omitempty"`
+
+		// Quantity Positive decimal quantity encoded as a string; not a floating-point monetary amount.
+		Quantity *string `json:"quantity,omitempty"`
+
+		// UnitPrice Price per unit in integer minor units of the payment currency.
+		UnitPrice *int64 `json:"unit_price,omitempty"`
+
+		// VatRate Fiscal VAT rate in the representation accepted by this schema; string VAT codes and integer rates are not interchangeable.
+		VatRate *int32 `json:"vat_rate,omitempty"`
+	} `json:"trial_items,omitempty"`
 
 	// TrialPrice Price of the trial in integer minor units of the subscription currency. Subscriptions sold on upfront terms are charged it at signup; subscriptions created earlier are charged it when the trial ends.
 	TrialPrice *int64 `json:"trial_price,omitempty"`
@@ -12589,7 +15882,7 @@ type SubscriptionIntervalType string
 // SubscriptionPaymentMethod Recurring charge rail configured for this subscription.
 type SubscriptionPaymentMethod string
 
-// SubscriptionStatus Current subscription schedule status. A subscription can be active while an individual billing cycle is pending; inspect billing cycles and payment outcomes separately.
+// SubscriptionStatus Current subscription schedule status, including trial when applicable. Confirm the outcome of each charge through its billing cycle or payment.
 type SubscriptionStatus string
 
 // SubscriptionList defines model for subscription-list.
@@ -12603,147 +15896,6 @@ type SubscriptionList struct {
 	// TotalCount Total subscriptions matching the request scope.
 	TotalCount int64 `json:"total_count"`
 }
-
-// SubscriptionListV2 defines model for subscription-list-v2.
-type SubscriptionListV2 struct {
-	// NextCursor Opaque cursor for the next result page, when available. Pass it unchanged to the same list operation; do not construct or decode it.
-	NextCursor *string `json:"next_cursor,omitempty"`
-
-	// Subscriptions Subscriptions in this result page.
-	Subscriptions []SubscriptionV2 `json:"subscriptions"`
-
-	// TotalCount Total subscriptions matching the request scope.
-	TotalCount int64 `json:"total_count"`
-}
-
-// SubscriptionV2 defines model for subscription-v2.
-type SubscriptionV2 struct {
-	// Amount Amount in integer minor units of the associated currency; never a floating-point major-unit amount.
-	Amount int64 `json:"amount"`
-
-	// BillingDay Billing day recorded for the subscription schedule; interpreted with its billing interval, not as a timestamp.
-	BillingDay int32 `json:"billing_day"`
-
-	// BillingHold Billing hold placed with `POST .../billing-hold`; omitted when the subscription has none. Older deployments omit the field.
-	BillingHold *BillingHold `json:"billing_hold,omitempty"`
-
-	// CancelAtPeriodEnd True when the subscription is scheduled to be canceled at `current_period_end` instead of being charged again; `next_billing_date` is then omitted. Omitted or false otherwise.
-	CancelAtPeriodEnd *bool `json:"cancel_at_period_end,omitempty"`
-
-	// CancelReason Merchant-supplied explanation for canceling the subscription.
-	CancelReason *string `json:"cancel_reason,omitempty"`
-
-	// CanceledAt Timestamp when the subscription was canceled, in RFC 3339 format.
-	CanceledAt *string `json:"canceled_at,omitempty"`
-
-	// CanceledBy Recorded actor identifier associated with cancellation; not a payment credential.
-	CanceledBy *string `json:"canceled_by,omitempty"`
-
-	// CardTokenId Opaque saved-card token used for card subscriptions.
-	CardTokenId *string `json:"card_token_id,omitempty"`
-
-	// CreatedAt Resource creation timestamp in RFC 3339 format.
-	CreatedAt string `json:"created_at"`
-
-	// Currency Asset code of the associated monetary values: an ISO 4217 alphabetic currency such as RUB or JPY, or a registered non-ISO asset code such as USDT (2-12 uppercase letters and digits, starting with a letter). Use only an asset accepted by this operation and enabled for the merchant.
-	Currency string `json:"currency"`
-
-	// CurrentPeriodEnd End timestamp of the current subscription billing period in RFC 3339 format.
-	CurrentPeriodEnd *string `json:"current_period_end,omitempty"`
-
-	// CurrentPeriodStart Start timestamp of the current subscription billing period in RFC 3339 format.
-	CurrentPeriodStart *string `json:"current_period_start,omitempty"`
-
-	// CustomerEmail Customer email address for this payment or subscription; not an authentication credential. An empty string when the subscription has no buyer email.
-	CustomerEmail string `json:"customer_email"`
-
-	// CustomerId Stable customer identifier assigned by the merchant. Use the same identifier for customer-scoped card and subscription operations.
-	CustomerId string `json:"customer_id"`
-
-	// Environment Processing environment of the subscription, determined by the authenticated API key.
-	Environment SubscriptionV2Environment `json:"environment"`
-
-	// ExternalId Merchant-assigned reference for correlation with the originating business operation; distinct from the Arc Pay resource identifier.
-	ExternalId *string `json:"external_id,omitempty"`
-
-	// Id Arc Pay subscription identifier. Treat it as opaque and use it in the corresponding resource endpoints.
-	Id string `json:"id"`
-
-	// IntervalCount Number of interval_type units between scheduled billing cycles.
-	IntervalCount int32 `json:"interval_count"`
-
-	// IntervalType Calendar unit used by the billing schedule; combine with interval_count.
-	IntervalType SubscriptionV2IntervalType `json:"interval_type"`
-
-	// LinkId Recurring payment link template. Omitted for direct subscriptions created without a link.
-	LinkId *string `json:"link_id,omitempty"`
-
-	// MaxRetries Configured retry limit for this subscription, not the webhook delivery retry limit.
-	MaxRetries *int32 `json:"max_retries,omitempty"`
-
-	// Metadata Merchant-defined string key/value metadata for correlation. Do not include card data, credentials or other secrets. Keys starting with `arcpay_` are reserved for the platform; a request that sets one is refused with `reserved_metadata_key` (HTTP 422).
-	Metadata *map[string]string `json:"metadata,omitempty"`
-
-	// NextBillingDate Next scheduled billing timestamp in RFC 3339 format; a schedule is not proof that a charge succeeded.
-	NextBillingDate *string `json:"next_billing_date,omitempty"`
-
-	// NextRetryAt Next scheduled retry timestamp in RFC 3339 format, when retry has been scheduled.
-	NextRetryAt *string `json:"next_retry_at,omitempty"`
-
-	// OrganizationId Arc Pay organization/shop identifier within the tenant. It is not a merchant-assigned order reference or bank terminal identifier.
-	OrganizationId string `json:"organization_id"`
-
-	// PauseUntil Scheduled subscription resume timestamp in RFC 3339 format, when configured.
-	PauseUntil *string `json:"pause_until,omitempty"`
-
-	// PausedAt Timestamp when the subscription was paused, in RFC 3339 format.
-	PausedAt *string `json:"paused_at,omitempty"`
-
-	// PaymentMethod Recurring charge rail configured for this subscription.
-	PaymentMethod SubscriptionV2PaymentMethod `json:"payment_method"`
-
-	// PendingUpdate Change of the price and/or payment method accepted with `POST .../update` and `apply` `next_period`; omitted when none waits. Older deployments omit the field.
-	PendingUpdate *PendingUpdate `json:"pending_update,omitempty"`
-
-	// RetryCount Recorded number of subscription charge retries.
-	RetryCount *int32 `json:"retry_count,omitempty"`
-
-	// RetrySchedule Days between consecutive charge attempts of a failed billing cycle, as set on create or the default schedule. Each retry runs no earlier than the stated day. Older deployments omit the field.
-	RetrySchedule *[]int32 `json:"retry_schedule,omitempty"`
-
-	// Status Current subscription schedule status, including trial when applicable. Confirm the outcome of each charge through its billing cycle or payment.
-	Status SubscriptionV2Status `json:"status"`
-
-	// TenantId Arc Pay tenant owning this resource; access is scoped by the authenticated API key.
-	TenantId string `json:"tenant_id"`
-
-	// TrialDays Length of the subscription trial in calendar days.
-	TrialDays *int32 `json:"trial_days,omitempty"`
-
-	// TrialEndDate End timestamp of the trial period in RFC 3339 format, when a trial exists.
-	TrialEndDate *string `json:"trial_end_date,omitempty"`
-
-	// TrialPrice Price of the trial in integer minor units of the subscription currency. Subscriptions sold on upfront terms are charged it at signup; subscriptions created earlier are charged it when the trial ends.
-	TrialPrice *int64 `json:"trial_price,omitempty"`
-
-	// Version State version of the subscription. It grows with every change of the subscription and is
-	// carried by its `subscription.*` and `billing.*` webhooks. Webhook delivery order is not
-	// guaranteed: apply a webhook or a read to your copy only when its `version` is greater than
-	// the one you stored; when unsure, read the subscription again. Older deployments omit the field.
-	Version *int64 `json:"version,omitempty"`
-}
-
-// SubscriptionV2Environment Processing environment of the subscription, determined by the authenticated API key.
-type SubscriptionV2Environment string
-
-// SubscriptionV2IntervalType Calendar unit used by the billing schedule; combine with interval_count.
-type SubscriptionV2IntervalType string
-
-// SubscriptionV2PaymentMethod Recurring charge rail configured for this subscription.
-type SubscriptionV2PaymentMethod string
-
-// SubscriptionV2Status Current subscription schedule status, including trial when applicable. Confirm the outcome of each charge through its billing cycle or payment.
-type SubscriptionV2Status string
 
 // TokenizeCardResponse defines model for tokenize-card-response.
 type TokenizeCardResponse struct {
@@ -12768,6 +15920,11 @@ type TokenizeCardResponse struct {
 	//
 	// Example: 300
 	ExpiresIn int `json:"expires_in"`
+
+	// IssuerBankName Name of the bank that issued the card, as the acquiring bank or the BIN directory reported it. It is shown as received and is not translated or normalized. Absent when the issuer is unknown.
+	//
+	// Example: Сбербанк
+	IssuerBankName *string `json:"issuer_bank_name,omitempty"`
 }
 
 // TokenizeCardResponseCardScheme Card network identifier. Arc Pay returns `MC` for Mastercard.
@@ -12900,13 +16057,25 @@ type WalletAction struct {
 	// `GET /payment-methods/available`, never a second code. The retired codes
 	// `applepay` and `googlepay` are refused. The set is open: Arc Pay also
 	// offers payment methods from provider catalogs (for example `pix` or
-	// `airtel_gh`), and new codes can appear without an API version change.
+	// `airtel_ghana`), and new codes can appear without an API version change.
 	// Clients must accept any code of this shape in responses and webhooks. Catalog
 	// methods such as `crypto` are open-set methods of this kind: their payer fields,
 	// limits and capabilities come from `GET /payment-methods/available`. Send
 	// only a method returned by `GET /payment-methods/available` for the
 	// same key environment; a well-formed code that is not enabled for the merchant
 	// is rejected when the payment, checkout session or payment link is created.
+	//
+	// Country brands. `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+	// `bank_transfer` name one product offered per country under its own codes (for
+	// example `mtn_momo_ghana`, listed in `GET /payment-methods/available` with that
+	// `brand`). You may send the brand with `payer_country` instead of the code: the
+	// payment runs on the route of that country, keeps the brand as its
+	// `payment_method` in responses and webhooks, and accepts the brand on execute.
+	// Without `payer_country`, or for a country your shop does not serve, the request
+	// is refused with `payment_not_routable` and `param: payer_country`. A checkout
+	// session or payment link takes a brand the same way and keeps it as sent: its
+	// responses name the brand, and so does its payment. If the country offers the
+	// brand under more than one code, the payment names the code the buyer paid with.
 	//
 	// `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
 	// `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
@@ -12921,7 +16090,7 @@ type WalletAction struct {
 	// `bank_card`, not separate methods: Arc Pay resolves the route from the payment
 	// (currency, `payer_country`) and discovery tells how the buyer completes it in
 	// `capabilities.interactions`. A `card_entry` interaction means the card is
-	// entered with a card-entry ticket, tokenized, and the token is sent as
+	// entered in Hosted Fields, tokenized, and the token is sent as
 	// `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
 	// the buyer pays on the provider's page and no token is sent.
 	//
@@ -12986,6 +16155,11 @@ type WalletTokenResponse struct {
 	// Example: 300
 	ExpiresIn int `json:"expires_in"`
 
+	// IssuerBankName Name of the bank that issued the card, taken from the BIN directory. Omitted when the issuer is unknown, which is common for wallet device card numbers.
+	//
+	// Example: Сбербанк
+	IssuerBankName *string `json:"issuer_bank_name,omitempty"`
+
 	// WalletTokenId Opaque single-use reference; pass to `POST /payments/{id}/execute`.
 	WalletTokenId string `json:"wallet_token_id"`
 }
@@ -13007,7 +16181,7 @@ type WebhookEvent struct {
 	// `subscription.*` and `billing.*` events carry `version`, the state
 	// version of the subscription after the change. Update your copy of the
 	// subscription only from an event whose `version` is greater than the one
-	// you stored; when in doubt, read GET /subscriptions-v2/{subscription_id},
+	// you stored; when in doubt, read GET /subscriptions/{subscription_id},
 	// which returns the same `version`. `billing.*` events are facts about a
 	// billing cycle: tell them apart by `billing_cycle_id` and `attempt`, not
 	// by `version`. Several events produced by one change carry the same
@@ -13028,8 +16202,20 @@ type WebhookEvent struct {
 		// AmountMinor Amount sent to the recipient in integer minor units.
 		AmountMinor *int64 `json:"amount_minor,omitempty"`
 
+		// Apply When the subscription change applies; see `event-subscription-updated`.
+		Apply *string `json:"apply,omitempty"`
+
+		// Attempt Charge attempt of the billing cycle, starting at 1.
+		Attempt *int32 `json:"attempt,omitempty"`
+
+		// AttentionReason Why a split payment needs a look, when something is wrong.
+		AttentionReason *string `json:"attention_reason,omitempty"`
+
 		// BankAuthCode Authorization code returned by the bank.
 		BankAuthCode *string `json:"bank_auth_code,omitempty"`
+
+		// BankCode Bank that processed the refund.
+		BankCode *string `json:"bank_code,omitempty"`
 
 		// BankInternalRef Opaque acquirer internal operation reference.
 		BankInternalRef *string `json:"bank_internal_ref,omitempty"`
@@ -13061,6 +16247,9 @@ type WebhookEvent struct {
 		// CapturedAmount Captured amount in integer minor units of the payment currency.
 		CapturedAmount *int64 `json:"captured_amount,omitempty"`
 
+		// CapturedAt When the payment became captured (`payment.authorization_released`).
+		CapturedAt *string `json:"captured_at,omitempty"`
+
 		// CardMask Masked recipient card number. The full PAN is never sent.
 		CardMask *string `json:"card_mask,omitempty"`
 
@@ -13073,13 +16262,23 @@ type WebhookEvent struct {
 		// CardTokenId Reusable saved-card credential associated with the event, when available; distinct from a short-lived card-entry token.
 		CardTokenId *string `json:"card_token_id,omitempty"`
 
+		// Change What happened to the subscription change; see `event-subscription-updated`.
+		Change *string `json:"change,omitempty"`
+
 		// ChargebackId Arc Pay chargeback identifier.
 		ChargebackId *string `json:"chargeback_id,omitempty"`
 
-		// Currency Asset code of the associated monetary values: an ISO 4217 alphabetic currency such as RUB or JPY, or a registered non-ISO asset code such as USDT (2-12 uppercase letters and digits, starting with a letter). Use only an asset accepted by this operation and enabled for the merchant.
-		Currency *string `json:"currency,omitempty"`
+		// CheckoutAttempt Number of the payment within its checkout, starting at 1.
+		CheckoutAttempt *int `json:"checkout_attempt,omitempty"`
 
-		// CurrentStatus Customer-transfer lifecycle state. `outcome_unknown` requires reconciliation before a new mutation.
+		// CheckoutSessionId Hosted checkout the payment was made in.
+		CheckoutSessionId *string `json:"checkout_session_id,omitempty"`
+
+		// CreatedAt When the subscription was created.
+		CreatedAt *string `json:"created_at,omitempty"`
+
+		// Currency Asset code of the associated monetary values: an ISO 4217 alphabetic currency such as RUB or JPY, or a registered non-ISO asset code such as USDT (2-12 uppercase letters and digits, starting with a letter). Use only an asset accepted by this operation and enabled for the merchant.
+		Currency      *string                     `json:"currency,omitempty"`
 		CurrentStatus *CustomerDisbursementStatus `json:"current_status,omitempty"`
 
 		// CustomerEmail Customer email address for this payment or subscription; not an authentication credential.
@@ -13103,8 +16302,17 @@ type WebhookEvent struct {
 		// DetectedAt When Arc Pay detected a late charge (`payment.late_capture_detected`).
 		DetectedAt *string `json:"detected_at,omitempty"`
 
+		// EffectiveAt When the subscription change takes effect.
+		EffectiveAt *string `json:"effective_at,omitempty"`
+
 		// ExpiresAt When the stored payout card token is erased because its storage period ends; not the card expiry.
 		ExpiresAt *string `json:"expires_at,omitempty"`
+
+		// ExternalId Your reference of the subscription, when set.
+		ExternalId *string `json:"external_id,omitempty"`
+
+		// ExternalOrderId Merchant order reference of a split payment, when one was set.
+		ExternalOrderId *string `json:"external_order_id,omitempty"`
 
 		// ExternalReference Merchant-owned reference supplied when the customer transfer was created; present only when one was supplied. It is not unique.
 		ExternalReference *string `json:"external_reference,omitempty"`
@@ -13124,6 +16332,9 @@ type WebhookEvent struct {
 		// HardDecline Whether the charge decline was classified as non-retryable.
 		HardDecline *bool `json:"hard_decline,omitempty"`
 
+		// HeldAmount Authorized and not captured amount of a split payment, in integer minor units of currency.
+		HeldAmount *int64 `json:"held_amount,omitempty"`
+
 		// IntervalCount Number of interval_type units between scheduled billing cycles.
 		IntervalCount *int32 `json:"interval_count,omitempty"`
 
@@ -13133,6 +16344,14 @@ type WebhookEvent struct {
 		// IsPartial Whether this refund leaves part of the captured payment unrefunded.
 		IsPartial *bool `json:"is_partial,omitempty"`
 
+		// IssuerBankName Name of the bank that issued the recipient card; omitted when the issuer is unknown.
+		//
+		// Example: Сбербанк
+		IssuerBankName *string `json:"issuer_bank_name,omitempty"`
+
+		// LateMoney Stage and outcome of late money; see `event-payment-late-capture-detected`.
+		LateMoney *map[string]any `json:"late_money,omitempty"`
+
 		// LinkId Arc Pay payment-link identifier associated with this subscription or event.
 		LinkId *string `json:"link_id,omitempty"`
 
@@ -13141,6 +16360,9 @@ type WebhookEvent struct {
 
 		// MaxRetries Configured retry limit for this subscription, not the webhook delivery retry limit.
 		MaxRetries *int32 `json:"max_retries,omitempty"`
+
+		// Message Text of the `webhook.test` delivery.
+		Message *string `json:"message,omitempty"`
 
 		// Metadata Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted.
 		Metadata *map[string]string `json:"metadata,omitempty"`
@@ -13157,6 +16379,12 @@ type WebhookEvent struct {
 		// OccurredAt Timestamp when this business event occurred, in RFC 3339 format; delivery time can be later.
 		OccurredAt *string `json:"occurred_at,omitempty"`
 
+		// OrderId Your order identifier, from the payment link or `external_id` of the payment.
+		OrderId *string `json:"order_id,omitempty"`
+
+		// OrganizationId Shop that owns the object of the event.
+		OrganizationId *string `json:"organization_id,omitempty"`
+
 		// PauseUntil Scheduled subscription resume timestamp in RFC 3339 format, when configured.
 		PauseUntil *string `json:"pause_until,omitempty"`
 
@@ -13166,11 +16394,26 @@ type WebhookEvent struct {
 		// PayerCountry Payer country (ISO 3166-1 alpha-2) the payment was created with, when supplied.
 		PayerCountry *string `json:"payer_country,omitempty"`
 
+		// PaymentAmount Amount of the share payment or refund of a `split_payment.*` event, in integer minor units of currency.
+		PaymentAmount *int64 `json:"payment_amount,omitempty"`
+
+		// PaymentFlowId Payment flow that created or processed the payment.
+		PaymentFlowId *string `json:"payment_flow_id,omitempty"`
+
 		// PaymentId Arc Pay payment identifier returned when the payment is created. Use this identifier for payment status and lifecycle operations.
 		PaymentId *string `json:"payment_id,omitempty"`
 
+		// PaymentLinkId Payment link the payment was made by, when there is one.
+		PaymentLinkId *string `json:"payment_link_id,omitempty"`
+
 		// PaymentMethod Canonical payment method identifier for the event, when supplied.
 		PaymentMethod *string `json:"payment_method,omitempty"`
+
+		// PeriodEnd End of the billed period.
+		PeriodEnd *string `json:"period_end,omitempty"`
+
+		// PeriodStart Start of the billed period.
+		PeriodStart *string `json:"period_start,omitempty"`
 
 		// PreviousStatus Previous transfer state. Apply only aggregate versions newer than the state already stored.
 		PreviousStatus *string `json:"previous_status,omitempty"`
@@ -13185,6 +16428,24 @@ type WebhookEvent struct {
 
 		// RefundId Arc Pay refund operation identifier.
 		RefundId *string `json:"refund_id,omitempty"`
+
+		// RefundedAmount Refunded or charged-back amount of a split payment, in integer minor units of currency.
+		RefundedAmount *int64 `json:"refunded_amount,omitempty"`
+
+		// ReleasedAmount Uncaptured remainder of a partially captured authorization whose hold was released (`payment.authorization_released`), in integer minor units.
+		ReleasedAmount *int64 `json:"released_amount,omitempty"`
+
+		// ReleasedAt When Arc Pay recorded the release of the uncaptured remainder (`payment.authorization_released`).
+		ReleasedAt *string `json:"released_at,omitempty"`
+
+		// RemainingAmount Amount of a split payment still payable, in integer minor units of currency.
+		RemainingAmount *int64 `json:"remaining_amount,omitempty"`
+
+		// RequestedAmount Amount that was asked, in minor units (`payment.underpaid`).
+		RequestedAmount *int64 `json:"requested_amount,omitempty"`
+
+		// ReservedAmount Amount of a split payment reserved by payments in progress, in integer minor units of currency.
+		ReservedAmount *int64 `json:"reserved_amount,omitempty"`
 
 		// ResumedAt Subscription resume timestamp in RFC 3339 format.
 		ResumedAt *string `json:"resumed_at,omitempty"`
@@ -13205,17 +16466,38 @@ type WebhookEvent struct {
 		//   (GET or refresh) and never create a replacement before reconciliation.
 		RetryPolicy *CustomerDisbursementRetryPolicy `json:"retry_policy,omitempty"`
 
-		// Status Customer-transfer lifecycle state. `outcome_unknown` requires reconciliation before a new mutation.
-		Status *CustomerDisbursementStatus `json:"status,omitempty"`
+		// ShareId Share of the split payment the event is about.
+		ShareId *string `json:"share_id,omitempty"`
+
+		// Source What the payment was for (`payment.overpaid`, `payment.underpaid`).
+		Source *string `json:"source,omitempty"`
+
+		// SplitPaymentId Split payment (one order paid by several payers) the event is about, or the payment of the event is a share of.
+		SplitPaymentId *string `json:"split_payment_id,omitempty"`
+
+		// Status Status after the change. Its values depend on the event: a payment status
+		// in `payment.*`, a split payment status in `split_payment.*`, a customer
+		// payout status in
+		// `customer_transfer.status_changed`. See the schema of the event.
+		Status *string `json:"status,omitempty"`
 
 		// SubscriptionId Arc Pay subscription identifier for the billing schedule associated with this resource.
 		SubscriptionId *string `json:"subscription_id,omitempty"`
+
+		// TerminalId Terminal of the refunded payment.
+		TerminalId *string `json:"terminal_id,omitempty"`
+
+		// TopUpAmount Amount of the top-up payment in minor units.
+		TopUpAmount *int64 `json:"top_up_amount,omitempty"`
 
 		// TotalRefunded Cumulative refunded amount in integer minor units of currency.
 		TotalRefunded *int64 `json:"total_refunded,omitempty"`
 
 		// TrialDays Length of the subscription trial in calendar days.
 		TrialDays *int32 `json:"trial_days,omitempty"`
+
+		// Version State version of the subscription or split payment after the change.
+		Version *int64 `json:"version,omitempty"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -13237,6 +16519,16 @@ type WebhookEvent struct {
 	// events. Do not depend on receiving them. `webhook.test` is sent only when a
 	// webhook endpoint is tested; it carries no payment or subscription and
 	// must be acknowledged with a 2xx like any event.
+	//
+	// `split_payment.*` events are opt-in: they are delivered only to endpoints
+	// that list the event or `split_payment.*`, never through the wildcard `*`.
+	// `payment.authorization_released` is opt-in: it is delivered only to
+	// endpoints that list it by name, never through `*` or `payment.*`, and
+	// never to a per-payment `callback_url`.
+	// `payment.overpaid` is opt-in in the same way. It is not a payment of an
+	// order: it asks you to return money to the payer.
+	// `payment.underpaid` is opt-in in the same way: the charge took less than
+	// was asked and paid nothing.
 	//
 	// WARNING: payment.timeout is NOT a terminal state. The bank may have
 	// processed the payment. Do NOT cancel the order on timeout — wait for
@@ -13270,6 +16562,16 @@ type WebhookEventEnvironment string
 // events. Do not depend on receiving them. `webhook.test` is sent only when a
 // webhook endpoint is tested; it carries no payment or subscription and
 // must be acknowledged with a 2xx like any event.
+//
+// `split_payment.*` events are opt-in: they are delivered only to endpoints
+// that list the event or `split_payment.*`, never through the wildcard `*`.
+// `payment.authorization_released` is opt-in: it is delivered only to
+// endpoints that list it by name, never through `*` or `payment.*`, and
+// never to a per-payment `callback_url`.
+// `payment.overpaid` is opt-in in the same way. It is not a payment of an
+// order: it asks you to return money to the payer.
+// `payment.underpaid` is opt-in in the same way: the charge took less than
+// was asked and paid nothing.
 //
 // WARNING: payment.timeout is NOT a terminal state. The bank may have
 // processed the payment. Do NOT cancel the order on timeout — wait for
@@ -13340,6 +16642,9 @@ type PaymentFlowId = string
 // PaymentId defines model for PaymentId.
 type PaymentId = string
 
+// SplitPaymentId defines model for SplitPaymentId.
+type SplitPaymentId = string
+
 // Status defines model for Status.
 type Status = string
 
@@ -13399,7 +16704,7 @@ type GetAnalyticsBankBreakdownParams struct {
 	// Status Payment status filter; values are returned in the status field of analytics transactions.
 	Status *Status `form:"status,omitempty" json:"status,omitempty"`
 
-	// PaymentMethod Payment method filter applied to the scoped records.
+	// PaymentMethod Payment method filter applied to the scoped records. A brand, such as `upi` or `apple_pay`, matches all codes of that brand, and a card route code matches all card payments.
 	PaymentMethod *PaymentMethod `form:"payment_method,omitempty" json:"payment_method,omitempty"`
 
 	// BankCode Bank/provider routing code used by the payment record; values are opaque identifiers returned by Arc Pay.
@@ -13452,7 +16757,7 @@ type GetAnalyticsPaymentMethodBreakdownParams struct {
 	// Status Payment status filter; values are returned in the status field of analytics transactions.
 	Status *Status `form:"status,omitempty" json:"status,omitempty"`
 
-	// PaymentMethod Payment method filter applied to the scoped records.
+	// PaymentMethod Payment method filter applied to the scoped records. A brand, such as `upi` or `apple_pay`, matches all codes of that brand, and a card route code matches all card payments.
 	PaymentMethod *PaymentMethod `form:"payment_method,omitempty" json:"payment_method,omitempty"`
 
 	// BankCode Bank/provider routing code used by the payment record; values are opaque identifiers returned by Arc Pay.
@@ -13505,7 +16810,7 @@ type GetAnalyticsDeclinesParams struct {
 	// Status Payment status filter; values are returned in the status field of analytics transactions.
 	Status *Status `form:"status,omitempty" json:"status,omitempty"`
 
-	// PaymentMethod Payment method filter applied to the scoped records.
+	// PaymentMethod Payment method filter applied to the scoped records. A brand, such as `upi` or `apple_pay`, matches all codes of that brand, and a card route code matches all card payments.
 	PaymentMethod *PaymentMethod `form:"payment_method,omitempty" json:"payment_method,omitempty"`
 
 	// BankCode Bank/provider routing code used by the payment record; values are opaque identifiers returned by Arc Pay.
@@ -13558,7 +16863,7 @@ type GetAnalyticsSummaryParams struct {
 	// Status Payment status filter; values are returned in the status field of analytics transactions.
 	Status *Status `form:"status,omitempty" json:"status,omitempty"`
 
-	// PaymentMethod Payment method filter applied to the scoped records.
+	// PaymentMethod Payment method filter applied to the scoped records. A brand, such as `upi` or `apple_pay`, matches all codes of that brand, and a card route code matches all card payments.
 	PaymentMethod *PaymentMethod `form:"payment_method,omitempty" json:"payment_method,omitempty"`
 
 	// BankCode Bank/provider routing code used by the payment record; values are opaque identifiers returned by Arc Pay.
@@ -13617,7 +16922,7 @@ type GetAnalyticsTimeseriesParams struct {
 	// Status Payment status filter; values are returned in the status field of analytics transactions.
 	Status *Status `form:"status,omitempty" json:"status,omitempty"`
 
-	// PaymentMethod Payment method filter applied to the scoped records.
+	// PaymentMethod Payment method filter applied to the scoped records. A brand, such as `upi` or `apple_pay`, matches all codes of that brand, and a card route code matches all card payments.
 	PaymentMethod *PaymentMethod `form:"payment_method,omitempty" json:"payment_method,omitempty"`
 
 	// BankCode Bank/provider routing code used by the payment record; values are opaque identifiers returned by Arc Pay.
@@ -13682,7 +16987,7 @@ type ListAnalyticsTransactionsParams struct {
 	// Status Payment status filter; values are returned in the status field of analytics transactions.
 	Status *Status `form:"status,omitempty" json:"status,omitempty"`
 
-	// PaymentMethod Payment method filter applied to the scoped records.
+	// PaymentMethod Payment method filter applied to the scoped records. A brand, such as `upi` or `apple_pay`, matches all codes of that brand, and a card route code matches all card payments.
 	PaymentMethod *PaymentMethod `form:"payment_method,omitempty" json:"payment_method,omitempty"`
 
 	// BankCode Bank/provider routing code used by the payment record; values are opaque identifiers returned by Arc Pay.
@@ -13828,7 +17133,16 @@ type CreateCheckoutSessionParams struct {
 type ListCustomerDisbursementsParams struct {
 	Status *CustomerDisbursementStatus `form:"status,omitempty" json:"status,omitempty"`
 	Limit  *int                        `form:"limit,omitempty" json:"limit,omitempty"`
-	Cursor *string                     `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Currency Currency of the transfer amount, for example `RUB`.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty"`
+
+	// CreatedFrom Transfers created at this instant or later.
+	CreatedFrom *string `form:"created_from,omitempty" json:"created_from,omitempty"`
+
+	// CreatedTo Transfers created before this instant.
+	CreatedTo *string `form:"created_to,omitempty" json:"created_to,omitempty"`
+	Cursor    *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // CreateCustomerDisbursementParams defines parameters for CreateCustomerDisbursement.
@@ -14170,6 +17484,9 @@ type ListAvailablePaymentMethodsParams struct {
 	// Currency Optional ISO 4217 uppercase currency. When set, only methods routable for that currency are returned; a method that cannot be paid in it is left out of the list. Omitted means any currency. The filter selects methods: `supported_currencies` of a returned method still lists every currency its routes take, not only the requested one.
 	Currency *string `form:"currency,omitempty" json:"currency,omitempty"`
 
+	// Amount Optional payment amount in minor units. Used only together with `currency`, ignored without it. When a method can be paid in several ways with different limits, `payer_input` and `currency_coverage[].requirements` describe the way that takes this amount, so both can change with it. The listed methods and their `amount_limits` do not depend on it.
+	Amount *int64 `form:"amount,omitempty" json:"amount,omitempty"`
+
 	// PayerCountry Optional ISO 3166-1 alpha-2 uppercase country of the payer. When set, only methods with a route that serves this country are returned, with the same rule the payment router applies when the payment is created with this `payer_country`: a method whose routes are all restricted to other countries is left out. Omitted means no country filter; every method is returned and its `supported_countries` and `any_country` show which payer countries it serves. An empty, lowercase or otherwise malformed value, or a code that is not an assigned ISO 3166-1 alpha-2 country (for example `ZZ`), is refused with `422 invalid_request`. Unlike create, links and checkout (which accept lowercase and normalize it to uppercase), discovery does not normalize: a lowercase value fails the `^[A-Z]{2}$` pattern with `422`.
 	PayerCountry *string `form:"payer_country,omitempty" json:"payer_country,omitempty"`
 }
@@ -14184,6 +17501,9 @@ type GetPaymentMethodsSummaryParams struct {
 	// Currency Optional ISO 4217 uppercase currency; the answer then describes only that currency.
 	Currency *string `form:"currency,omitempty" json:"currency,omitempty"`
 
+	// Amount Optional payment amount in minor units. Used only together with `currency`, ignored without it. When a method can be paid in several ways with different limits, `interaction` describes the way that takes this amount. The listed methods do not depend on it.
+	Amount *int64 `form:"amount,omitempty" json:"amount,omitempty"`
+
 	// PayerCountry Optional ISO 3166-1 alpha-2 uppercase country of the payer; the answer then describes the methods that serve this country. A malformed value or an unassigned country code is refused with `422 invalid_request`; a lowercase value is refused too (it is not normalized here).
 	PayerCountry *string `form:"payer_country,omitempty" json:"payer_country,omitempty"`
 }
@@ -14194,9 +17514,11 @@ type GetPaymentMethodsSummaryParamsEnvironment string
 // ListPaymentsParams defines parameters for ListPayments.
 type ListPaymentsParams struct {
 	// Cursor Opaque cursor from the previous response `next_cursor`; omit for the first page.
-	Cursor        *string        `form:"cursor,omitempty" json:"cursor,omitempty"`
-	PageSize      *int           `form:"page_size,omitempty" json:"page_size,omitempty"`
-	Status        *PaymentStatus `form:"status,omitempty" json:"status,omitempty"`
+	Cursor   *string        `form:"cursor,omitempty" json:"cursor,omitempty"`
+	PageSize *int           `form:"page_size,omitempty" json:"page_size,omitempty"`
+	Status   *PaymentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// PaymentMethod Payment method code. A brand (see `brand` in `GET /payment-methods/available`), such as `upi` or `apple_pay`, matches payments made with any code of that brand; every other code matches itself. Payments keep the code they were created with.
 	PaymentMethod *PaymentMethod `form:"payment_method,omitempty" json:"payment_method,omitempty"`
 	BankCode      *string        `form:"bank_code,omitempty" json:"bank_code,omitempty"`
 	DeclineCode   *string        `form:"decline_code,omitempty" json:"decline_code,omitempty"`
@@ -14474,6 +17796,133 @@ type ListSettlementPayoutsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListSplitPaymentsParams defines parameters for ListSplitPayments.
+type ListSplitPaymentsParams struct {
+	// Status Only split payments in this status.
+	Status *ListSplitPaymentsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// ExternalId Only split payments with this exact merchant order reference.
+	ExternalId *string `form:"external_id,omitempty" json:"external_id,omitempty"`
+
+	// NeedsAttention `true`: only split payments with an `attention_reason`. `false` is the same as no filter.
+	NeedsAttention *bool `form:"needs_attention,omitempty" json:"needs_attention,omitempty"`
+
+	// CreatedFrom Inclusive lower bound on `created_at`.
+	CreatedFrom *string `form:"created_from,omitempty" json:"created_from,omitempty"`
+
+	// CreatedTo Exclusive upper bound on `created_at`.
+	CreatedTo *string `form:"created_to,omitempty" json:"created_to,omitempty"`
+
+	// Limit Page size, 50 by default.
+	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor `next_cursor` of the previous page.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListSplitPaymentsParamsStatus defines parameters for ListSplitPayments.
+type ListSplitPaymentsParamsStatus string
+
+// CreateSplitPaymentParams defines parameters for CreateSplitPayment.
+type CreateSplitPaymentParams struct {
+	// IdempotencyKey Client-generated UUID for one logical mutation. UUID v7 is recommended.
+	// Persist the original key and request payload before sending the request;
+	// reuse them when retrying the same operation after a network failure.
+	// Idempotency scope and replay retention are endpoint-specific, not a global
+	// cross-operation guarantee. Payment creation is isolated by tenant,
+	// organization and environment; capture and void have their own tenant/key
+	// operation scopes in the selected environment; refunds are scoped to the
+	// payment; payment-link creation has a tenant/key replay record.
+	// Do not reuse a key for another business intent or change its payload.
+	// `POST /v1/payments/{id}/execute` is a separate operation: send it with its
+	// own key, never the key used to create the payment (it is refused with
+	// `idempotency_conflict` before anything is reserved).
+	// Check the operation's documented conflict response and reconcile an unknown
+	// outcome before starting another operation. A replay record expiring does
+	// not prove that the original bank operation failed.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// CancelSplitPaymentParams defines parameters for CancelSplitPayment.
+type CancelSplitPaymentParams struct {
+	// IdempotencyKey Client-generated UUID for one logical mutation. UUID v7 is recommended.
+	// Persist the original key and request payload before sending the request;
+	// reuse them when retrying the same operation after a network failure.
+	// Idempotency scope and replay retention are endpoint-specific, not a global
+	// cross-operation guarantee. Payment creation is isolated by tenant,
+	// organization and environment; capture and void have their own tenant/key
+	// operation scopes in the selected environment; refunds are scoped to the
+	// payment; payment-link creation has a tenant/key replay record.
+	// Do not reuse a key for another business intent or change its payload.
+	// `POST /v1/payments/{id}/execute` is a separate operation: send it with its
+	// own key, never the key used to create the payment (it is refused with
+	// `idempotency_conflict` before anything is reserved).
+	// Check the operation's documented conflict response and reconcile an unknown
+	// outcome before starting another operation. A replay record expiring does
+	// not prove that the original bank operation failed.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// DecideSplitPaymentParams defines parameters for DecideSplitPayment.
+type DecideSplitPaymentParams struct {
+	// IdempotencyKey Client-generated UUID for one logical mutation. UUID v7 is recommended.
+	// Persist the original key and request payload before sending the request;
+	// reuse them when retrying the same operation after a network failure.
+	// Idempotency scope and replay retention are endpoint-specific, not a global
+	// cross-operation guarantee. Payment creation is isolated by tenant,
+	// organization and environment; capture and void have their own tenant/key
+	// operation scopes in the selected environment; refunds are scoped to the
+	// payment; payment-link creation has a tenant/key replay record.
+	// Do not reuse a key for another business intent or change its payload.
+	// `POST /v1/payments/{id}/execute` is a separate operation: send it with its
+	// own key, never the key used to create the payment (it is refused with
+	// `idempotency_conflict` before anything is reserved).
+	// Check the operation's documented conflict response and reconcile an unknown
+	// outcome before starting another operation. A replay record expiring does
+	// not prove that the original bank operation failed.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ExtendSplitPaymentParams defines parameters for ExtendSplitPayment.
+type ExtendSplitPaymentParams struct {
+	// IdempotencyKey Client-generated UUID for one logical mutation. UUID v7 is recommended.
+	// Persist the original key and request payload before sending the request;
+	// reuse them when retrying the same operation after a network failure.
+	// Idempotency scope and replay retention are endpoint-specific, not a global
+	// cross-operation guarantee. Payment creation is isolated by tenant,
+	// organization and environment; capture and void have their own tenant/key
+	// operation scopes in the selected environment; refunds are scoped to the
+	// payment; payment-link creation has a tenant/key replay record.
+	// Do not reuse a key for another business intent or change its payload.
+	// `POST /v1/payments/{id}/execute` is a separate operation: send it with its
+	// own key, never the key used to create the payment (it is refused with
+	// `idempotency_conflict` before anything is reserved).
+	// Check the operation's documented conflict response and reconcile an unknown
+	// outcome before starting another operation. A replay record expiring does
+	// not prove that the original bank operation failed.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// RemindSplitPaymentParams defines parameters for RemindSplitPayment.
+type RemindSplitPaymentParams struct {
+	// IdempotencyKey Client-generated UUID for one logical mutation. UUID v7 is recommended.
+	// Persist the original key and request payload before sending the request;
+	// reuse them when retrying the same operation after a network failure.
+	// Idempotency scope and replay retention are endpoint-specific, not a global
+	// cross-operation guarantee. Payment creation is isolated by tenant,
+	// organization and environment; capture and void have their own tenant/key
+	// operation scopes in the selected environment; refunds are scoped to the
+	// payment; payment-link creation has a tenant/key replay record.
+	// Do not reuse a key for another business intent or change its payload.
+	// `POST /v1/payments/{id}/execute` is a separate operation: send it with its
+	// own key, never the key used to create the payment (it is refused with
+	// `idempotency_conflict` before anything is reserved).
+	// Check the operation's documented conflict response and reconcile an unknown
+	// outcome before starting another operation. A replay record expiring does
+	// not prove that the original bank operation failed.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // ListSubscriptionsParams defines parameters for ListSubscriptions.
 type ListSubscriptionsParams struct {
 	LinkId *string                        `form:"link_id,omitempty" json:"link_id,omitempty"`
@@ -14490,181 +17939,6 @@ type ListSubscriptionsParamsStatus string
 
 // CreateSubscriptionParams defines parameters for CreateSubscription.
 type CreateSubscriptionParams struct {
-	// IdempotencyKey Client-generated UUID for one logical mutation. UUID v7 is recommended.
-	// Persist the original key and request payload before sending the request;
-	// reuse them when retrying the same operation after a network failure.
-	// Idempotency scope and replay retention are endpoint-specific, not a global
-	// cross-operation guarantee. Payment creation is isolated by tenant,
-	// organization and environment; capture and void have their own tenant/key
-	// operation scopes in the selected environment; refunds are scoped to the
-	// payment; payment-link creation has a tenant/key replay record.
-	// Do not reuse a key for another business intent or change its payload.
-	// `POST /v1/payments/{id}/execute` is a separate operation: send it with its
-	// own key, never the key used to create the payment (it is refused with
-	// `idempotency_conflict` before anything is reserved).
-	// Check the operation's documented conflict response and reconcile an unknown
-	// outcome before starting another operation. A replay record expiring does
-	// not prove that the original bank operation failed.
-	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
-}
-
-// ListSubscriptionsV2Params defines parameters for ListSubscriptionsV2.
-type ListSubscriptionsV2Params struct {
-	LinkId *string                          `form:"link_id,omitempty" json:"link_id,omitempty"`
-	Status *ListSubscriptionsV2ParamsStatus `form:"status,omitempty" json:"status,omitempty"`
-
-	// ExternalId Only subscriptions with this exact merchant reference. The reference is not unique.
-	ExternalId *string `form:"external_id,omitempty" json:"external_id,omitempty"`
-	Limit      *int32  `form:"limit,omitempty" json:"limit,omitempty"`
-	Cursor     *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-}
-
-// ListSubscriptionsV2ParamsStatus defines parameters for ListSubscriptionsV2.
-type ListSubscriptionsV2ParamsStatus string
-
-// CreateSubscriptionV2Params defines parameters for CreateSubscriptionV2.
-type CreateSubscriptionV2Params struct {
-	// IdempotencyKey Client-generated UUID for one logical mutation. UUID v7 is recommended.
-	// Persist the original key and request payload before sending the request;
-	// reuse them when retrying the same operation after a network failure.
-	// Idempotency scope and replay retention are endpoint-specific, not a global
-	// cross-operation guarantee. Payment creation is isolated by tenant,
-	// organization and environment; capture and void have their own tenant/key
-	// operation scopes in the selected environment; refunds are scoped to the
-	// payment; payment-link creation has a tenant/key replay record.
-	// Do not reuse a key for another business intent or change its payload.
-	// `POST /v1/payments/{id}/execute` is a separate operation: send it with its
-	// own key, never the key used to create the payment (it is refused with
-	// `idempotency_conflict` before anything is reserved).
-	// Check the operation's documented conflict response and reconcile an unknown
-	// outcome before starting another operation. A replay record expiring does
-	// not prove that the original bank operation failed.
-	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
-}
-
-// ListSubscriptionBillingCyclesV2Params defines parameters for ListSubscriptionBillingCyclesV2.
-type ListSubscriptionBillingCyclesV2Params struct {
-	Limit  *int32  `form:"limit,omitempty" json:"limit,omitempty"`
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-}
-
-// ReleaseSubscriptionBillingHoldV2Params defines parameters for ReleaseSubscriptionBillingHoldV2.
-type ReleaseSubscriptionBillingHoldV2Params struct {
-	// HoldId The `billing_hold.id` to release.
-	HoldId string `form:"hold_id" json:"hold_id"`
-
-	// IdempotencyKey Client-generated UUID for one logical mutation. UUID v7 is recommended.
-	// Persist the original key and request payload before sending the request;
-	// reuse them when retrying the same operation after a network failure.
-	// Idempotency scope and replay retention are endpoint-specific, not a global
-	// cross-operation guarantee. Payment creation is isolated by tenant,
-	// organization and environment; capture and void have their own tenant/key
-	// operation scopes in the selected environment; refunds are scoped to the
-	// payment; payment-link creation has a tenant/key replay record.
-	// Do not reuse a key for another business intent or change its payload.
-	// `POST /v1/payments/{id}/execute` is a separate operation: send it with its
-	// own key, never the key used to create the payment (it is refused with
-	// `idempotency_conflict` before anything is reserved).
-	// Check the operation's documented conflict response and reconcile an unknown
-	// outcome before starting another operation. A replay record expiring does
-	// not prove that the original bank operation failed.
-	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
-}
-
-// CreateSubscriptionBillingHoldV2Params defines parameters for CreateSubscriptionBillingHoldV2.
-type CreateSubscriptionBillingHoldV2Params struct {
-	// IdempotencyKey Client-generated UUID for one logical mutation. UUID v7 is recommended.
-	// Persist the original key and request payload before sending the request;
-	// reuse them when retrying the same operation after a network failure.
-	// Idempotency scope and replay retention are endpoint-specific, not a global
-	// cross-operation guarantee. Payment creation is isolated by tenant,
-	// organization and environment; capture and void have their own tenant/key
-	// operation scopes in the selected environment; refunds are scoped to the
-	// payment; payment-link creation has a tenant/key replay record.
-	// Do not reuse a key for another business intent or change its payload.
-	// `POST /v1/payments/{id}/execute` is a separate operation: send it with its
-	// own key, never the key used to create the payment (it is refused with
-	// `idempotency_conflict` before anything is reserved).
-	// Check the operation's documented conflict response and reconcile an unknown
-	// outcome before starting another operation. A replay record expiring does
-	// not prove that the original bank operation failed.
-	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
-}
-
-// BindSubscriptionBillingHoldPaymentV2Params defines parameters for BindSubscriptionBillingHoldPaymentV2.
-type BindSubscriptionBillingHoldPaymentV2Params struct {
-	// IdempotencyKey Client-generated UUID for one logical mutation. UUID v7 is recommended.
-	// Persist the original key and request payload before sending the request;
-	// reuse them when retrying the same operation after a network failure.
-	// Idempotency scope and replay retention are endpoint-specific, not a global
-	// cross-operation guarantee. Payment creation is isolated by tenant,
-	// organization and environment; capture and void have their own tenant/key
-	// operation scopes in the selected environment; refunds are scoped to the
-	// payment; payment-link creation has a tenant/key replay record.
-	// Do not reuse a key for another business intent or change its payload.
-	// `POST /v1/payments/{id}/execute` is a separate operation: send it with its
-	// own key, never the key used to create the payment (it is refused with
-	// `idempotency_conflict` before anything is reserved).
-	// Check the operation's documented conflict response and reconcile an unknown
-	// outcome before starting another operation. A replay record expiring does
-	// not prove that the original bank operation failed.
-	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
-}
-
-// PaySubscriptionV2Params defines parameters for PaySubscriptionV2.
-type PaySubscriptionV2Params struct {
-	// IdempotencyKey Client-generated UUID for one logical mutation. UUID v7 is recommended.
-	// Persist the original key and request payload before sending the request;
-	// reuse them when retrying the same operation after a network failure.
-	// Idempotency scope and replay retention are endpoint-specific, not a global
-	// cross-operation guarantee. Payment creation is isolated by tenant,
-	// organization and environment; capture and void have their own tenant/key
-	// operation scopes in the selected environment; refunds are scoped to the
-	// payment; payment-link creation has a tenant/key replay record.
-	// Do not reuse a key for another business intent or change its payload.
-	// `POST /v1/payments/{id}/execute` is a separate operation: send it with its
-	// own key, never the key used to create the payment (it is refused with
-	// `idempotency_conflict` before anything is reserved).
-	// Check the operation's documented conflict response and reconcile an unknown
-	// outcome before starting another operation. A replay record expiring does
-	// not prove that the original bank operation failed.
-	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
-}
-
-// CancelSubscriptionPendingUpdateV2Params defines parameters for CancelSubscriptionPendingUpdateV2.
-type CancelSubscriptionPendingUpdateV2Params struct {
-	// IdempotencyKey Client-generated UUID for one logical mutation. UUID v7 is recommended.
-	// Persist the original key and request payload before sending the request;
-	// reuse them when retrying the same operation after a network failure.
-	// Idempotency scope and replay retention are endpoint-specific, not a global
-	// cross-operation guarantee. Payment creation is isolated by tenant,
-	// organization and environment; capture and void have their own tenant/key
-	// operation scopes in the selected environment; refunds are scoped to the
-	// payment; payment-link creation has a tenant/key replay record.
-	// Do not reuse a key for another business intent or change its payload.
-	// `POST /v1/payments/{id}/execute` is a separate operation: send it with its
-	// own key, never the key used to create the payment (it is refused with
-	// `idempotency_conflict` before anything is reserved).
-	// Check the operation's documented conflict response and reconcile an unknown
-	// outcome before starting another operation. A replay record expiring does
-	// not prove that the original bank operation failed.
-	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
-}
-
-// RetrySubscriptionBillingV2Params defines parameters for RetrySubscriptionBillingV2.
-type RetrySubscriptionBillingV2Params struct {
-	// IdempotencyKey Client-generated UUID for one logical retry of subscription billing; UUID v7
-	// is recommended. Send it on every manual retry and reuse the same key when
-	// repeating the request after a network failure or an unknown outcome: the
-	// stored result is replayed and the customer is not charged again. Scope is
-	// the tenant and the key; the key is bound to the subscription it was first
-	// used with. Without the header a repeated request after a failed billing
-	// cycle can start a new charge, so integrations should always send it.
-	IdempotencyKey *OptionalIdempotencyKey `json:"Idempotency-Key,omitempty"`
-}
-
-// UpdateSubscriptionTermsV2Params defines parameters for UpdateSubscriptionTermsV2.
-type UpdateSubscriptionTermsV2Params struct {
 	// IdempotencyKey Client-generated UUID for one logical mutation. UUID v7 is recommended.
 	// Persist the original key and request payload before sending the request;
 	// reuse them when retrying the same operation after a network failure.
@@ -14967,29 +18241,23 @@ type GenerateCommissionsReportJSONRequestBody = CommissionsReportRequest
 // GenerateTransactionsReportJSONRequestBody defines body for GenerateTransactionsReport for application/json ContentType.
 type GenerateTransactionsReportJSONRequestBody = TransactionsReportRequest
 
+// CreateSplitPaymentJSONRequestBody defines body for CreateSplitPayment for application/json ContentType.
+type CreateSplitPaymentJSONRequestBody = CreateSplitPaymentRequest
+
+// CancelSplitPaymentJSONRequestBody defines body for CancelSplitPayment for application/json ContentType.
+type CancelSplitPaymentJSONRequestBody = CancelSplitPaymentRequest
+
+// DecideSplitPaymentJSONRequestBody defines body for DecideSplitPayment for application/json ContentType.
+type DecideSplitPaymentJSONRequestBody = DecideSplitPaymentRequest
+
+// ExtendSplitPaymentJSONRequestBody defines body for ExtendSplitPayment for application/json ContentType.
+type ExtendSplitPaymentJSONRequestBody = ExtendSplitPaymentRequest
+
+// RemindSplitPaymentJSONRequestBody defines body for RemindSplitPayment for application/json ContentType.
+type RemindSplitPaymentJSONRequestBody = RemindSplitPaymentRequest
+
 // CreateSubscriptionJSONRequestBody defines body for CreateSubscription for application/json ContentType.
 type CreateSubscriptionJSONRequestBody = CreateSubscriptionRequest
-
-// CreateSubscriptionV2JSONRequestBody defines body for CreateSubscriptionV2 for application/json ContentType.
-type CreateSubscriptionV2JSONRequestBody = CreateSubscriptionRequest
-
-// CreateSubscriptionBillingHoldV2JSONRequestBody defines body for CreateSubscriptionBillingHoldV2 for application/json ContentType.
-type CreateSubscriptionBillingHoldV2JSONRequestBody = CreateBillingHoldRequest
-
-// BindSubscriptionBillingHoldPaymentV2JSONRequestBody defines body for BindSubscriptionBillingHoldPaymentV2 for application/json ContentType.
-type BindSubscriptionBillingHoldPaymentV2JSONRequestBody = BindBillingHoldPaymentRequest
-
-// CancelSubscriptionV2JSONRequestBody defines body for CancelSubscriptionV2 for application/json ContentType.
-type CancelSubscriptionV2JSONRequestBody = CancelSubscriptionRequest
-
-// PauseSubscriptionV2JSONRequestBody defines body for PauseSubscriptionV2 for application/json ContentType.
-type PauseSubscriptionV2JSONRequestBody = PauseSubscriptionRequest
-
-// PaySubscriptionV2JSONRequestBody defines body for PaySubscriptionV2 for application/json ContentType.
-type PaySubscriptionV2JSONRequestBody = PaySubscriptionRequest
-
-// UpdateSubscriptionTermsV2JSONRequestBody defines body for UpdateSubscriptionTermsV2 for application/json ContentType.
-type UpdateSubscriptionTermsV2JSONRequestBody = UpdateSubscriptionRequest
 
 // CreateSubscriptionBillingHoldJSONRequestBody defines body for CreateSubscriptionBillingHold for application/json ContentType.
 type CreateSubscriptionBillingHoldJSONRequestBody = CreateBillingHoldRequest

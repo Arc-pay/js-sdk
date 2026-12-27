@@ -489,7 +489,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      "/subscriptions-v2",
+      "/subscriptions",
       normalizeCreateSubscriptionRequest(body),
       opts,
       true,
@@ -499,7 +499,7 @@ export class ArcPayClient {
   async getSubscription(subscriptionId: string, opts: RequestOptions = {}): Promise<Subscription> {
     return this.request<Subscription>(
       "GET",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}`,
       undefined,
       opts,
     );
@@ -512,7 +512,7 @@ export class ArcPayClient {
     requireNonBlankFilter(query.external_id, "external_id");
     return this.request<SubscriptionList>(
       "GET",
-      appendQuery("/subscriptions-v2", query),
+      appendQuery("/subscriptions", query),
       undefined,
       opts,
     );
@@ -526,7 +526,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/cancel`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`,
       body,
       opts,
     );
@@ -539,7 +539,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/uncancel`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/uncancel`,
       undefined,
       opts,
     );
@@ -552,7 +552,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/pause`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/pause`,
       body,
       opts,
     );
@@ -564,7 +564,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/resume`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/resume`,
       undefined,
       opts,
     );
@@ -581,7 +581,7 @@ export class ArcPayClient {
   ): Promise<BillingCycle> {
     return this.request<BillingCycle>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/retry`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/retry`,
       undefined,
       opts,
       true,
@@ -601,7 +601,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/billing-hold`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/billing-hold`,
       body,
       opts,
       true,
@@ -621,7 +621,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/billing-hold/payment`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/billing-hold/payment`,
       body,
       opts,
       true,
@@ -640,7 +640,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "DELETE",
-      appendQuery(`/subscriptions-v2/${encodeURIComponent(subscriptionId)}/billing-hold`, {
+      appendQuery(`/subscriptions/${encodeURIComponent(subscriptionId)}/billing-hold`, {
         hold_id: holdId,
       }),
       undefined,
@@ -662,7 +662,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/pay`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/pay`,
       body,
       opts,
       true,
@@ -682,7 +682,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/update`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/update`,
       body,
       opts,
       true,
@@ -699,7 +699,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "DELETE",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/pending-update`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/pending-update`,
       undefined,
       opts,
       true,
@@ -713,7 +713,7 @@ export class ArcPayClient {
   ): Promise<BillingCycleList> {
     return this.request<BillingCycleList>(
       "GET",
-      appendQuery(`/subscriptions-v2/${encodeURIComponent(subscriptionId)}/billing-cycles`, query),
+      appendQuery(`/subscriptions/${encodeURIComponent(subscriptionId)}/billing-cycles`, query),
       undefined,
       opts,
     );

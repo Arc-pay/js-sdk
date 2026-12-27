@@ -35,7 +35,9 @@ export interface paths {
     };
     /**
      * Get payment-method analytics breakdown
-     * @description Get payment-method analytics breakdown.
+     * @description Get payment-method analytics breakdown. One row per brand: payments made with `upi` and
+     *     `upi_in` are counted in the `upi` row, and every card route in `bank_card`. A method
+     *     without a brand has its own row.
      *
      *     Required API key permission: `analytics.read`.
      */
@@ -372,12 +374,12 @@ export interface paths {
      *     The public flow is bank-neutral:
      *
      *     1. `POST /cards/setup` creates a setup payment with `status=created`.
-     *     2. Request `POST /payments/{id}/card-entry-ticket`, then send the card to
-     *        `POST /card-entry/payment` on the card-entry host to obtain the token.
-     *     3. Execute with `POST /payments/{id}/execute`.
+     *     2. Mount the JS SDK Hosted Fields and call `elements.tokenize()` with the
+     *        setup payment `id`. It returns a single-use `card_token_id`.
+     *     3. Execute with `POST /payments/{id}/execute` and that token.
      *     4. Complete `next_action.three_ds` exactly like a normal direct API card
      *        payment when 3DS Method or challenge is required.
-     *     5. Use the returned `card_token_id`, webhook payload, or
+     *     5. Use the reusable `card_token_id` of the execute response, webhook payload, or
      *        `GET /payments/{id}` after terminal status.
      *
      *     The setup payment has `amount=0`: nothing is charged and, on success, it
@@ -483,7 +485,9 @@ export interface paths {
      *     outside 1..100 answers `422 invalid_request` (`limit must be between 1 and
      *     100`); a `status` that is not one of the listed values, and a parameter
      *     that cannot be parsed (for example a non-integer `limit`), answer
-     *     `400` (`invalid_request` and `parse_error`).
+     *     `400` (`invalid_request` and `parse_error`). A `created_from` that is not before
+     *     `created_to` answers `400 invalid_request`. Keep the same filters while
+     *     following `cursor`.
      *
      *     Required API key permission: `customer_transfers.read`.
      */
@@ -1486,6 +1490,10 @@ export interface paths {
      *     same one; the same key with a different amount returns
      *     `409 idempotency_conflict`.
      *
+     *     `201` means the refund was recorded, not that it succeeded: read its
+     *     `status`. A refund the bank refused is answered `201` with
+     *     `status: failed`; the sale is unchanged.
+     *
      *     Required API key permission: `foreign_pos.refunds.write`.
      */
     post: operations["createForeignPosRefund"];
@@ -1669,16 +1677,14 @@ export interface paths {
      *     (the payer approves on their phone: execute with `phone_push`), `card_entry`
      *     (a card method paid through Hosted Fields), or neither (a provider page:
      *     execute with `redirect`). `bank_card` is read from
-     *     `capabilities.interactions` instead: `card_entry` means Hosted Fields (with
-     *     or without the `card_entry` block), `redirect` means a provider page
+     *     `capabilities.interactions` instead: `card_entry` means Hosted Fields, `redirect` means a provider page
      *     (execute without `card_token_id`); without `capabilities` `bank_card`
      *     is paid through Hosted Fields.
      *
      *     What to ask the payer for is in `currency_coverage[].requirements`, per
      *     currency: whether `payer_country` and each buyer field are required,
      *     conditional or not needed. When it is absent, the requirements are not
-     *     known: send `payer_country` when you know it and follow `capabilities` and
-     *     `card_entry`.
+     *     known: send `payer_country` when you know it and follow `capabilities`.
      *
      *     The list is ordered by `method`, (ascending, byte order); the order is stable between requests and does not depend on the
      *     filters. An answer without methods is `200` with `[]`, not an error: the
@@ -1785,17 +1791,18 @@ export interface paths {
      * @description Creates a draft payment and returns `status=created`. Bank execution is a
      *     separate step:
      *
-     *     - Direct API / custom form: obtain a card-entry ticket with the browser-safe
-     *       publishable key (`POST /payments/{id}/card-entry-ticket`), send card data
-     *       to `POST /card-entry/payment` on the card-entry host, then call `/payments/{id}/execute` from the merchant backend with a
+     *     - Direct API / custom form: mount the JS SDK Hosted Fields with a
+     *       publishable key, call `elements.tokenize()` to get a `card_token_id`,
+     *       then call `/payments/{id}/execute` from the merchant backend with a
      *       secret key.
      *     - Hosted Payment Page: create a payment link or HPP
      *       session; the HPP service executes the payment after the buyer chooses a
      *       method.
      *
      *     If `callback_url` is provided, Arc Pay sends a dynamic callback for this
-     *     payment. Active portal webhook endpoints subscribed to the event can also
-     *     receive the payment event. Omitting `callback_url` disables only the
+     *     payment. Active portal webhook endpoints subscribed to the event receive
+     *     it as well; if such an endpoint has the same URL, only its request is
+     *     sent. Omitting `callback_url` disables only the
      *     payment-specific dynamic callback; it does not disable portal webhook
      *     delivery.
      *
@@ -1993,6 +2000,39 @@ export interface paths {
      *     Requires a secret API key (sk_*), so the browser must call the merchant
      *     backend first; do not expose `sk_*` to browser JavaScript.
      *
+     *     The Method step needs a real browser (a headless browser is enough). Submit
+     *     `next_action.three_ds.submit` (a POST form with the field `threeDSMethodData`)
+     *     into a hidden iframe, wait for the iframe `load` event or about 10 seconds,
+     *     then call this endpoint. The issuer script inside the iframe posts its result
+     *     to an Arc Pay address, not to you; Arc Pay does not trust the indicator
+     *     alone. For card routes whose bank reports the notification (Sber), Arc Pay
+     *     waits up to 25 seconds for it before it calls the bank, and sends `N`
+     *     instead of `Y` or `U` when it did not come. So:
+     *
+     *     - With the browser step and `Y`, the call takes a few seconds and the
+     *       issuer sees real device data (frictionless is possible).
+     *     - With no browser step (an HTTP client only) and `Y`, the call takes about
+     *       28 seconds, Arc Pay sends `N` to the bank and the issuer decides: a
+     *       challenge (a visible browser step you must be able to show), approval,
+     *       or a decline. Set the client timeout of this call to at least 60 seconds.
+     *     - With `N` the call takes a few seconds and the issuer is told the Method
+     *       did not run. Use it when the iframe failed or timed out.
+     *     - If this endpoint is never called, the payment stays `pending_3ds` (no
+     *       further event and no error) until the payment expires; then it becomes
+     *       `timeout`, which Arc Pay reconciles. Poll `GET /payments/{id}` or wait for webhooks.
+     *
+     *     A repeated call for a payment that already moved on answers `200` with the
+     *     current status. Refusals: `400 invalid_completion_indicator`,
+     *     `400 missing_trans_id`, `400 missing_idempotency_key`, `404 not_found`;
+     *     an unknown body field is `400 invalid_request`. A declined or failed 3-D
+     *     Secure step ends as `declined` or `failed` with `decline_code` `3ds_failed`;
+     *     the optional `failure_reason` (`three_ds_method_not_completed` or
+     *     `three_ds_challenge_failed`) tells the two causes apart without changing the status
+     *     or the code. The response also carries `applied_completion_indicator`: the indicator
+     *     Arc Pay really sent to the bank (`N` after a downgrade of your `Y`).
+     *     Whether the issuer approves, challenges or declines after `N` is its own
+     *     decision and differs by card and bank; the sandbox usually approves.
+     *
      *     Required API key permission: `payments.write`.
      */
     post: operations["completeThreeDSMethod"];
@@ -2042,7 +2082,7 @@ export interface paths {
      *     For `bank_card`
      *     the route is resolved from the payment (currency,
      *     `payer_country`) and decides the interaction. When it is card entry, pass the `card_token_id`
-     *     returned by `POST /card-entry/payment` on the card-entry host (a missing token is refused with
+     *     that `elements.tokenize()` of the JS SDK Hosted Fields returned (a missing token is refused with
      *     `400 missing_card_token_id`); `browser_info` is optional and normalized server-side. When it is a
      *     provider-page route, send no card data and no token: Arc Pay answers `status=pending`
      *     with `redirect_url` (the same address is in `wallet_action.url`) exactly as described below for card
@@ -2053,16 +2093,25 @@ export interface paths {
      *     payment `pending` and the buyer can retry on the same provider page; without a successful attempt
      *     the payment becomes `declined` after about 60 minutes, `decline_code` `do_not_honor`
      *     (`merchant_canceled` when a cancel was requested), event `payment.declined`. Of the buyer fields
-     *     only `required_payer_fields` matter on such a route, even when `capabilities.payer_fields` is
-     *     `all`. Buyer fields
-     *     (`customer_name`, `customer_phone`, `billing`, and `customer_email` when the payment was created without
+     *     only `required_payer_fields` matter on such a route. Buyer fields
+     *     (`customer_name`, `customer_phone`, `billing_address`, and `customer_email` when the payment was created without
      *     it) are required for `bank_card`
-     *     only when the resolved route needs them; discovery (`payer_input`, `capabilities.interaction`,
-     *     `capabilities.payer_fields`) tells which, and a missing one is refused with
+     *     only when the resolved route needs them; discovery (`payer_input`, `capabilities.interactions`,
+     *     `capabilities.required_payer_fields`) tells which, and a missing one is refused with
      *     `payment_missing_buyer_field` before anything is reserved. A route that needs a payer country
      *     refuses a payment without one with `payment_not_routable`, cause `payer_country_required`. For wallet/APM methods such
-     *     as `sbp` and `sberpay`, pass `wallet_interaction`; Arc Pay returns a typed
-     *     `wallet_action` that the merchant-hosted form or SDK renders.
+     *     as `sbp` and `sberpay`, `wallet_interaction` is optional; Arc Pay returns a typed
+     *     `wallet_action` that the merchant-hosted form or SDK renders. No method requires
+     *     `wallet_interaction`: a sent object is validated (`provider` must equal `payment_method`,
+     *     `surface` and `action` must be valid values), and an absent object or field is filled.
+     *     A built-in wallet takes `surface: merchant_web` and `action: redirect`; a method of a
+     *     payment provider takes its action from the resolved route (`redirect` for a route paid
+     *     on the provider page, `phone_push` for a route that takes `payer_input`). A route that
+     *     offers neither needs the merchant's choice: execute without `wallet_interaction.action`
+     *     is then refused with `400 invalid_request`, message
+     *     `wallet_interaction is required for <payment_method> execute` (or
+     *     `wallet_interaction.action is invalid` when an object without `action` was sent),
+     *     before anything is reserved; repeat it with the action and the same `Idempotency-Key`.
      *
      *     Card payments always use `payment_method: "bank_card"`; provider card routes are routes of
      *     `bank_card`, not separate methods. Discovery (`capabilities.interactions`) tells how the
@@ -2074,10 +2123,11 @@ export interface paths {
      *     page stays valid for 25 minutes; a payment not paid by then ends as `timeout`, and a card
      *     declined on the provider page may not be reported before that.
      *
-     *     A route with a `card_entry` interaction is paid as follows: tokenize the card with a card-entry ticket and pass
-     *     `card_token_id`, never `wallet_interaction`. The provider needs buyer data, so also send
-     *     `customer_name`, `customer_phone` (unless the payment has one) and `billing`; `customer_email`
-     *     comes from the payment, or from this request when the payment was created without it. Arc Pay answers `status=pending` with `redirect_url` (the same
+     *     A route with a `card_entry` interaction is paid as follows: tokenize the card with Hosted Fields and pass
+     *     `card_token_id`, never `wallet_interaction`. Send the buyer fields the resolved route
+     *     declares (discovery `capabilities.required_payer_fields`): `customer_name`, `customer_phone` (unless the payment
+     *     has one), `billing_address` and `customer_email` (from the payment, or from this request when the
+     *     payment was created without it) are required only when the route lists them. Arc Pay answers `status=pending` with `redirect_url` (the same
      *     address is in `wallet_action.url`): send the buyer's browser there to complete the
      *     card action. When the buyer returns, Arc Pay itself receives the browser at
      *     `GET /v1/3ds-callback` on the API host (an Arc Pay-owned return address that Arc Pay
@@ -2088,8 +2138,9 @@ export interface paths {
      *     only link returns the buyer to that same provider page; while the outcome is open without such
      *     a page it shows a processing page; a final payment with no usable return URL gets a neutral
      *     page asking the buyer to return to the shop.
-     *     Final state arrives by webhook and `GET /payments/{id}`. A missing buyer field is refused
-     *     with `payment_missing_buyer_field` before anything is reserved.
+     *     Final state arrives by webhook and `GET /payments/{id}`. A buyer field the route declares
+     *     and the request and payment lack is refused with `payment_missing_buyer_field` before
+     *     anything is reserved; the message lists only those fields.
      *
      *     Arc Pay maps the method to the internal route configured for
      *     the merchant's shop and initiates the bank authorization. May return
@@ -2101,14 +2152,22 @@ export interface paths {
      *     `confirmPayment()`/`handleNextAction()` helpers instead of building a
      *     bank-specific 3DS state machine. Raw REST integrations should follow the
      *     same contract: branch only on `next_action.type`,
-     *     `next_action.three_ds.phase`, `wallet_action.action`, and Arc Pay
+     *     `next_action.type`, `wallet_action.action`, and Arc Pay
      *     payment statuses.
      *
      *     3DS branch rules:
      *
      *     - If `next_action.type=three_ds_method`, render the returned hidden form
-     *       in an iframe. After it completes or times out, your backend calls the
-     *       `completion_endpoint` with `three_ds_server_trans_id`.
+     *       in an iframe **in the payer's real browser**. After it completes or
+     *       times out, your backend calls the `completion_endpoint` with
+     *       `three_ds_server_trans_id`. The step cannot be done server-side: the
+     *       issuer's page inside the iframe runs a fingerprint script in the browser
+     *       and then notifies Arc Pay itself (an Arc Pay-owned address that you never
+     *       call or supply). Arc Pay passes `Y` to the bank only when that
+     *       notification arrived; a `Y` without it is downgraded to `N`. Without the
+     *       step the issuer gets no device data, so frictionless approval is lost:
+     *       it either asks for a visible challenge or declines (`decline_code`
+     *       `3ds_failed`). See `complete-3ds-method` for timing and behaviour.
      *     - If `next_action.type=three_ds_challenge`, render the returned visible
      *       browser POST form. Arc Pay standardizes 3DS 1.x and 2.x into the same
      *       `submit` object, so integrations do not branch on bank-specific fields.
@@ -2245,7 +2304,9 @@ export interface paths {
      *     `capture_mode=two_stage` the amount is only held: the payment returns
      *     `status=authorized`, and you finish it with `POST /payments/{id}/capture`
      *     or release it with `POST /payments/{id}/void`. A hold that is neither captured nor
-     *     voided within 72 hours of authorization is voided by Arc Pay (`payment.voided`).
+     *     voided within 72 hours of authorization is voided by Arc Pay (`payment.voided`; when
+     *     part of it was captured, the payment stays `captured` and the release of the remainder
+     *     is the opt-in `payment.authorization_released`).
      *
      *     This is the public REST surface for the existing card-on-file payment
      *     service contract. It does not collect PAN/CVV and does not expose card
@@ -2323,6 +2384,10 @@ export interface paths {
      * Generate balance report
      * @description Generate balance report.
      *
+     *     A report made for one shop contains that shop's ledger entries only:
+     *     withdrawals and operator adjustments belong to no shop and are not in it,
+     *     so its totals do not reconcile with the merchant balance.
+     *
      *     Required API key permission: `reports.write`.
      */
     post: operations["generateBalanceReport"];
@@ -2368,7 +2433,26 @@ export interface paths {
      * Generate transactions report
      * @description Generate transactions report.
      *
-     *     Required API key permission: `reports.write`.
+     *     The report lists payments, refunds, chargebacks and customer payouts. Rows of refunds,
+     *     chargebacks and payouts have a negative amount. A payout is dated by its completion,
+     *     one that is not completed by its creation.
+     *
+     *     Read columns by their header: new columns are added at the end. The operation type column
+     *     names the operation. Commission and net are in the settlement currency, which has its own
+     *     column and differs from the payment currency when the payer paid in another one. On a refund
+     *     row the commission is the fee of the refund and the net is minus the amount and the fee. A
+     *     chargeback row has them once the dispute is decided: minus the disputed amount and its fee when it
+     *     is lost, zero when it is won.
+     *
+     *     The amount is the amount of the payment. The captured column is what was actually
+     *     charged: it is lower after a partial capture and empty on unpaid payments and on rows of
+     *     refunds, chargebacks and payouts.
+     *
+     *     The `status`, `payment_method` and `payment_flow_id` filters describe payments, so a report
+     *     with any of them has no payouts.
+     *
+     *     Required API key permission: `reports.write`. Payouts also need `customer_transfers.read`:
+     *     without it the report has no payout rows.
      */
     post: operations["generateTransactionsReport"];
     delete?: never;
@@ -2410,6 +2494,12 @@ export interface paths {
      * List settlement ledger entries
      * @description List settlement ledger entries.
      *
+     *     A key bound to one shop sees that shop's entries only. Entries that belong
+     *     to no shop, such as withdrawals and operator adjustments, are not
+     *     returned to it, while the balance and `balance_after` cover the whole
+     *     merchant account. The rows returned to such a key therefore do not add up
+     *     to the balance.
+     *
      *     Required API key permission: `settlement.read`.
      */
     get: operations["listSettlementLedger"];
@@ -2443,6 +2533,175 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/split-payments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List split payments
+     * @description Returns the split payments of the organization and environment of the API key, newest first, without `shares`,
+     *     `items` and the share counts. Filters combine with AND.
+     *
+     *     Required API key permission: `links.read`.
+     */
+    get: operations["listSplitPayments"];
+    put?: never;
+    /**
+     * Create a split payment
+     * @description Creates one order that several payers pay together on hosted Arc Pay pages. Send `url` to the payers and
+     *     `organizer_url` to the organizer. This endpoint requires a secret API key and an `Idempotency-Key` header; never
+     *     call it from browser code.
+     *
+     *     - **Each share is an ordinary payment with its own fee.** A fixed fee is charged per share and may not be
+     *       returned when the share is refunded.
+     *     - **Wait for the status `paid`** (webhook `split_payment.paid`) before you fulfil the order. A paid share is not
+     *       a paid order.
+     *     - **Deadline.** The collection ends at `expires_at` (72 hours by default). It first moves by itself up to
+     *       `terms.auto_extensions` times, then `terms.on_incomplete` applies: `refund` (default), `keep` or `manual`.
+     *     - **Secrets.** `organizer_url` and the `url` of every share in the answer give access without a login. Send each
+     *       one only to its owner and never log them.
+     *
+     *     Repeating the request with the same key returns the same split payment in its current state and creates nothing.
+     *
+     *     Required API key permission: `links.write`.
+     */
+    post: operations["createSplitPayment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/split-payments/{split_payment_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get a split payment
+     * @description Returns the split payment with its shares and their payments. The secret pages (`organizer_url` and the
+     *     `url` of every share) are left out: only create and `/extend` return them.
+     *
+     *     Required API key permission: `links.read`.
+     */
+    get: operations["getSplitPayment"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/split-payments/{split_payment_id}/cancel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Cancel a split payment
+     * @description Stops the collection and returns the money: holds are released, captured shares are refunded. The status is
+     *     usually `reversing` until everything is returned, then `canceled` (webhook `split_payment.canceled`). A payment in
+     *     progress is returned too when it succeeds. A `paid` split payment cannot be canceled: refund its payments with
+     *     `POST /payments/{id}/refunds`.
+     *
+     *     After a network failure, `503` or `504` repeat the request with the same `Idempotency-Key`: the command runs once and the answer shows the current state.
+     *
+     *     Required API key permission: `refunds.write`, because it returns money.
+     */
+    post: operations["cancelSplitPayment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/split-payments/{split_payment_id}/decision": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Keep or refund an incomplete collection
+     * @description Ends a collection that has not reached the full amount. It is the answer to `awaiting_decision` and is also accepted
+     *     before the deadline.
+     *
+     *     - `keep`: held shares are captured, you keep what was collected and the status becomes `closed_partial`.
+     *     - `refund`: everything is returned to the payers and the status becomes `expired`.
+     *
+     *     After a network failure, `503` or `504` repeat the request with the same `Idempotency-Key`: the command runs once and the answer shows the current state.
+     *
+     *     Required API key permission: `refunds.write`, because it can return money.
+     */
+    post: operations["decideSplitPayment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/split-payments/{split_payment_id}/extend": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Move the deadline of a split payment
+     * @description Sets a later deadline for a collection that has not ended. A split payment in `awaiting_decision` opens again and
+     *     accepts payments. It does not use up `terms.auto_extensions`.
+     *
+     *     After a network failure, `503` or `504` repeat the request with the same `Idempotency-Key`: the command runs once and the answer shows the current state.
+     *
+     *     Required API key permission: `links.write`.
+     */
+    post: operations["extendSplitPayment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/split-payments/{split_payment_id}/remind": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Remind participants who have not paid
+     * @description Sends a reminder with the personal link to participants of unpaid shares, on the channels of
+     *     `terms.reminder_channels`. One share gets at most one reminder per hour; `skipped` counts the shares that got none.
+     *     Repeating the request with the same key sends nothing again and answers `queued: 0`.
+     *
+     *     Required API key permission: `links.write`.
+     */
+    post: operations["remindSplitPayment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/subscriptions": {
     parameters: {
       query?: never;
@@ -2464,63 +2723,8 @@ export interface paths {
      *     for direct API integrations. For hosted signup, redirect the customer to
      *     the HPP link instead; HPP creates the subscription automatically after the
      *     signup payment succeeds.
-     *     This v1 resource requires link_id. For subscriptions without a template,
-     *     use /v1/subscriptions-v2. Direct v1 creation returns 422 before any write,
-     *     and so does `initial_payment_id`, which only /v1/subscriptions-v2 accepts.
-     *     Direct-record reads and mutations return 409 with a migration message.
-     *     A list page containing a direct record also returns 409; use the versioned
-     *     collection to list both kinds without losing records or pagination counts.
-     *
-     *     The Idempotency-Key of a created subscription is kept permanently: it never
-     *     creates a second subscription, and reusing it with other parameters answers
-     *     409. A repeat normally returns the stored subscription; a link-based or SBP
-     *     create is validated first, so after its link or mandate became unusable the
-     *     repeat answers that error. Find the subscription by external_id then.
-     *
-     *     `retry_schedule` sets the days between charge retries of a failed cycle.
-     *     `items` and `trial_items` carry receipt data of a subscription created
-     *     without `link_id`; with `link_id` they answer `422 invalid_request`.
-     *     While a deployment cannot apply these fields yet, a request carrying them
-     *     answers `503 service_unavailable` and creates nothing; retry later with
-     *     the same Idempotency-Key.
-     *     In the rare case that the subscription was created without the requested
-     *     `retry_schedule` (during a deployment), the answer is `500` with a message
-     *     that states this: the subscription exists and its id is in the message;
-     *     read it before retrying.
-     *
-     *     Required API key permission: `links.write`.
-     */
-    post: operations["createSubscription"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/subscriptions-v2": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * List subscriptions
-     * @description List subscriptions.
-     *
-     *     Required API key permission: `links.read`.
-     */
-    get: operations["listSubscriptionsV2"];
-    put?: never;
-    /**
-     * Create a subscription
-     * @description Creates a recurring subscription from an existing recurring payment link
-     *     for direct API integrations. For hosted signup, redirect the customer to
-     *     the HPP link instead; HPP creates the subscription automatically after the
-     *     signup payment succeeds.
-     *     Versioned resource: accepts direct subscriptions without link_id as well
-     *     as linked subscriptions. Direct responses omit link_id. Tenant scope,
-     *     authentication and billing semantics remain the same as the v1 resource.
+     *     Accepts subscriptions created from a recurring link and direct subscriptions
+     *     without `link_id`. Direct responses omit `link_id`.
      *
      *     The Idempotency-Key of a created subscription is kept permanently: it never
      *     creates a second subscription, and reusing it with other parameters answers
@@ -2549,437 +2753,7 @@ export interface paths {
      *
      *     Required API key permission: `links.write`.
      */
-    post: operations["createSubscriptionV2"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/subscriptions-v2/{subscription_id}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Get a subscription
-     * @description Get a subscription.
-     *
-     *     Required API key permission: `links.read`.
-     */
-    get: operations["getSubscriptionV2"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/subscriptions-v2/{subscription_id}/billing-cycles": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * List subscription billing cycles
-     * @description List subscription billing cycles.
-     *
-     *     Required API key permission: `links.read`.
-     */
-    get: operations["listSubscriptionBillingCyclesV2"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/subscriptions-v2/{subscription_id}/billing-hold": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Place a billing hold
-     * @description Stops every automatic charge of the subscription (scheduled charges, retries and manual retries)
-     *     while you collect a payment for it with the Payments API. Use it to pay a `past_due`
-     *     subscription:
-     *
-     *     1. Place the hold (this operation).
-     *     2. Create the payment with `POST /v1/payments`: the subscription `customer_id` and currency, the
-     *        price of the unpaid period, `payment_method` `bank_card` or `sbp`; add `save_card: true` to make
-     *        the saved card or SBP mandate the new instrument of the subscription.
-     *     3. Bind the payment with `POST .../billing-hold/payment` before you execute it.
-     *     4. Execute the payment and complete 3-D Secure.
-     *     5. Pass the captured payment to `POST .../pay`.
-     *
-     *     An unbound hold stops charges until `expires_at` (`expires_in` seconds, default 1800). A hold with a
-     *     bound payment does not expire: it stops charges until the payment pays the subscription, or until it
-     *     can no longer take money (declined, failed, expired, voided, fully refunded or charged back; then
-     *     release the hold, or Arc Pay releases it). A bound payment that was captured but not passed to `pay`
-     *     keeps every charge stopped until you pass it to `pay`, refund it in full, or it is charged back.
-     *
-     *     A hold is accepted in status `trial`, `active` and `past_due`. A bound payment is consumed by `pay`
-     *     (a `past_due` subscription) and by `update` with `payment_id` (the top-up of a price increase of an
-     *     `active` subscription). A `trial` subscription has no command that consumes a payment: do not bind a
-     *     payment to its hold, because a captured payment bound to such a hold stops billing until it is
-     *     refunded.
-     *
-     *     A repeat with the same Idempotency-Key returns the same hold; the same key with another
-     *     `expires_in` answers `409 idempotency_conflict`. Refusals (nothing changes): `409
-     *     billing_hold_conflict` (a hold is in force or has a bound payment; an expired unbound hold is
-     *     replaced instead), `409 billing_charge_in_progress` (a charge of the subscription may be on its
-     *     way; retry once its billing cycle has an outcome), `409 subscription_paused`, `409
-     *     subscription_canceled`, `409 subscription_cancel_scheduled`. Canceling the subscription or
-     *     scheduling its cancellation removes the hold; pause and resume keep it.
-     *     While a deployment does not support this operation yet it answers `503 service_unavailable` and
-     *     nothing changes; retry later with the same Idempotency-Key.
-     *
-     *     Required API key permission: `links.write`.
-     */
-    post: operations["createSubscriptionBillingHoldV2"];
-    /**
-     * Release a billing hold
-     * @description Removes the hold named by `hold_id`, so charges resume on the subscription's schedule. A hold
-     *     without a bound payment is removed at once. With a bound payment it is removed only once that
-     *     payment can no longer take money: declined, failed, expired, voided, fully refunded, charged back
-     *     or open for a new attempt (`new_attempt_allowed`); otherwise `409 billing_hold_payment_in_progress`
-     *     (a captured payment counts as in progress: pass it to `pay` or refund it first). A subscription
-     *     without a hold is returned unchanged; a `hold_id` that is not the subscription's hold answers
-     *     `409 billing_hold_conflict`. A successful `pay` removes the hold itself.
-     *     A repeat with the same Idempotency-Key returns the stored result.
-     *     While a deployment does not support this operation yet it answers `503 service_unavailable` and
-     *     nothing changes.
-     *
-     *     Required API key permission: `links.write`.
-     */
-    delete: operations["releaseSubscriptionBillingHoldV2"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/subscriptions-v2/{subscription_id}/billing-hold/payment": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Bind a payment to the billing hold
-     * @description Binds the payment you created for the hold, before you execute it. While it is bound the hold does
-     *     not expire, so a slow 3-D Secure or a `timeout` that later becomes `captured` cannot meet an
-     *     automatic charge of the same period. Always bind: if an unbound hold expires while the buyer is
-     *     paying, an automatic retry can charge the period, and `pay` then answers `409
-     *     billing_period_changed` (refund the payment).
-     *
-     *     The payment must be of the same environment and organization (otherwise `422
-     *     attached_payment_not_found`), `customer_id` and currency as the subscription, and created no earlier
-     *     than the hold, with a few seconds of clock tolerance (otherwise `422 attached_payment_mismatch` with
-     *     `param` `customer_id`, `currency` or `created_at`). Binding the same payment again returns the
-     *     subscription unchanged. Another payment replaces the bound one only after the bound one can no longer
-     *     take money; while it can still succeed the answer is `409 billing_hold_conflict`. A `hold_id` that is
-     *     not the subscription's hold also answers `409 billing_hold_conflict`. A payment already used by a
-     *     subscription, a payment link or invoice, a subscription charge, or bound to another subscription's
-     *     hold answers `409 payment_already_attached`. An expired hold still takes the payment when no charge
-     *     was started after it expired; otherwise `409 billing_charge_in_progress`. The state refusals of
-     *     placing a hold apply (`409 subscription_paused`, `subscription_canceled`,
-     *     `subscription_cancel_scheduled`).
-     *     A repeat with the same Idempotency-Key returns the stored result; the same key with another body
-     *     answers `409 idempotency_conflict`.
-     *     While a deployment does not support this operation yet it answers `503 service_unavailable` and
-     *     nothing changes.
-     *
-     *     Required API key permission: `links.write`.
-     */
-    post: operations["bindSubscriptionBillingHoldPaymentV2"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/subscriptions-v2/{subscription_id}/cancel": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Cancel a subscription
-     * @description Cancels a subscription at once, or with `cancel_at_period_end: true`
-     *     schedules the cancellation for the end of the paid current period.
-     *     Scheduling answers `409` when there is no paid period left to wait for
-     *     (status `past_due`, a pause after the period ended, a charge of the next
-     *     period in flight, or a trial whose price was not charged yet); cancel at
-     *     once instead. While a deployment cannot schedule a cancellation yet, a
-     *     request with `cancel_at_period_end: true` answers
-     *     `503 service_unavailable` and the subscription is not changed. In the
-     *     rare case that the subscription changed without the requested option
-     *     (for example it was canceled at once during a deployment), the answer is
-     *     `500` with a message that states what happened; read the subscription
-     *     before retrying.
-     *
-     *     Required API key permission: `links.write`.
-     */
-    post: operations["cancelSubscriptionV2"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/subscriptions-v2/{subscription_id}/pause": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Pause a subscription
-     * @description Pause a subscription.
-     *
-     *     Required API key permission: `links.write`.
-     */
-    post: operations["pauseSubscriptionV2"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/subscriptions-v2/{subscription_id}/pay": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Pay the unpaid period
-     * @description Pays the unpaid period of a `past_due` subscription with a captured payment, instead of waiting for
-     *     the next automatic retry. Take a billing hold and bind the payment first (see `POST
-     *     .../billing-hold`). The payment must cost exactly the price of the unpaid period, computed when the
-     *     request is applied: the subscription `amount`, or the full price for the period after a trial.
-     *
-     *     On success the billing cycle of that period becomes `paid` with this `payment_id`, retries are
-     *     reset, the period moves on and the subscription becomes `active` (or stays in its trial schedule),
-     *     the hold is removed and the usual `billing.success` webhook is sent. If the paid period has already
-     *     ended, the next period is charged right away. A payment made with `save_card` (bank card) or a saved
-     *     `card_token_id` makes that card the instrument of the subscription; an `sbp` payment made with
-     *     `save_card` makes its SBP mandate the instrument; any other payment leaves the instrument unchanged.
-     *
-     *     Refusals (nothing changes): `409 subscription_not_past_due`, `409 subscription_paused`, `409
-     *     subscription_canceled`; `409 billing_charge_in_progress` (an automatic charge of the period may
-     *     still take the money; retry once its billing cycle has an outcome); `409 billing_hold_conflict` (the
-     *     hold is bound to another payment); `409 billing_period_changed` (the period was paid or moved
-     *     meanwhile: refund this payment); the payment checks `422 attached_payment_not_found`,
-     *     `attached_payment_mismatch` (`param` `customer_id`, `currency`, `payment_method` or `amount`),
-     *     `attached_payment_failed`, `attached_payment_too_old` and `409 attached_payment_not_captured`,
-     *     `payment_already_attached`, `payment_method_not_ready`, `mandate_not_ready` (the saved card or
-     *     mandate is not recorded yet; retry later with the same Idempotency-Key). A card token or mandate the
-     *     bank did not return within 15 minutes will not appear: refund the payment or save the instrument
-     *     again.
-     *     A repeat with the same Idempotency-Key returns the stored result; the same key with another
-     *     `payment_id` answers `409 idempotency_conflict`.
-     *     While a deployment does not support this operation yet it answers `503 service_unavailable` and
-     *     nothing changes.
-     *
-     *     Required API key permission: `links.write`.
-     */
-    post: operations["paySubscriptionV2"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/subscriptions-v2/{subscription_id}/pending-update": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    /**
-     * Cancel the pending change
-     * @description Removes the change stored with `apply` `next_period`, so the current price and instrument stay.
-     *     A subscription without a pending change answers `404 pending_update_not_found`; a canceled subscription
-     *     answers `409 subscription_canceled`. A repeat with the same Idempotency-Key returns the stored result.
-     *     The `subscription.updated` webhook with `change` `canceled` is sent.
-     *     While a deployment does not support this operation yet it answers `503 service_unavailable` and
-     *     nothing changes.
-     *
-     *     Required API key permission: `links.write`.
-     */
-    delete: operations["cancelSubscriptionPendingUpdateV2"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/subscriptions-v2/{subscription_id}/resume": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Resume a paused subscription
-     * @description Resume a paused subscription. Only a subscription in status `paused` can be
-     *     resumed; any other status answers HTTP 409 `subscription_not_paused`.
-     *
-     *     Paused time is never charged: inside an already paid period the billing
-     *     dates stay, after it a new period starts at the moment of resume and is
-     *     charged by the next billing run.
-     *
-     *     Required API key permission: `links.write`.
-     */
-    post: operations["resumeSubscriptionV2"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/subscriptions-v2/{subscription_id}/retry": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Retry subscription billing
-     * @description Retry subscription billing.
-     *
-     *     Required API key permission: `links.write`.
-     */
-    post: operations["retrySubscriptionBillingV2"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/subscriptions-v2/{subscription_id}/uncancel": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Remove a scheduled cancellation
-     * @description Removes a cancellation scheduled with `cancel_at_period_end: true`: the
-     *     subscription keeps its status and is charged again from
-     *     `current_period_end`. Calling it for a subscription without a scheduled
-     *     cancellation returns the subscription unchanged. A subscription that is
-     *     already canceled answers `409`.
-     *     While a deployment does not support this operation yet it answers
-     *     `503 service_unavailable` and nothing changes.
-     *
-     *     Required API key permission: `links.write`.
-     */
-    post: operations["uncancelSubscriptionV2"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/subscriptions-v2/{subscription_id}/update": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Change the price or the payment method
-     * @description Changes the price (`amount`) and/or the payment instrument of the subscription, immediately
-     *     (`apply` `now`) or from the next period (`apply` `next_period`).
-     *
-     *     `apply` `now`:
-     *     - instrument only (`card_token_id` or `mandate_payment_id`): allowed in `trial`, `active`, `paused` and
-     *       `past_due` (also with a scheduled cancellation); the next charge, in `past_due` the next retry, uses the
-     *       new instrument. A card must be a saved card of the subscription's customer; an SBP change takes
-     *       the mandate of a captured `save_card` payment (`mandate_payment_id`).
-     *     - price increase of an `active` subscription: pay the difference first. Place a billing hold, create the
-     *       payment with the Payments API (the subscription `customer_id` and currency, `bank_card` or `sbp`,
-     *       for the amount you computed), bind it to the hold, execute it, and when it is `captured` send
-     *       `payment_id`, `top_up_amount` (exactly the captured amount), the new `amount` and
-     *       `expected_current_period_end` (the `current_period_end` you computed the difference for). The
-     *       period, the dates and the billing cycles do not change: no new cycle is created and nothing is
-     *       charged again; the payment is attached to the subscription and the hold is removed. A top-up needs a
-     *       captured payment for exactly `top_up_amount`, with the rules of `pay` for the payment (same customer,
-     *       currency, environment and organization, `bank_card` or `sbp`, not refunded, created at most 24
-     *       hours ago, not used for anything else). The top-up does not change the instrument unless the same
-     *       request names one.
-     *     - trial subscription: the price changes without a payment (the price after the trial is not charged
-     *       yet); `payment_id` is `422 invalid_request`. A billing hold on a trial subscription has no command
-     *       that consumes its payment.
-     *     - an immediate price decrease, any immediate price change of a `past_due` or `paused` subscription, an
-     *       increase without `payment_id`, and a request that changes nothing are `422 invalid_request`; use
-     *       `next_period` for them.
-     *
-     *     `apply` `next_period` moves no money: the change is stored as `pending_update` of the subscription (a new
-     *     request replaces it; `DELETE .../pending-update` removes it) and is applied before the first charge of a
-     *     period that starts at or after its `effective_at`. A successful `now` change removes the pending part it
-     *     replaces. Cancellation of the subscription removes the pending change; a scheduled cancellation keeps it.
-     *     A pending change that is not applicable yet because of a hold, a charge in flight or a charge already
-     *     recorded for its period waits for the next period.
-     *
-     *     The `subscription.updated` webhook reports the change (`accepted`, `applied`, `canceled`).
-     *
-     *     Refusals (nothing changes): `409 subscription_canceled`, `subscription_cancel_scheduled` (price and
-     *     `next_period`), `409 billing_charge_in_progress`, `billing_hold_conflict`, `billing_period_changed` (the
-     *     period or price moved since you computed the top-up: refund the payment), the payment and instrument
-     *     checks `422 attached_payment_not_found`, `attached_payment_mismatch` (`param` `customer_id`, `currency`,
-     *     `payment_method` or `amount`), `attached_payment_failed`, `attached_payment_too_old`, and `409
-     *     attached_payment_not_captured`, `payment_already_attached`, `payment_method_not_ready`,
-     *     `mandate_not_ready` (retry later with the same Idempotency-Key).
-     *     A repeat with the same Idempotency-Key returns the stored result; the same key with another body answers
-     *     `409 idempotency_conflict`.
-     *     While a deployment does not support this operation yet it answers `503 service_unavailable` and
-     *     nothing changes.
-     *
-     *     Required API key permission: `links.write`.
-     */
-    post: operations["updateSubscriptionTermsV2"];
+    post: operations["createSubscription"];
     delete?: never;
     options?: never;
     head?: never;
@@ -3042,8 +2816,7 @@ export interface paths {
     /**
      * Place a billing hold
      * @description Stops every automatic charge of the subscription (scheduled charges, retries and manual retries)
-     *     while you collect a payment for it with the Payments API. This v1 resource accepts only
-     *     subscriptions created from a link; a direct subscription answers `409` with a migration message. Use it to pay a `past_due`
+     *     while you collect a payment for it with the Payments API. Use it to pay a `past_due`
      *     subscription:
      *
      *     1. Place the hold (this operation).
@@ -3259,8 +3032,6 @@ export interface paths {
     /**
      * Cancel the pending change
      * @description Removes the change stored with `apply` `next_period`, so the current price and instrument stay.
-     *     This v1 resource accepts only subscriptions created from a link; a direct subscription answers `409`
-     *     with a migration message.
      *     A subscription without a pending change answers `404 pending_update_not_found`; a canceled subscription
      *     answers `409 subscription_canceled`. A repeat with the same Idempotency-Key returns the stored result.
      *     The `subscription.updated` webhook with `change` `canceled` is sent.
@@ -3365,8 +3136,6 @@ export interface paths {
      * Change the price or the payment method
      * @description Changes the price (`amount`) and/or the payment instrument of the subscription, immediately
      *     (`apply` `now`) or from the next period (`apply` `next_period`).
-     *     This v1 resource accepts only subscriptions created from a link; a direct subscription answers `409`
-     *     with a migration message.
      *
      *     `apply` `now`:
      *     - instrument only (`card_token_id` or `mandate_payment_id`): allowed in `trial`, `active`, `paused` and
@@ -3435,6 +3204,7 @@ export interface components {
       | "pending_3ds"
       | "authorized"
       | "captured"
+      | "voided"
       | "declined"
       | "failed"
       | "timeout"
@@ -3442,24 +3212,36 @@ export interface components {
     AnalyticsPaymentStage: components["schemas"]["analytics-payment-stage"];
     /** @description Summary metrics for payments created in [from,to), with payment outcomes evaluated as of to. */
     AnalyticsSummary: {
+      /** @description Share of attempted payments that were paid, paid_count divided by attempted_count, in basis points, where 10000 is 100%. Absent when nobody tried to pay. */
+      attempt_success_rate_bps?: number;
+      /** @description Cohort payments the payer really tried to pay. Equals total_count without not_attempted_count and card_setup_count. */
+      attempted_count?: number;
       /**
        * Format: int64
-       * @description total_volume divided by success_count in minor units. When `avg_amount` is listed in unavailable_fields this value is 0 and MUST NOT be used.
+       * @description total_volume divided by the number of captured payments with a non-zero amount, in minor units. Zero-amount card verifications are not counted. When `avg_amount` is listed in unavailable_fields this value is 0 and MUST NOT be used.
        */
       avg_amount: number;
+      /** @description Zero-amount card verifications. */
+      card_setup_count?: number;
       /** @description success_count divided by total_count in basis points, where 10000 is 100%. */
       conversion_rate_bps: number;
       /** @description ISO 4217 denomination of monetary values, absent for counts-only metrics. */
       currency?: string;
-      /** @description Cohort payments in failed, declined, timeout, or expired outcome as of to. */
+      /** @description Cohort payments in failed, declined or expired outcome as of to, including payments the payer never tried to pay. Payments without a bank answer are counted in timeout_count. */
       failed_count: number;
+      /** @description Attempted payments waiting for 3-D Secure or for the bank, or authorized and neither captured nor voided. */
+      in_progress_count?: number;
       /** @description Whether monetary values are available in the returned currency. */
       monetary_available?: boolean;
       /**
        * Format: int64
-       * @description total_volume minus refund_volume. When `net_volume` is listed in unavailable_fields this value is 0 and MUST NOT be used.
+       * @description total_volume less all refunds of the same payments made up to to. It differs from total_volume minus refund_volume when payments of earlier periods were refunded. When `net_volume` is listed in unavailable_fields this value is 0 and MUST NOT be used.
        */
       net_volume: number;
+      /** @description Cohort payments the payer left without trying to pay, or that the merchant canceled unpaid. They are not failures. */
+      not_attempted_count?: number;
+      /** @description Captured cohort payments with a non-zero amount. */
+      paid_count?: number;
       /** @description Refund events in [from,to). */
       refund_count: number;
       /**
@@ -3471,6 +3253,8 @@ export interface components {
       refunded_payment_count: number;
       /** @description Cohort payments captured as of to. */
       success_count: number;
+      /** @description Attempted payments without a final answer from the bank. Not included in failed_count. */
+      timeout_count?: number;
       /** @description Unique payments with payment.created in [from,to). */
       total_count: number;
       /**
@@ -3480,6 +3264,8 @@ export interface components {
       total_volume: number;
       /** @description Names of monetary fields of this object (`total_volume`, `avg_amount`, `refund_volume`, `net_volume`) whose exact value does not fit a 64-bit integer. Each listed field is present with the value 0, and that 0 MUST NOT be used as an amount. Absent when every monetary field is available. */
       unavailable_fields?: string[];
+      /** @description Attempted payments authorized and then voided without a capture. Neither paid nor failed. */
+      voided_count?: number;
     };
     AnalyticsTimeseries: {
       /** @description Optional comparison series returned for the requested comparison scope. */
@@ -3590,6 +3376,10 @@ export interface components {
        * @description Recipient details required by the selected method, as listed in its input schema (for example a wallet
        *     phone number or an account number). Keys are 1-64 characters from `a-z`, `0-9`, `_`, `-`, `.`; values are
        *     1-512 characters. Values are write-only and never returned.
+       *     A recipient that is a bank card (`account_type` = `card`, as listed in the input schema) is never sent as
+       *     a number: enter the card in the card entry (`POST /customer-transfer-sessions/{session_id}/card-entry-ticket`,
+       *     then the returned `card_entry_url`) and send the returned `card_token_id` as the card field value. A card
+       *     number in the field is refused with `400 invalid_recipient_field`.
        */
       fields: {
         [key: string]: string;
@@ -3604,11 +3394,6 @@ export interface components {
     AttachCustomerTransferSessionSbpRequest: {
       /** @description Recipient bank-member identifier required by the selected SBP flow; use the value supplied by the recipient's bank. */
       recipient_bank_member_id: string;
-      /**
-       * @deprecated
-       * @description Deprecated and ignored. The recipient name is determined by the bank and returned in `recipient_pam` of the session after the recipient is attached; a value sent here is never used.
-       */
-      recipient_pam?: string;
       /** @description Recipient phone number associated with the SBP destination, in E.164 form (`+` followed by 8 to 15 digits, for example `+79123456789`). */
       recipient_phone: string;
       /** @description Optional merchant-owned reference for the attached recipient destination. */
@@ -3620,13 +3405,10 @@ export interface components {
      *     rendered. Optional constraint fields are advisory; final currency, amount,
      *     country, and limit validation happens when creating the payment, checkout
      *     session or payment link.
-     *     A method is paid on the payer's phone when it has `payer_input`, with Hosted
-     *     Fields when it has `card_entry`, and on a provider page when it has neither.
-     *     `bank_card` is the exception: branch on `capabilities.interactions`.
-     *     `card_entry` there means Hosted Fields (execute with `card_token_id`, also
-     *     without the `card_entry` block: bank card routes need no buyer fields), and
-     *     `redirect` means a provider or bank page (execute without a token). Without
-     *     `capabilities`, `bank_card` is paid through Hosted Fields.
+     *     `capabilities.interactions` says how a method is paid: `payer_input` (see `payer_input`),
+     *     `card_entry` (Hosted Fields; execute with `card_token_id`), `redirect` (a provider or bank
+     *     page) and the other values listed there. Without `capabilities`, `bank_card` is paid through
+     *     Hosted Fields.
      */
     "available-payment-method": {
       /**
@@ -3660,6 +3442,16 @@ export interface components {
       }[];
       /** @description True when some route behind this method has no payer-country restriction, so the method serves any payer country. See `supported_countries` for how to read the two fields together. */
       any_country?: boolean;
+      /**
+       * @description The product this method code is one variant of: `upi` for `upi_in`, `mtn_momo` for
+       *     `mtn_momo_ghana`, `apple_pay` for `apple_pay_mx`, `bank_card` for a card route code.
+       *     Group entries with one brand into one choice in your own screens. `method` is always a code
+       *     you can send. Of the brands, `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+       *     `bank_transfer` can also be sent together with `payer_country` (see the payment method code).
+       *     Absent: the method has no brand. The list can grow.
+       * @example mtn_momo
+       */
+      brand?: string;
       capabilities?: components["schemas"]["method-capabilities"];
       card_entry?: components["schemas"]["card-entry"];
       /**
@@ -3696,30 +3488,13 @@ export interface components {
       family?: string;
       /**
        * Format: uri
-       * @description URL of the display icon for this payment method.
+       * @description URL of an SVG logo of the payment method. Optional: absent for methods without a logo.
        */
       icon_url?: string;
       /** @description Availability flag for this method. */
       is_active: boolean;
-      /**
-       * Format: int64
-       * @deprecated
-       * @description Not populated; use `amount_limits`.
-       */
-      max_amount?: number;
       method: components["schemas"]["payment-method"];
-      /**
-       * Format: int64
-       * @deprecated
-       * @description Not populated; use `amount_limits`.
-       */
-      min_amount?: number;
       payer_input?: components["schemas"]["payer-input"];
-      /**
-       * @deprecated
-       * @description Method-specific sandbox enablement notes, credentials, or test scenario prerequisites. Currently not populated by the API; do not rely on it.
-       */
-      sandbox_requirements?: string;
       /**
        * @description ISO 3166-1 alpha-2 payer countries (uppercase, sorted) served by the
        *     country-restricted routes behind this method. Read it together with
@@ -3760,8 +3535,9 @@ export interface components {
        */
       supported_currencies: string[];
       /**
-       * @deprecated
-       * @description Optional merchant-facing reason when a configured method is visible but currently unavailable. Currently not populated by the API; do not rely on it.
+       * @description Why a listed method cannot be used right now. Present only when `is_active` is `false`;
+       *     the value is `temporarily_unavailable`. Treat an unknown value the same way.
+       * @example temporarily_unavailable
        */
       unavailable_reason?: string;
     };
@@ -3815,6 +3591,10 @@ export interface components {
       presentation?: components["schemas"]["ReportPresentation"];
     };
     BankBreakdown: {
+      /** @description Share of attempted payments that were paid, paid_count divided by attempted_count, in basis points, where 10000 is 100%. Absent when nobody tried to pay. */
+      attempt_success_rate_bps?: number;
+      /** @description Payments of the row the payer really tried to pay. */
+      attempted_count?: number;
       /** @description Average provider latency in milliseconds for the selected bank and interval. */
       avg_latency_ms: number;
       /** @description Bank/provider code represented by the breakdown row. */
@@ -3823,6 +3603,8 @@ export interface components {
       bank_name?: string;
       /** @description Number of payments in the breakdown row. */
       count: number;
+      /** @description Captured payments of the row with a non-zero amount. */
+      paid_count?: number;
       /** @description Successful payment ratio in basis points; 10000 equals 100%. */
       success_rate_bps: number;
       /**
@@ -3858,6 +3640,8 @@ export interface components {
       id: string;
       /** @description Canonical decline code from the latest unsuccessful charge attempt, when available. */
       last_decline_code?: string;
+      /** @description Further charges of this period after it was already paid, at a bank that cannot refund them. You hold the money and must return it to the payer. Absent when there are none. Returned by the billing cycle list. */
+      overpayments?: components["schemas"]["billing-overpayment"][];
       /**
        * Format: uuid
        * @description Arc Pay payment identifier returned when the payment is created. Use this identifier for payment status and lifecycle operations.
@@ -3883,6 +3667,8 @@ export interface components {
        * @description Arc Pay subscription identifier for the billing schedule associated with this resource.
        */
       subscription_id: string;
+      /** @description Charges of this period that took less than was asked, at a bank that cannot refund. Such a charge does not pay the period: the cycle is `failed` with last_decline_code `underpaid`, the subscription is past_due and Arc Pay schedules no retry. Absent when there are none. Returned by the billing cycle list. */
+      underpayments?: components["schemas"]["billing-underpayment"][];
     };
     "billing-cycle-list": {
       /** @description Billing cycles in this result page. */
@@ -3924,8 +3710,55 @@ export interface components {
        */
       payment_id?: string;
     };
+    /** @description One charge of a billing period that was already paid. */
+    "billing-overpayment": {
+      /**
+       * Format: int64
+       * @description Money to return to the payer, in integer minor units of currency.
+       */
+      amount: number;
+      /**
+       * Format: date-time
+       * @description When Arc Pay recorded the overpayment.
+       */
+      created_at: string;
+      /** @description Asset code of amount. */
+      currency: string;
+      /**
+       * Format: uuid
+       * @description The surplus payment.
+       */
+      payment_id: string;
+    };
+    /** @description One charge of a billing period that took less than was asked. It does not pay the period. */
+    "billing-underpayment": {
+      /**
+       * Format: int64
+       * @description Amount that was charged and that you hold.
+       */
+      captured_amount: number;
+      /**
+       * Format: date-time
+       * @description When Arc Pay recorded the underpayment.
+       */
+      created_at: string;
+      /** @description Asset code of the amounts. */
+      currency: string;
+      /**
+       * Format: uuid
+       * @description The short payment.
+       */
+      payment_id: string;
+      /**
+       * Format: int64
+       * @description Amount that was asked, in integer minor units of currency.
+       */
+      requested_amount: number;
+    };
     BillingCycle: components["schemas"]["billing-cycle"];
     BillingCycleList: components["schemas"]["billing-cycle-list"];
+    BillingOverpayment: components["schemas"]["billing-overpayment"];
+    BillingUnderpayment: components["schemas"]["billing-underpayment"];
     "bind-billing-hold-payment-request": {
       /**
        * Format: uuid
@@ -3947,6 +3780,10 @@ export interface components {
        */
       reason?:
         "requested_by_customer" | "abandoned" | "switch_payment_method" | "duplicate" | "other";
+    };
+    "cancel-split-payment-request": {
+      /** @description Why the split payment is canceled, for the audit trail. Do not include personal data. */
+      reason?: string;
     };
     "cancel-subscription-request": {
       /**
@@ -3989,6 +3826,7 @@ export interface components {
       reason?: string;
     };
     CancelPaymentRequest: components["schemas"]["cancel-payment-request"];
+    CancelSplitPaymentRequest: components["schemas"]["cancel-split-payment-request"];
     CancelSubscriptionRequest: components["schemas"]["cancel-subscription-request"];
     /**
      * @description Route support of a capability behind a method: `all` routes, `some`
@@ -4006,7 +3844,7 @@ export interface components {
      *     later capture, is refused with `payment_not_routable` (cause
      *     `two_stage_not_supported`) before anything is charged. A direct payment with
      *     `sbp` is accepted and runs as one stage (a provider wallet such as
-     *     `airtel_gh`, `opay_nigeria` or `mtn_momo` is refused, see above): the
+     *     `airtel_ghana`, `opay_nigeria` or `mtn_momo` is refused, see above): the
      *     payment is returned with `capture_mode: one_stage`, so read the field of the
      *     response. `sberpay` is not downgraded: it keeps `two_stage` and is held only
      *     on a route whose `capabilities.two_stage` is `supported`; when no route of the
@@ -4022,7 +3860,7 @@ export interface components {
      *     one stage. The session or link is refused with the same code and cause when
      *     every offered method (for a payment link with a fixed amount, only the methods
      *     that accept the amount) is a provider method that cannot hold funds, for
-     *     example only `airtel_gh`, `opay_nigeria` or `mtn_momo`; in a session or link a
+     *     example only `airtel_ghana`, `opay_nigeria` or `mtn_momo`; in a session or link a
      *     provider wallet does not make `two_stage` possible.
      *     `POST /payments/saved-card` takes the same field: the hold runs on the route that issued
      *     the saved card token. A hold that is neither captured nor voided within 72 hours of
@@ -4041,7 +3879,7 @@ export interface components {
        * Format: int64
        * @description Amount to capture in minor units. Must be <= authorized amount.
        *     If omitted, captures the full authorized amount.
-       *     Partial capture auto-voids the remaining authorized amount.
+       *     Partial capture releases the remaining authorized amount; the payment stays `captured`.
        */
       amount?: number;
     };
@@ -4059,8 +3897,8 @@ export interface components {
      *     routes (bank card routes need no buyer fields), and a `bank_card` entry whose
      *     `interactions` is only `redirect` is paid on a provider page: execute it
      *     without `card_token_id` (a token is refused with `card_entry_not_supported`).
-     *     The card is collected only by Arc Pay Hosted Fields or Elements (a card-entry
-     *     ticket gives a `card_token_id`), never by your server. Create the payment with
+     *     The card is collected only by Arc Pay Hosted Fields or Elements
+     *     (`elements.tokenize()` gives a `card_token_id`), never by your server. Create the payment with
      *     `customer_email` (or send it on execute when the payment has none), then execute
      *     it with `card_token_id` and the other buyer fields listed here. A missing field is refused with `payment_missing_buyer_field`
      *     and a missing token with `missing_card_token_id`. Absent for every other method.
@@ -4102,6 +3940,11 @@ export interface components {
       card_entry_url: string;
       /** Format: date-time */
       expires_at: string;
+      /**
+       * Format: uuid
+       * @description Payment the ticket is bound to. Present on tickets issued for a payment or a hosted payment page session.
+       */
+      payment_id?: string;
       /** @description Opaque signed ticket. Send it in `X-Card-Entry-Ticket`. */
       ticket: string;
     };
@@ -4249,12 +4092,142 @@ export interface components {
       stored_credential_reason?: "unscheduled_cof" | "recurring";
     };
     ChargeSavedCardRequest: components["schemas"]["charge-saved-card-request"];
+    /**
+     * @description The created session (also returned for a repeated request with the same `Idempotency-Key`). Besides `id` and
+     *     `url` it carries the session as `GET /checkout/sessions/{id}` returns it, read right after the create with
+     *     your API key's scope: everything you sent, with the same fields and rules (`payment_method_data` masked),
+     *     without the list of payments. A field is absent when you did not send it. If that read is briefly
+     *     unavailable, the answer carries only `id` and `url` (the session is created all the same): read
+     *     `GET /checkout/sessions/{id}`.
+     */
     "checkout-session": {
+      /**
+       * Format: int64
+       * @description Requested amount in minor units of `currency`.
+       */
+      amount?: number;
+      /**
+       * Format: date-time
+       * @description `autocompletion_date` sent when creating the session. Absent when the request had none.
+       */
+      autocompletion_date?: string;
+      /** @description `billing_address` sent when creating the session, as stored. Absent when the request had none. */
+      billing_address?: components["schemas"]["payer-billing-address"];
+      /**
+       * Format: uri
+       * @description `cancel_url` sent when creating the session. Absent when the request had none.
+       */
+      cancel_url?: string;
+      capture_mode?: components["schemas"]["capture-mode"];
+      /**
+       * Format: date-time
+       * @description When the session was created.
+       */
+      created_at?: string;
+      /** @description Asset code of `amount`: an ISO 4217 alphabetic currency such as RUB or JPY, or a registered non-ISO asset code such as USDT. */
+      currency?: string;
+      /**
+       * Format: email
+       * @description `customer_email` sent when creating the session. Absent when the request had none.
+       */
+      customer_email?: string;
+      /** @description `customer_id` sent when creating the session. Absent when the request had none. */
+      customer_id?: string;
+      /** @description `customer_name` sent when creating the session, as stored. Absent when the request had none. */
+      customer_name?: string;
+      /** @description `customer_phone` sent when creating the session, as stored. Absent when the request had none. */
+      customer_phone?: string;
+      /** @description Merchant note sent when creating the session. */
+      description?: string;
+      /**
+       * Format: date-time
+       * @description When the session expires. After this moment the session can no longer be read and the endpoint returns `404`.
+       */
+      expires_at?: string;
+      /** @description Merchant-assigned reference sent when creating the session. */
+      external_id?: string;
+      /**
+       * Format: uri
+       * @description `fail_url` sent when creating the session. Absent when the request had none.
+       */
+      fail_url?: string;
+      /** @description `fiscal_items` sent when creating the session. Absent when the request had none. */
+      fiscal_items?: components["schemas"]["fiscal-item-echo"][];
+      /**
+       * Format: uuid
+       * @description Payment form of the session, the `hpp_config_id` sent or the shop's main form when the request named none.
+       */
+      hpp_config_id?: string;
       /**
        * Format: uuid
        * @description Arc Pay hosted checkout session identifier. Treat it as opaque and use it in the corresponding resource endpoints.
        */
       id: string;
+      /**
+       * @description Buyer UI locale of the session.
+       * @enum {string}
+       */
+      locale?:
+        | "ru"
+        | "en"
+        | "kk"
+        | "uz"
+        | "az"
+        | "ky"
+        | "tg"
+        | "hy"
+        | "ka"
+        | "tr"
+        | "es"
+        | "pt"
+        | "de"
+        | "fr"
+        | "zh"
+        | "ar";
+      /** @description `merchant_inn` sent when creating the session. Absent when the request had none. */
+      merchant_inn?: string;
+      /** @description Merchant metadata sent when creating the session. Keys reserved by the platform are not returned. */
+      metadata?: {
+        [key: string]: string;
+      };
+      /**
+       * @description `payer_country` sent when creating the session, in upper case. Absent when the request had none; a
+       *     country the payer picked on the page is not returned here.
+       * @example GH
+       */
+      payer_country?: string;
+      payment_method_data?: components["schemas"]["masked-payment-method-data"];
+      /**
+       * @description `payment_methods` sent when creating the session, one entry per method in the order sent. Absent when the
+       *     request listed none and the session offers every available method.
+       */
+      payment_methods?: {
+        method: components["schemas"]["payment-method"];
+      }[];
+      /**
+       * @description Lifecycle of the hosted session, not the outcome of the payment.
+       *     `pending`: no attempt is in progress, either because the buyer has not
+       *     started paying or because an attempt ended and can be retried.
+       *     `processing`: a payment attempt is in progress. `requires_3ds`: the buyer
+       *     must finish 3-D Secure. `completed`: a payment of the session succeeded.
+       *     `failed`: the session ended without a successful payment, for example after
+       *     a refusal that cannot be retried.
+       *     `canceled`: the buyer left the page. Never fulfil an order on `status`:
+       *     confirm money movement with `payment_status`, `GET /payments/{id}` and
+       *     webhooks.
+       * @enum {string}
+       */
+      status?: "pending" | "processing" | "requires_3ds" | "completed" | "failed" | "canceled";
+      /**
+       * Format: uri
+       * @description `success_url` sent when creating the session. Absent when the request had none.
+       */
+      success_url?: string;
+      /**
+       * @description `theme` sent when creating the session. Absent when the request had none (the form's setting applies).
+       * @enum {string}
+       */
+      theme?: "auto" | "light" | "dark";
       /**
        * Format: uri
        * @description Hosted checkout URL where the buyer completes payment.
@@ -4263,9 +4236,12 @@ export interface components {
     };
     /**
      * @description Current state of a hosted checkout session as returned by
-     *     `GET /checkout/sessions/{id}`. It carries what the merchant sent when creating
-     *     the session plus its progress. It never contains the hosted page URL, buyer
-     *     or card data, tokens or secrets.
+     *     `GET /checkout/sessions/{id}`. It carries everything the merchant sent when
+     *     creating the session (payer data, receipt items and settings included) plus
+     *     its progress, while the session is active. It never contains the hosted page
+     *     URL, data the buyer entered on the page, card data, tokens or secrets;
+     *     `payment_method_data` is returned masked: every value except a few
+     *     non-sensitive method selections (see `MaskedPaymentMethodData`).
      */
     "checkout-session-details": {
       /**
@@ -4274,10 +4250,18 @@ export interface components {
        */
       amount: number;
       /**
+       * Format: date-time
+       * @description `autocompletion_date` sent when creating the session. Absent when the request had none.
+       */
+      autocompletion_date?: string;
+      /** @description `billing_address` sent when creating the session, as stored. Absent when the request had none. */
+      billing_address?: components["schemas"]["payer-billing-address"];
+      /**
        * Format: uri
        * @description `cancel_url` sent when creating the session. Absent when the request had none.
        */
       cancel_url?: string;
+      capture_mode?: components["schemas"]["capture-mode"];
       /**
        * Format: date-time
        * @description When the session was created.
@@ -4285,6 +4269,17 @@ export interface components {
       created_at: string;
       /** @description Asset code of `amount`: an ISO 4217 alphabetic currency such as RUB or JPY, or a registered non-ISO asset code such as USDT. */
       currency: string;
+      /**
+       * Format: email
+       * @description `customer_email` sent when creating the session. Absent when the request had none.
+       */
+      customer_email?: string;
+      /** @description `customer_id` sent when creating the session. Absent when the request had none. */
+      customer_id?: string;
+      /** @description `customer_name` sent when creating the session, as stored. Absent when the request had none. */
+      customer_name?: string;
+      /** @description `customer_phone` sent when creating the session, as stored. Absent when the request had none. */
+      customer_phone?: string;
       /** @description Merchant note sent when creating the session. */
       description?: string;
       /**
@@ -4299,6 +4294,13 @@ export interface components {
        * @description `fail_url` sent when creating the session. Absent when the request had none.
        */
       fail_url?: string;
+      /** @description `fiscal_items` sent when creating the session. Absent when the request had none. */
+      fiscal_items?: components["schemas"]["fiscal-item-echo"][];
+      /**
+       * Format: uuid
+       * @description Payment form of the session, the `hpp_config_id` sent or the shop's main form when the request named none.
+       */
+      hpp_config_id?: string;
       /**
        * Format: uuid
        * @description Arc Pay hosted checkout session identifier, as returned by `POST /checkout/sessions`.
@@ -4325,15 +4327,31 @@ export interface components {
         | "fr"
         | "zh"
         | "ar";
+      /** @description `merchant_inn` sent when creating the session. Absent when the request had none. */
+      merchant_inn?: string;
       /** @description Merchant metadata sent when creating the session. Keys reserved by the platform are not returned. */
       metadata?: {
         [key: string]: string;
       };
       /**
+       * @description `payer_country` sent when creating the session, in upper case. Absent when the request had none; a
+       *     country the payer picked on the page is not returned here.
+       * @example GH
+       */
+      payer_country?: string;
+      /**
        * Format: uuid
        * @description Latest payment of this session; a session can have several, one per attempt. Absent while there is none, for example before the buyer starts paying. Use it with `GET /payments/{id}`.
        */
       payment_id?: string;
+      payment_method_data?: components["schemas"]["masked-payment-method-data"];
+      /**
+       * @description `payment_methods` sent when creating the session, one entry per method in the order sent. Absent when the
+       *     request listed none and the session offers every available method.
+       */
+      payment_methods?: {
+        method: components["schemas"]["payment-method"];
+      }[];
       /** @description Canonical payment status (the same values as `status` of a payment) of `payment_id` as last seen by Arc Pay. Before the buyer starts paying it is `created` while `payments` is empty and `payment_id` is absent; it does not mean a payment exists. Absent when the status could not be read. `GET /payments/{id}` stays the authoritative source. */
       payment_status?: components["schemas"]["payment-status"];
       /**
@@ -4361,6 +4379,11 @@ export interface components {
        * @description `success_url` sent when creating the session. Absent when the request had none.
        */
       success_url?: string;
+      /**
+       * @description `theme` sent when creating the session. Absent when the request had none (the form's setting applies).
+       * @enum {string}
+       */
+      theme?: "auto" | "light" | "dark";
     };
     /** @description One payment of a hosted checkout session. */
     "checkout-session-payment": {
@@ -4453,8 +4476,11 @@ export interface components {
         window_size?: string;
       };
       /**
-       * @description Y = method loaded successfully, N = browser does not support,
-       *     U = method timed out or unknown result.
+       * @description Y = the Method iframe loaded in the payer's browser, N = it did not run
+       *     (blocked, unsupported or timed out), U = unknown result. Arc Pay verifies
+       *     `Y` and `U` against the issuer's notification and sends `N` to the bank
+       *     when none arrived (the call then takes up to about 25 seconds longer);
+       *     `N` is forwarded as given.
        * @enum {string}
        */
       completion_indicator: "Y" | "N" | "U";
@@ -4473,7 +4499,7 @@ export interface components {
     "create-card-setup-request": {
       /**
        * Format: uri
-       * @description Optional webhook endpoint for this setup payment lifecycle.
+       * @description Optional webhook endpoint for this setup payment lifecycle. The request approves the host of this URL for webhooks for all shops of the account when the host is a DNS name. Webhooks are delivered only to HTTPS on port 443: a URL with another port is accepted here, but every delivery to it fails without retries with failure code `destination_port_not_allowed` (shown in the merchant portal delivery log).
        */
       callback_url?: string;
       /** @description Asset code of the associated monetary values: an ISO 4217 alphabetic currency such as RUB or JPY, or a registered non-ISO asset code such as USDT (2-12 uppercase letters and digits, starting with a letter). Use only an asset accepted by this operation and enabled for the merchant. */
@@ -4484,18 +4510,18 @@ export interface components {
       external_id?: string;
       /**
        * Format: uri
-       * @description HTTPS browser return URL after failed authentication.
+       * @description Optional HTTPS browser return URL after failed authentication. When it is absent, the buyer sees an Arc Pay result page.
        */
-      fail_url: string;
+      fail_url?: string;
       /** @description Merchant-defined string key/value metadata for correlation. Do not include card data, credentials or other secrets. Keys starting with `arcpay_` are reserved for the platform; a request that sets one is refused with `reserved_metadata_key` (HTTP 422). */
       metadata?: {
         [key: string]: string;
       };
       /**
        * Format: uri
-       * @description HTTPS browser return URL after successful authentication.
+       * @description Optional HTTPS browser return URL after successful authentication. When it is absent, the buyer sees an Arc Pay result page.
        */
-      success_url: string;
+      success_url?: string;
     };
     /**
      * @description Creates a hosted checkout session. `payment_methods`, when sent, must use
@@ -4546,7 +4572,7 @@ export interface components {
       /**
        * @description `two_stage` is accepted with `sbp` (the SBP payment is processed as
        *     `one_stage`) and holds funds when the buyer pays by card; with only
-       *     provider wallets that cannot hold funds (for example `airtel_gh`) the
+       *     provider wallets that cannot hold funds (for example `airtel_ghana`) the
        *     session is refused with `payment_not_routable`, cause `two_stage_not_supported`.
        */
       capture_mode: components["schemas"]["capture-mode"];
@@ -4678,8 +4704,10 @@ export interface components {
        *     (a shop without them does not use the value, as for `customer_phone`); more than 8 keys or a value over
        *     128 characters are refused the same way. The card form is the only place a card is entered. A property
        *     the method declares as a phone or email closes the payer's phone or email field like `customer_phone`
-       *     and `customer_email`. The values are personal data: they are never logged and no read returns them.
-       *     Without this field nothing changes.
+       *     and `customer_email`. The values are personal data: they are never logged. The merchant reads of the
+       *     resource (`POST /checkout/sessions` and `GET /checkout/sessions/{id}`) return them in `payment_method_data` masked (only a few
+       *     non-sensitive method selections such as `bank_code` or `network` stay readable);
+       *     the payer's page never shows them unmasked. Without this field nothing changes.
        * @example {
        *       "document": "ABCD123456XYZ"
        *     }
@@ -4745,10 +4773,10 @@ export interface components {
     /**
      * @description Creates one-time, reusable, invoice, or recurring payment links.
      *     Conditional rules enforced at runtime:
-     *     - `link_type=invoice` takes its amount from `items[]`; without items `amount` must be positive.
+     *     - `link_type=invoice` takes its amount from `fiscal_items[]`; without them `amount` must be positive.
      *     - `link_type=recurring` requires `billing_config`, `customer_id`, and `capture_mode=one_stage`.
-     *     - `description` must be omitted or empty on creation. Arc Pay generates the bank-visible payment text from the order/link identifier; admins can edit it after creation.
-     *     - `redirect_url` and `webhook_url` must be HTTPS URLs.
+     *     - Arc Pay generates the bank-visible payment text from the order or link identifier.
+     *     - `redirect_url` and `callback_url` must be HTTPS URLs.
      */
     "create-link-request": {
       /**
@@ -4790,6 +4818,11 @@ export interface components {
         trial_price?: number;
       };
       /**
+       * Format: uri
+       * @description Webhook endpoint for payment events created from this link. Arc Pay approves the host for your account when the link is created; when it cannot, the response carries a `callback_url_not_approved` warning and deliveries stop with failure code `destination_not_approved`. Webhooks are delivered only to HTTPS on port 443: a URL with another port is accepted here, but every delivery to it fails without retries with failure code `destination_port_not_allowed` (shown in the merchant portal delivery log).
+       */
+      callback_url?: string;
+      /**
        * @description Explicit capture stage mode. Recurring links require `one_stage`.
        *     For mixed card + SBP links, `two_stage` applies only to card payments;
        *     SBP payments created from the same link are one-stage.
@@ -4797,7 +4830,7 @@ export interface components {
        *     `one_stage`. A `two_stage` link is refused with `payment_not_routable`
        *     (HTTP 422, cause `two_stage_not_supported`) when every offered method that
        *     accepts the amount is a provider method that cannot hold funds (for
-       *     example a phone-approved wallet such as `airtel_gh`).
+       *     example a phone-approved wallet such as `airtel_ghana`).
        */
       capture_mode: components["schemas"]["capture-mode"];
       /** @description Asset code of the associated monetary values: an ISO 4217 alphabetic currency such as RUB or JPY, or a registered non-ISO asset code such as USDT (2-12 uppercase letters and digits, starting with a letter). Use only an asset accepted by this operation and enabled for the merchant. */
@@ -4845,8 +4878,42 @@ export interface components {
        * @description Resource expiry timestamp in RFC 3339 format. Expiry of a link or token is separate from the result of a payment already submitted.
        */
       expires_at?: string;
+      /** @description Your order reference for this payment link. */
+      external_id?: string;
       /** @description Merchant order reference associated with this payment link. */
       external_order_id?: string;
+      /**
+       * @description Optional receipt line items, for any link type (technical limits: 1000 items, 1024
+       *     characters per field, no negative price or quantity). An invoice link takes its amount from
+       *     them, so each of its items needs a positive quantity and unit_price. A recurring link sends
+       *     them with every charge of the full amount, including signup and renewals.
+       */
+      fiscal_items?: {
+        /** @description Item code some banks need for a receipt. */
+        item_code?: string;
+        /** @description Fiscal unit-of-measure code for the line item. */
+        measure?: string;
+        /** @description Receipt line-item name. */
+        name?: string;
+        /** @description Fiscal receipt settlement-method code; this is not the top-level payment method such as bank_card. */
+        payment_method?: string;
+        /** @description Fiscal receipt payment-object code of the acquiring/fiscal integration. */
+        payment_object?: string;
+        /** @description Decimal quantity encoded as a string; not a floating-point monetary amount. */
+        quantity?: string;
+        /**
+         * Format: int64
+         * @description Price per unit in integer minor units of the payment currency.
+         */
+        unit_price?: number;
+        /**
+         * @description VAT rate code: no_vat or `vat` followed by the percent, for example vat0, vat5, vat7,
+         *     vat10, vat20, vat22 or a calculated rate such as vat122. Absent means vat0. Any other
+         *     code is refused with `422 invalid_request`. A code the routed bank cannot encode leaves
+         *     the receipt out.
+         */
+        vat_rate?: string;
+      }[];
       /**
        * Format: uuid
        * @description Payment form to use, an `id` from `GET /payment-forms`. Omit it to use the shop's main form.
@@ -4949,8 +5016,10 @@ export interface components {
        *     (a shop without them does not use the value, as for `customer_phone`); more than 8 keys or a value over
        *     128 characters are refused the same way. The card form is the only place a card is entered. A property
        *     the method declares as a phone or email closes the payer's phone or email field like `customer_phone`
-       *     and `customer_email`. The values are personal data: they are never logged and no read returns them.
-       *     Without this field nothing changes.
+       *     and `customer_email`. The values are personal data: they are never logged. The merchant reads of the
+       *     resource return them in `payment_method_data` masked (only a few
+       *     non-sensitive method selections such as `bank_code` or `network` stay readable);
+       *     the payer's page never shows them unmasked. Without this field nothing changes.
        * @example {
        *       "document": "ABCD123456XYZ"
        *     }
@@ -4966,7 +5035,7 @@ export interface components {
        * Format: uri
        * @description Single return URL used after hosted payment-link flow completion,
        *     cancellation, or pending handoff. Do not infer final payment state from
-       *     this URL alone; use `webhook_url`, the payment webhook, or
+       *     this URL alone; use `callback_url`, the payment webhook, or
        *     `GET /payments/{id}`.
        */
       redirect_url?: string;
@@ -5002,7 +5071,7 @@ export interface components {
       }[];
       /**
        * Format: uri
-       * @description Webhook endpoint for payment events created from this link.
+       * @description Webhook endpoint for payment events created from this link. Creating a link does not approve the host of this URL: add it first in the merchant portal as an allowed origin or as a webhook domain for all shops, otherwise deliveries stop with failure code `destination_not_approved`. Webhooks are delivered only to HTTPS on port 443: a URL with another port is accepted here, but every delivery to it fails without retries with failure code `destination_port_not_allowed` (shown in the merchant portal delivery log).
        */
       webhook_url?: string;
     };
@@ -5020,7 +5089,24 @@ export interface components {
        *     failure, timeout, refund, void, expiry, and chargeback transitions when
        *     delivery is configured. Synchronous execution failures still return in the
        *     API response; if a terminal payment record exists, a matching status event
-       *     is also eligible for delivery.
+       *     is also eligible for delivery. `payment.late_capture_detected`,
+       *     `payment.cancellation_failed` and the opt-in events are sent only to
+       *     merchant-portal webhook endpoints.
+       *
+       *     The request approves the host of this URL for webhooks for all shops of the
+       *     account when the host is a DNS name; the merchant's team gets a notice on
+       *     the first approval. If the host could not be approved, the payment is
+       *     still created and the response carries the `callback_url_not_approved`
+       *     warning.
+       *
+       *     If an active merchant-portal endpoint with the same URL is subscribed to
+       *     the event, one request is sent, signed with the secret of that endpoint.
+       *     Otherwise the request is signed with the tenant webhook secret.
+       *
+       *     Webhooks are delivered only to HTTPS on port 443: a URL with another port
+       *     is accepted here, but every delivery to it fails without retries with
+       *     failure code `destination_port_not_allowed` (shown in the merchant portal
+       *     webhook delivery log).
        */
       callback_url?: string;
       capture_mode: components["schemas"]["capture-mode"];
@@ -5034,8 +5120,8 @@ export interface components {
       /** @description Merchant's stable customer identifier for customer-scoped payment flows. Required when `save_card` is `true`. Card-on-file setup without a charge uses `POST /cards/setup`. */
       customer_id?: string;
       /**
-       * @description Buyer phone in international E.164 format: `+`, the country code and the number. Spaces and
-       *     hyphens are accepted and removed (`+7 912 345-67-89` is stored as `+79123456789`); the result
+       * @description Buyer phone in international E.164 format: `+`, the country code and the number. Spaces,
+       *     hyphens and parentheses are accepted and removed (`+7 (912) 345-67-89` is stored as `+79123456789`); the result
        *     must have 2 to 15 digits, otherwise the request is refused with `invalid_request`.
        */
       customer_phone?: string;
@@ -5051,9 +5137,11 @@ export interface components {
       /**
        * Format: uri
        * @description Merchant browser return URL after failed direct card payment 3DS authentication.
-       *     Required for `payment_method=bank_card`, used by provider card routes of
-       *     `bank_card`, and required for `payment_method=tpay`
-       *     because T-Bank marks it mandatory. Optional for other wallet/APM methods
+       *     Optional for `payment_method=bank_card` and its provider card routes, like
+       *     `success_url`: when it is absent, the buyer sees an Arc Pay result page after a failed
+       *     3DS or provider-page return. Required for `payment_method=tpay` because T-Bank marks
+       *     it mandatory (a payment without it is refused with `invalid_request`, message
+       *     `fail_url is required for tpay`). Optional for other wallet/APM methods
        *     unless the selected bank adapter requires it.
        *     Browser return is a UX signal only; final order confirmation must still
        *     use webhook delivery or GET /payments/{id}.
@@ -5102,10 +5190,20 @@ export interface components {
        *     Omit it to let Arc Pay use the single token the routed terminal supports. A code
        *     equal to the order `currency` (without a network) is treated as absent: the payer
        *     then pays in the order currency.
-       *     A token or network the routed terminal does not take (for example a terminal fixed to
-       *     one network) is not a request error: execute answers HTTP 200 with `status` `failed`
-       *     and `decline_code` `payer_asset_not_supported`, before any provider request is made,
-       *     so nothing is created at the provider. Choose an asset and network the terminal accepts.
+       *     An asset is refused in two places:
+       *     - At create, an asset the payment method itself never accepts (for example `BTC` when
+       *       no route of `crypto` takes it) is refused with HTTP 422 `invalid_request`, message
+       *       `payer_asset <code>[@<network>] is not accepted by the payment method <method>`, and
+       *       no payment is created. The accepted assets are `capabilities.supported_assets` of the
+       *       method in `GET /payment-methods/available` for the payment currency and
+       *       `payer_country` (the union over its routes; an asset without `network` there accepts
+       *       any network). When that list is absent the assets are not restricted and create
+       *       accepts any well-formed asset.
+       *     - At execute, a token or network the routed terminal does not take (for example a
+       *       terminal fixed to one network) is not a request error: execute answers HTTP 200 with
+       *       `status` `failed` and `decline_code` `payer_asset_not_supported`, before any provider
+       *       request is made, so nothing is created at the provider. Choose an asset and network
+       *       the terminal accepts.
        */
       payer_asset?: {
         /**
@@ -5139,11 +5237,13 @@ export interface components {
       /**
        * Format: uri
        * @description Send it when discovery reports `capabilities.return_url_policy: required`
-       *     (card methods may send `success_url` and `fail_url` instead). For a method
-       *     the buyer pays on a provider page (`redirect` interaction, for example
-       *     `upi_in`) a payment without it is still created and executed; after paying,
-       *     the buyer lands on an Arc Pay page that links nowhere. Send both
-       *     `return_url` and `fail_url` to get the buyer back to your site.
+       *     (any method except `tpay` may send `success_url` instead: when `return_url`
+       *     is not sent, `success_url` is used as the return URL, and `return_url` wins
+       *     when both are sent). For a method the buyer pays on a provider page
+       *     (`redirect` interaction, for example `upi_in`) a payment without either is
+       *     still created and executed; after paying, the buyer lands on an Arc Pay page
+       *     that links nowhere. Send `return_url` (or `success_url`) and `fail_url` to
+       *     get the buyer back to your site.
        *     Single buyer return URL for wallet/APM methods such as `sbp`, `sberpay`,
        *     `tpay`, and `alfapay`. Arc Pay forwards this URL to acquiring adapters
        *     that need a bank-side `returnUrl`/`redirect_url`, and returns it as wallet
@@ -5164,18 +5264,25 @@ export interface components {
        */
       save_card?: boolean;
       /**
-       * @description Marketplace split execution mode. Omit or send `auto` to select
-       *     bank-native split when the routed bank terminal supports it, otherwise
-       *     Arc Pay platform split. `bank_native` fails closed if the selected bank
-       *     cannot accept split instructions on authorization.
+       * @description Execution mode of payment distribution among recipients (marketplace).
+       *     Omit or send `auto` to select bank-native distribution when the routed
+       *     bank terminal supports it, otherwise distribution by the Arc Pay
+       *     platform. `bank_native` fails closed if the selected bank cannot accept
+       *     distribution instructions on authorization. This is not a split payment
+       *     (one order paid by several payers): see `POST /split-payments`.
        * @enum {string}
        */
       split_execution_mode?: "auto" | "platform" | "bank_native";
-      /** @description Inline one-off split rules. Mutually exclusive with `split_template_id`. */
+      /**
+       * @description One-off rules of payment distribution among recipients: how this one
+       *     payment is divided between them. Mutually exclusive with
+       *     `split_template_id`. This is not a split payment (one order paid by
+       *     several payers): see `POST /split-payments`.
+       */
       split_rules?: {
         /**
          * Format: uuid
-         * @description Identifier of the configured split recipient; not a bank account number.
+         * @description Identifier of the configured distribution recipient; not a bank account number.
          */
         recipient_id: string;
         /**
@@ -5191,17 +5298,20 @@ export interface components {
       }[];
       /**
        * Format: uuid
-       * @description Reusable split template identifier. Mutually exclusive with `split_rules`.
+       * @description Identifier of a reusable template of payment distribution among
+       *     recipients. Mutually exclusive with `split_rules`. This is not a split
+       *     payment (one order paid by several payers): see `POST /split-payments`.
        */
       split_template_id?: string;
       /**
        * Format: uri
-       * @description Merchant browser return URL after successful direct card payment 3DS authentication.
-       *     Required when discovery reports `capabilities.return_url_policy: required`
-       *     for a card method. Required for `payment_method=bank_card`. Also used by provider card routes of
-       *     `bank_card`, where it is optional: when it is
-       *     absent, `return_url` is used as the success URL. Wallet/APM methods use
-       *     `return_url` when a bank-side buyer return URL is needed.
+       * @description The buyer's return URL: the page the buyer comes back to after paying on a bank, wallet or
+       *     provider page or after 3-D Secure. Send it when discovery reports
+       *     `capabilities.return_url_policy: required`. Required for `payment_method=tpay`; for `sbp` it is
+       *     required only when the selected bank asks for a return URL. For `bank_card` and its provider
+       *     card routes it is optional: without it the buyer sees an Arc Pay result page. For a method paid
+       *     on a provider page a payment without it is still created, and the buyer lands on an Arc Pay page
+       *     that links nowhere.
        *     Browser return is a UX signal only; final order confirmation must still
        *     use webhook delivery or GET /payments/{id}.
        */
@@ -5218,10 +5328,89 @@ export interface components {
       reason?: string;
     };
     /**
+     * @description One order to be paid by several payers. This is not payment distribution among recipients
+     *     (`split_rules` of `POST /payments`), and the two cannot be combined.
+     */
+    "create-split-payment-request": {
+      /**
+       * Format: int64
+       * @description Order total in minor units of `currency`.
+       */
+      amount: number;
+      /** @description Asset code of every amount of the split payment: an ISO 4217 currency such as RUB, or a registered non-ISO asset code (2-12 uppercase letters and digits, starting with a letter). */
+      currency: string;
+      /** @description What the order is for, shown to payers. */
+      description?: string;
+      /**
+       * Format: date-time
+       * @description First deadline, in the future. Default: the lifetime from the split payment settings of your shop, 72 hours unless you changed it. Not accepted together with `no_expiry`.
+       */
+      expires_at?: string;
+      /** @description Your order reference. It is not unique and can be used as a list filter. */
+      external_id?: string;
+      /** @description Receipt lines; they must add up to `amount`. Required for `items`, where payers choose them. In the other modes they are optional and every payment gets its proportional part of each line on its receipt. */
+      items?: components["schemas"]["split-payment-item-input"][];
+      /**
+       * @description Language of the pages and messages. Omit it to follow the payer's browser language.
+       * @enum {string}
+       */
+      locale?:
+        | "ru"
+        | "en"
+        | "kk"
+        | "uz"
+        | "az"
+        | "ky"
+        | "tg"
+        | "hy"
+        | "ka"
+        | "tr"
+        | "es"
+        | "pt"
+        | "de"
+        | "fr"
+        | "zh"
+        | "ar";
+      /** @description Merchant-defined string key/value metadata, returned by the API and in webhooks. Do not include card data, credentials or other secrets. Keys starting with `arcpay_` are reserved for the platform; a request that sets one is refused with `reserved_metadata_key` (HTTP 422). */
+      metadata?: {
+        [key: string]: string;
+      };
+      /**
+       * @description `true`: the collection has no deadline. Requires `terms.on_incomplete` `keep` or `manual`.
+       * @default false
+       */
+      no_expiry?: boolean;
+      organizer?: components["schemas"]["split-payment-contact"];
+      /**
+       * Format: uri
+       * @description HTTPS page a payer can return to after the total is collected. Opening it does not prove payment.
+       */
+      redirect_url?: string;
+      /**
+       * Format: int32
+       * @description Number of shares, for `equal` only. When `shares` is sent too, it must have the same length.
+       */
+      share_count?: number;
+      /**
+       * @description How the total is divided.
+       *
+       *     - `equal`: into `share_count` equal shares; leftover minor units go to the first shares, so the shares
+       *       always add up to `amount`.
+       *     - `custom`: you set the amount of every share in `shares`; they must add up to `amount`.
+       *     - `open`: every payer chooses an amount until the total is collected.
+       *     - `items`: payers choose lines of `items`; the lines must add up to `amount`.
+       * @enum {string}
+       */
+      share_mode: "equal" | "custom" | "open" | "items";
+      /** @description `custom`: the amount and, optionally, the participant of every share. `equal`: optional participants without amounts. Not accepted for `open` and `items`. */
+      shares?: components["schemas"]["split-payment-share-input"][];
+      terms?: components["schemas"]["split-payment-terms"];
+    };
+    /**
      * @description Creates a subscription for direct API integrations that do not use Arc Pay
      *     HPP. HPP recurring checkout creates the subscription automatically after the
      *     signup payment succeeds; do not call this endpoint for the same HPP signup.
-     *     For no-link creation on /subscriptions-v2, send amount, currency, and billing_interval_* directly.
+     *     For no-link creation, send amount, currency, and billing_interval_* directly.
      */
     "create-subscription-request": {
       /**
@@ -5267,7 +5456,7 @@ export interface components {
       external_id?: string;
       /**
        * Format: uuid
-       * @description Optional, `/subscriptions-v2` without `link_id` only. A captured payment of the same
+       * @description Optional, only without `link_id`. A captured payment of the same
        *     `customer_id` that pays the first period: create it with `save_card: true`, the subscription
        *     currency and payment method, and the amount due now (`amount`, or `billing_trial_price` for
        *     a paid trial), at most 24 hours before this call. The subscription starts with that period
@@ -5315,7 +5504,7 @@ export interface components {
       }[];
       /**
        * Format: uuid
-       * @description Recurring payment link template. Required by /subscriptions; omit only on /subscriptions-v2 for direct subscriptions.
+       * @description Recurring payment link template. Omit it for a direct subscription.
        */
       link_id?: string;
       /** @description Merchant-defined string key/value metadata for correlation. Do not include card data, credentials or other secrets. Keys starting with `arcpay_` are reserved for the platform; a request that sets one is refused with `reserved_metadata_key` (HTTP 422). */
@@ -5393,7 +5582,7 @@ export interface components {
       bank_account?: components["schemas"]["CustomerBankAccountRecipient"];
       /**
        * Format: uri
-       * @description HTTPS merchant reference URL returned with the transfer for a configured bank flow; it is not a callback endpoint.
+       * @description HTTPS merchant reference URL returned with the transfer for a configured bank flow; it is not a callback endpoint. Not used for `bank_account` payouts.
        */
       bank_backref?: string;
       /**
@@ -5417,6 +5606,8 @@ export interface components {
        *     sent instead. The text is stored with the transfer and returned as `description` on reads.
        */
       description?: string;
+      /** @description Your order or transfer reference. */
+      external_id?: string;
       /** @description Merchant-owned reference used to correlate the transfer with an order or recipient record. */
       external_reference?: string;
       /** @description Payer requisites for a `bank_account` payout, when the bank asks for them. */
@@ -5429,14 +5620,14 @@ export interface components {
       purpose_code?: string;
       /**
        * Format: email
-       * @description Optional recipient email. Supply it only when required by the selected bank or merchant flow.
+       * @description Optional recipient email. Supply it only when required by the selected bank or merchant flow. Not used for `bank_account` payouts.
        */
       recipient_email?: string;
-      /** @description Optional recipient phone in E.164 form (a leading `+`, 8 to 15 digits). Supplying it enables recipient OTP only when SMS delivery is configured. */
+      /** @description Optional recipient phone in E.164 form (a leading `+`, 8 to 15 digits). Supplying it enables recipient OTP only when SMS delivery is configured. Not used for `bank_account` payouts. */
       recipient_phone?: string;
-      /** @description Optional recipient metadata. Additional fields may be required by the selected bank. */
+      /** @description Optional recipient metadata. Additional fields may be required by the selected bank. Not used for `bank_account` payouts. */
       recipient_profile?: components["schemas"]["PayoutPartyProfile"];
-      /** @description Optional sender metadata. Additional fields may be required by the selected bank. */
+      /** @description Optional sender metadata. Additional fields may be required by the selected bank. Not used for `bank_account` payouts. */
       sender_profile?: components["schemas"]["PayoutPartyProfile"];
     };
     CreateCustomerSbpDisbursementRequest: {
@@ -5454,6 +5645,8 @@ export interface components {
       customer_reference?: string;
       /** @description Payment purpose text for the bank, when the bank takes one. It is stored with the transfer and returned as `description` on reads. */
       description?: string;
+      /** @description Your order or transfer reference. */
+      external_id?: string;
       /** @description Merchant-owned reference used to correlate the transfer with an order or recipient record. */
       external_reference?: string;
       /**
@@ -5518,18 +5711,25 @@ export interface components {
       amount: number;
       /**
        * Format: uri
-       * @description HTTPS merchant callback URL associated with the session where the configured flow supports callbacks; it does not replace status reads or webhook verification.
+       * @description HTTPS merchant callback URL associated with the session where the configured flow supports callbacks; it does not replace status reads or webhook verification. The request approves the host of this URL for webhooks for all shops of the account when the host is a DNS name. Webhooks are delivered only to HTTPS on port 443: a URL with another port is accepted here, but every delivery to it fails without retries with failure code `destination_port_not_allowed` (shown in the merchant portal delivery log).
        */
       callback_url?: string;
       /** @description Uppercase ISO 4217 currency for amount; availability depends on merchant configuration. */
       currency: string;
       /** @description Merchant-owned customer reference for token ownership and correlation. */
       customer_reference?: string;
-      /** @description Payment purpose text sent to the bank as the register purpose. For PSB B2C (`ADDINFO`) it accepts 1-150 UTF-8 characters; longer text is rejected with `400 invalid_request`. When omitted, the transfer identifier is sent. */
+      /**
+       * @description Payment purpose text sent to the bank, when the bank takes one. The longest text depends on the banks of
+       *     your payout route: for example, PSB takes 150 characters. A payout rail whose bank cannot carry the text
+       *     is left out of the session. When no rail is left, the session is refused with `400 invalid_request`,
+       *     `param` `description`, and the message states the limit. When omitted, the transfer identifier is sent.
+       */
       description?: string;
       destination?: components["schemas"]["CustomerTransferMerchantDestination"];
       /** @description Requested lifetime of the hosted session in hours. When omitted, the server applies its configured default (24 hours unless the environment sets a shorter one); an explicit value is always honored within 1..72. */
       expires_in_hours?: number;
+      /** @description Your order or transfer reference. */
+      external_id?: string;
       /** @description Merchant-owned order or transfer reference. */
       external_reference: string;
       /**
@@ -5539,12 +5739,12 @@ export interface components {
       fail_url?: string;
       /** @description Merchant payer metadata bound at creation and omitted from the public recipient response. Supply only fields required by the selected bank. */
       payer?: {
+        /** @description Merchant-bound payer account metadata when required by the selected bank flow. */
+        account?: string;
         /** @description Bank-specific income classification when required by the selected bank flow. */
         income_type_code?: string;
-        /** @description Merchant-bound payer account metadata when required by the selected bank flow. */
-        payer_account?: string;
         /** @description Merchant-bound payer tax identifier when required by the selected bank flow. */
-        payer_inn?: string;
+        inn?: string;
       };
       /** @description Optional merchant business-purpose classification for your own reporting; not sent to the bank. */
       purpose_code?: string;
@@ -5563,8 +5763,8 @@ export interface components {
       /**
        * @description Optional merchant-bound recipient metadata. The raw values are never returned on the public hosted
        *     session; the payer sees the supplied names and phone as masks in `merchant_fields`.
-       *     Rails: on `card_oct` every supplied field is used with the card; on `sbp_b2c` only
-       *     `recipient_profile.phone` is used, as the SBP destination phone. On `mobile_wallet` and
+       *     Rails: on `card_oct` every supplied field is used with the card; for the SBP destination
+       *     phone on `sbp_b2c` send `recipient_phone`. On `mobile_wallet` and
        *     `bank_transfer` the profile is not a source of method fields: describe the recipient with
        *     `destination.provider_method.fields`. A value that is not valid (for example a one-word
        *     first and last name, or a phone that is not E.164) refuses the creation with `400 invalid_request`.
@@ -5590,6 +5790,7 @@ export interface components {
     CreateLinkRequest: components["schemas"]["create-link-request"];
     CreatePaymentRequest: components["schemas"]["create-payment-request"];
     CreateRefundRequest: components["schemas"]["create-refund-request"];
+    CreateSplitPaymentRequest: components["schemas"]["create-split-payment-request"];
     CreateSubscriptionRequest: components["schemas"]["create-subscription-request"];
     /** @description Payer (merchant) requisites some banks need for a payout to a bank account. Send them only when the bank that pays the transfer requires them. */
     CustomerBankAccountPayer: {
@@ -5655,6 +5856,11 @@ export interface components {
       amount: number;
       /** @description Bank authorization reference when supplied; it does not by itself prove completion. */
       bank_auth_code?: string;
+      /**
+       * Format: uri
+       * @description `bank_backref` sent when creating the transfer, exactly as sent. Omitted when none was sent (a return URL Arc Pay filled in itself is not returned).
+       */
+      bank_backref?: string;
       /** @description Provider or bank internal reference when supplied; use for reconciliation and support only. */
       bank_internal_ref?: string;
       /** @description Bank retrieval reference when supplied by the provider; use for reconciliation and support. */
@@ -5675,10 +5881,14 @@ export interface components {
       currency: string;
       /** @description Merchant-owned customer reference associated with the transfer. */
       customer_reference?: string;
+      /** @description Machine-readable reason of a `failed` or `returned` transfer, from the same vocabulary as the payment `decline_code` (for example `limit_exceeded` or `blocked_card`). Omitted when the reason is not known and for every other status. New values can be added; treat an unknown one as a generic refusal. Read `retry_policy` to decide on a retry. */
+      decline_code?: string;
       /** @description Payment purpose text that was sent to the bank, or the transfer identifier when none was supplied. */
       description?: string;
-      /** @description Arc Pay identifier for this customer transfer; use it for status, refresh, and cancellation operations. */
+      /** @description Arc Pay identifier for this customer transfer; use it for status, refresh, and cancellation operations. Webhook `customer_transfer.status_changed` carries the same value as `data.customer_transfer_id`. */
       disbursement_id: string;
+      /** @description Your order or transfer reference. */
+      external_id?: string;
       /** @description Merchant-owned order or transfer reference. */
       external_reference?: string;
       /** @description Sanitized failure reason when available; do not assume it is a stable provider error code. */
@@ -5688,7 +5898,12 @@ export interface components {
        * @description Disclosed minor-unit fee included in source_debit.
        */
       fee: number;
-      /** @description Indicates that an uncertain or exceptional outcome needs operator or support reconciliation before treating it as final. */
+      /**
+       * @description Name of the bank that issued the recipient card, taken from the BIN directory when the transfer was created. It is not translated or normalized. Omitted when the issuer is unknown or the recipient is not a card.
+       * @example Сбербанк
+       */
+      issuer_bank_name?: string;
+      /** @description Legacy flag, no longer set. An unresolved outcome is final only once the bank answers. */
       manual_reconciliation_required?: boolean;
       /**
        * Format: date-time
@@ -5702,14 +5917,23 @@ export interface components {
       rail: components["schemas"]["CustomerDisbursementRail"];
       /** @description Masked recipient destination for non-card rails (an SBP phone number, a mobile wallet or a bank account), with only the last digits visible. Omitted when the destination is not known or has no mask. */
       recipient_destination_mask?: string;
+      /** @description Mask of the `recipient_email` sent when creating the transfer; the value itself is never returned. Returned by `GET /customer-disbursements/{disbursement_id}` and the create, refresh and cancel responses, not by the list. Omitted when none was sent and for transfers that do not keep the recipient contact (only card transfers keep it, while the retention period lasts). */
+      recipient_email_mask?: string;
       /**
        * @description Recipient name mask the bank returned for an SBP transfer (for example `И Иванов Иванович`), when the bank
        *     returns one. It is informational: no extra confirmation is needed to pay, and a transfer sent without
        *     `recipient_pam` is paid as submitted.
        */
       recipient_pam?: string;
+      /** @description Mask of the `recipient_phone` sent when creating the transfer; the value itself is never returned. Returned by `GET /customer-disbursements/{disbursement_id}` and the create, refresh and cancel responses, not by the list. Omitted when none was sent and for transfers that do not keep the recipient contact (only card transfers keep it, while the retention period lasts). */
+      recipient_phone_mask?: string;
       /** @description Merchant or provider reference for the selected recipient destination. */
       recipient_reference?: string;
+      /**
+       * Format: uuid
+       * @description Set on a `canceled` transfer that a customer transfer session replaced when the recipient was set or changed: the reserved funds moved to the transfer with this identifier, and the payout continues there. It is not a canceled payout. Follow the field until it is absent, or read the current `disbursement_id` of the session. Omitted on every other transfer and on transfers replaced before this field was added.
+       */
+      replaced_by_disbursement_id?: string;
       retry_policy?: components["schemas"]["CustomerDisbursementRetryPolicy"];
       /**
        * Format: int64
@@ -5831,6 +6055,11 @@ export interface components {
        *     period is configured.
        */
       expires_at?: string;
+      /**
+       * @description Name of the bank that issued the recipient card, taken from the BIN directory. It is not translated or normalized. Omitted when the issuer is unknown.
+       * @example Сбербанк
+       */
+      issuer_bank_name?: string;
     };
     CustomerTransferCardList: {
       cards: components["schemas"]["CustomerTransferCard"][];
@@ -5879,6 +6108,11 @@ export interface components {
        *     card expiry. Omitted when no storage period applies.
        */
       expires_at?: string;
+      /**
+       * @description Name of the bank that issued the recipient card, taken from the BIN directory. It is not translated or normalized. Omitted when the issuer is unknown.
+       * @example Сбербанк
+       */
+      issuer_bank_name?: string;
     };
     /**
      * @description `created`: waiting for the card. `completed`: a card is attached; see
@@ -6004,6 +6238,14 @@ export interface components {
        *     stays for existing clients.
        */
       bound_recipient_fields?: ("first_name" | "last_name" | "middle_name" | "email")[];
+      /**
+       * Format: uri
+       * @description `callback_url` sent when creating the session, exactly as sent. Returned only in the response of
+       *     `POST /customer-transfer-sessions` (authenticated merchant); the public
+       *     `GET /customer-transfer-sessions/{session_id}` and the hosted-page endpoints never return it.
+       *     Omitted when none was sent.
+       */
+      callback_url?: string;
       card?: components["schemas"]["CustomerTransferSessionCard"];
       /**
        * Format: date-time
@@ -6032,6 +6274,8 @@ export interface components {
        * @description Time after which the hosted session cannot be used for a new recipient submission.
        */
       expires_at: string;
+      /** @description Your order or transfer reference. */
+      external_id?: string;
       /** @description Merchant-owned order or transfer reference. */
       external_reference?: string;
       /**
@@ -6054,7 +6298,7 @@ export interface components {
        * @description Browser-facing hosted recipient entry page, normally `/transfer/{session_id}` on the hosted page origin.
        */
       hosted_url?: string;
-      /** @description Indicates that the submitted transfer needs operator or support reconciliation before a final business decision. */
+      /** @description Legacy flag, no longer set. An unresolved transfer is final only once the bank answers. */
       manual_reconciliation_required?: boolean;
       /**
        * @description Every field the merchant closed at creation (recipient names, email and phone, sender name and
@@ -6080,6 +6324,12 @@ export interface components {
       rail?: components["schemas"]["CustomerDisbursementRail"];
       /** @description ISO 3166-1 alpha-2 country of the attached mobile wallet or bank-transfer recipient. Set once such a recipient is attached; omitted before. */
       recipient_country?: string;
+      /**
+       * @description Mask of the `recipient_email` sent when creating the session; the value itself is never returned.
+       *     Returned only in the response of `POST /customer-transfer-sessions`; the public session endpoints
+       *     never return it. Omitted when none was sent.
+       */
+      recipient_email_mask?: string;
       /** @description Masked display of the attached mobile wallet or bank-transfer recipient. Shows only the last digits, never the full value. Set once such a recipient is attached. */
       recipient_mask?: string;
       /** @description Recipient name the bank returned for the attached SBP destination; present when the bank supports recipient name preview; cleared whenever the recipient changes. */
@@ -6123,6 +6373,11 @@ export interface components {
       card_mask?: string;
       /** @description Card-network label for the attached destination, when known. */
       card_scheme?: string;
+      /**
+       * @description Name of the bank that issued the recipient card, taken from the BIN directory. It is not translated or normalized. Omitted when the issuer is unknown.
+       * @example Сбербанк
+       */
+      issuer_bank_name?: string;
     };
     /** @description A field the merchant closed at session creation, reduced to a server-built mask. */
     CustomerTransferSessionMerchantField: {
@@ -6190,6 +6445,14 @@ export interface components {
       | "submitting"
       | "canceled"
       | "failed";
+    "decide-split-payment-request": {
+      /**
+       * @description `keep`: end the collection and keep what was collected. `refund`: end it and return everything to the payers.
+       * @enum {string}
+       */
+      action: "keep" | "refund";
+    };
+    DecideSplitPaymentRequest: components["schemas"]["decide-split-payment-request"];
     DeclineAnalysis: {
       /** @description Decline reason distribution within the selected scope. */
       reasons: components["schemas"]["DeclineReason"][];
@@ -6216,7 +6479,15 @@ export interface components {
     Error: components["schemas"]["error"];
     "error-detail": {
       /**
-       * @description Machine-readable cause of a `payment_not_routable` refusal, on every endpoint that answers that
+       * @description Machine-readable cause of a refusal. Present on `payment_not_routable` and on one
+       *     `already_exists` refusal.
+       *
+       *     `order_already_paid` (HTTP 409, `code` `already_exists`): a payment of the order of a hosted
+       *     checkout session already succeeded, so no new payment was created and nothing was charged.
+       *     Answered by `POST /hpp-sessions/{id}/card-entry-ticket`. Do not retry. Other `already_exists`
+       *     refusals carry no `cause`.
+       *
+       *     The other values belong to `payment_not_routable`, on every endpoint that answers that
        *     code (`POST /payments`, `POST /payments/{id}/execute`, `POST /payments/saved-card`,
        *     `POST /checkout/sessions`, `POST /links`). Values: `amount_below_min`, `amount_above_max`,
        *     `amount_step` (the amount is outside `capabilities.amount_limits` of the method, and its `amount_limits` if set),
@@ -6225,8 +6496,8 @@ export interface components {
        *     `card_entry_not_supported` and `configuration` (no route is configured; contact Arc Pay
        *     support). A method with no route in the currency has no `cause` value: `POST /payments` answers
        *     `invalid_request` (`payment rejected: currency_not_allowed`), a checkout session or `POST /links`
-       *     answers `payment_method_currency_not_supported`. Absent on other codes and on responses of earlier releases, where the cause is only
-       *     in the message. The list can grow; treat an unknown value like `configuration`.
+       *     answers `payment_method_currency_not_supported`. Absent on other refusals and on responses of earlier releases, where the cause is only
+       *     in the message. The list can grow; treat an unknown `payment_not_routable` cause like `configuration`.
        */
       cause?: string;
       /**
@@ -6319,18 +6590,19 @@ export interface components {
        *     `payment_missing_buyer_field` (HTTP 400, `type` `validation_error`) names buyer fields the
        *     resolved route needs (`customer_email`, `customer_name`, `customer_phone`, `billing.line1`,
        *     `billing.city`, `billing.post_code`, `billing.country`); the address object of execute is
-       *     `billing`. It is also the refusal of a catalog method such as `crypto` whose route requires
+       *     `billing_address`. It is also the refusal of a catalog method such as `crypto` whose route requires
        *     `customer_email` or `customer_phone` that neither the payment nor the execute body carries: a payment
        *     for such a method is created without them, the refusal comes at execute, the payment stays `created`
        *     and can be executed again once the field is supplied. `missing_idempotency_key` and `invalid_idempotency_key` (HTTP 400) are returned
        *     by `POST /payments/{id}/execute` and `POST /payments/{id}/complete-3ds-method` only; every other
        *     endpoint answers a missing or malformed `Idempotency-Key` with `422 invalid_request`. `parse_error` (HTTP 400) means a value cannot be decoded, for
        *     example a payment `{id}` in the path that is not a UUID; a `customer_email` that is not an
-       *     e-mail address is `422 invalid_request`. A path or HTTP method the API does not define is
-       *     also `422 invalid_request` (message `no matching operation was found` or `method not
-       *     allowed`); the API does not answer 404 or 405 for an unknown route, so a client must not
-       *     read 422 alone as a problem with a body it sent. `404 not_found` means a resource that
-       *     does not exist for the calling merchant; another merchant's resource looks the same.
+       *     e-mail address is `422 invalid_request`. A path the API does not define (for example
+       *     `/v1/refunds`) is `404 not_found`, whose message does not repeat the path; an HTTP method
+       *     a defined path does not support is `422 invalid_request` (message `method not allowed`),
+       *     not 405, so a client must not read 422 alone as a problem with a body it sent.
+       *     `404 not_found` on a defined path means a resource that does not exist for the calling
+       *     merchant; another merchant's resource looks the same.
        *     `refund_not_supported` (HTTP 409, `type` `state_error`) means `POST /payments/{id}/refunds`
        *     was refused because the provider that processed the payment has no refund API. Nothing was
        *     reserved, sent to the provider or refunded, and retrying cannot succeed: return the money to
@@ -6343,9 +6615,7 @@ export interface components {
        *     minimum, above the maximum or off the step of the method is refused with this code already on
        *     `POST /payments`, when a checkout session is created and when a payment link with a fixed
        *     amount that none of its methods accepts is created (`POST /links`; the limits are listed in
-       *     `capabilities.amount_limits` of `GET /payment-methods/available` and, when set, in its
-       *     top-level `amount_limits`; the terminal limits of `sbp` and `crypto` are only in
-       *     `capabilities.amount_limits`), and again on execute.
+       *     `capabilities.amount_limits` of `GET /payment-methods/available`), and again on execute.
        *     `payment_not_routable` has one more cause on create and execute: `two_stage_not_supported`, a
        *     payment with `capture_mode` `two_stage` whose method cannot hold funds for a later capture on
        *     the routes available to the merchant (see `capabilities.two_stage` of `GET /payment-methods/available`).
@@ -6415,7 +6685,7 @@ export interface components {
        *     for the other method; built-in methods keep their behavior); a `card_token_id` on a wallet or
        *     APM method; and, for `bank_card` on a route
        *     that takes buyer data, a `customer_phone` that is not in international E.164 form (`+`, country
-       *     code and number, 8 to 15 digits, no separators), a `billing.country` that is not an assigned
+       *     code and number, 8 to 15 digits, no separators), a `billing_address.country` that is not an assigned
        *     ISO 3166-1 alpha-2 code, or, where the provider needs first and last name, a `customer_name`
        *     without a first and a last name of at least 2 characters each. The message names the field
        *     (`<field> is invalid`), never its value.
@@ -6455,11 +6725,12 @@ export interface components {
        *     `payment_missing_buyer_field` (HTTP 400, `type` `validation_error`) means
        *     `POST /payments/{id}/execute` of a catalog method
        *     whose route requires buyer data (such as `crypto`), or of `bank_card`
-       *     when the resolved route needs buyer data, was refused before any money was reserved or any provider was called because a buyer field the provider
-       *     requires was missing; nothing was charged. The message lists only field names (`customer_email`,
+       *     when the resolved route needs buyer data, was refused before any money was reserved or any provider was called because a buyer field the resolved
+       *     route declares (`required_payer_fields`) was missing from both the request and the payment; nothing was charged.
+       *     The message lists only those fields, by name (`customer_email`,
        *     `customer_phone`, `customer_name`, `billing.line1`, `billing.city`,
        *     `billing.country`, `billing.post_code`), never values. Each name is the request field to supply
-       *     (`billing.*` are the members of the `billing` object of the execute request). Supply them on execute
+       *     (`billing.*` are the members of the `billing_address` object of the execute request). Supply them on execute
        *     (`customer_email` can also be set on `POST /payments`) and retry with a new
        *     `Idempotency-Key`. Earlier gateway releases named the billing
        *     fields `billing_address.*` in this message; only the message text changed, the code and HTTP status
@@ -6503,12 +6774,38 @@ export interface components {
       code: string;
       /** @description Canonical payment decline code when applicable. */
       decline_code?: string;
-      /** @description What the request can use instead, when the refusal knows it. */
+      /** @description What the request can use instead, or which fields to correct, when the refusal knows it. */
       details?: {
         /** @description The `wallet_interaction.action` values the method takes. */
         available_actions?: ("redirect" | "deeplink" | "qr" | "sdk" | "phone_push")[];
         /** @description The interactions the payment can be completed with, as in `capabilities.interactions`. */
         available_interactions?: ("card_entry" | "redirect")[];
+        /**
+         * @description Sent when `execute` of a method with alternatives (`upi`) lacks payer
+         *     data: the alternative sets of request fields. Send every field of any
+         *     one set, as in `requirements.field_sets` of
+         *     `GET /v1/payment-methods/available`.
+         */
+        field_sets?: string[][];
+        /**
+         * @description The refused payer fields of `payment_method_input_invalid`, one entry per field. A
+         *     submitted value is never returned.
+         */
+        fields?: {
+          /** @description What the field takes, in words for a developer. Absent when it is not known; do not parse it. */
+          expected?: string;
+          /**
+           * @description The request field to send or correct, as a path in the body, for example
+           *     `customer_phone` or `wallet_interaction.payment_method_data.phone_number`.
+           */
+          field: string;
+          /**
+           * @description `missing`: the method requires the field. `invalid`: the value does not fit.
+           *     `not_accepted`: the method does not take the field, remove it.
+           * @enum {string}
+           */
+          problem: "missing" | "invalid" | "not_accepted";
+        }[];
       };
       /** @description Safe human-readable message. */
       message: string;
@@ -6594,7 +6891,7 @@ export interface components {
         subscription_id: string;
         /**
          * Format: int64
-         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
          */
         version?: number;
       };
@@ -6638,7 +6935,7 @@ export interface components {
         subscription_id: string;
         /**
          * Format: int64
-         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
          */
         version?: number;
       };
@@ -6699,6 +6996,11 @@ export interface components {
          */
         expires_at?: string;
         /**
+         * @description Name of the bank that issued the recipient card, taken from the BIN directory. It is not translated or normalized. Omitted when the issuer is unknown.
+         * @example Сбербанк
+         */
+        issuer_bank_name?: string;
+        /**
          * Format: date-time
          * @description When the setup completed.
          */
@@ -6733,6 +7035,7 @@ export interface components {
      *         "fee_minor": 100,
      *         "currency": "RUB",
      *         "rail": "card_oct",
+     *         "external_id": "order-124",
      *         "external_reference": "order-124",
      *         "retry_policy": "do_not_retry",
      *         "manual_reconciliation_required": false,
@@ -6767,6 +7070,8 @@ export interface components {
          * @description Total source debit including disclosed fees, in integer minor units.
          */
         debit_minor: number;
+        /** @description Your reference supplied when the transfer was created; present only when one was supplied. It is not unique. */
+        external_id?: string;
         /** @description Merchant-owned reference supplied when the transfer was created; present only when one was supplied. It is not unique. */
         external_reference?: string;
         /** @description Sanitized failure code for failed, returned and outcome_unknown transfers. For PSB it is the bank response code (RC) or an Arc Pay code such as provider_failed; treat it as informational and decide retries from retry_policy. */
@@ -6787,25 +7092,50 @@ export interface components {
       event_type?: "customer_transfer.status_changed";
     };
     /**
-     * @description Emitted when the issuing bank approves the auth-hold on the
-     *     cardholder's funds. Funds are reserved but not yet captured.
-     *     Two-stage payments stay in AUTHORIZED until your capture call;
-     *     one-stage flows transition immediately to CAPTURED (you may
-     *     receive both events back-to-back).
+     * @description Opt-in. The uncaptured remainder of a partially captured authorization was
+     *     released: POST /payments/{id}/void after one or more partial captures, or
+     *     the automatic void of a hold not fully captured within 72 hours. The
+     *     payment stays `captured` with `captured_amount`; no money was taken for
+     *     `released_amount`, and `amount` = `captured_amount` + `released_amount`.
+     *     Nothing to undo: the charge was already reported by `payment.captured`.
+     *
+     *     Delivered only to endpoints that subscribe to
+     *     `payment.authorization_released` by name. Wildcard subscriptions (`*`,
+     *     `payment.*`) and per-payment `callback_url` endpoints do not receive it.
+     *     In this case no `payment.voided` is sent: a payment with captured money is
+     *     never reported as voided.
      */
-    "event-payment-authorized": components["schemas"]["webhook-event"] & {
+    "event-payment-authorization-released": components["schemas"]["webhook-event"] & {
       data?: {
-        /** Format: int64 */
+        /**
+         * Format: int64
+         * @description Authorized amount of the payment in minor units.
+         */
         amount: number;
+        /** @description Issuer authorization code for the original payment. */
         bank_auth_code?: string;
+        /** @description Bank/acquirer internal reference for dispute matching. */
         bank_internal_ref?: string;
-        bank_payment_id?: string;
+        /** @description Retrieval Reference Number from the card network or bank registry. */
         bank_rrn?: string;
+        bank_terminal_id?: string;
+        /**
+         * Format: int64
+         * @description Total captured amount in minor units; the payment keeps this amount.
+         */
+        captured_amount: number;
+        /**
+         * Format: date-time
+         * @description When the payment became captured; equals the release time when the release itself closed the payment.
+         */
+        captured_at?: string;
         /** @description Number of this payment within its checkout, starting at 1. Present together with `checkout_session_id`. */
         checkout_attempt?: number;
         /** @description Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout. */
         checkout_session_id?: string;
         currency: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
         /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
         metadata?: {
           [key: string]: string;
@@ -6830,6 +7160,73 @@ export interface components {
         payment_link_id?: string;
         /** @description Payment method code the payment was made with. */
         payment_method?: string;
+        /**
+         * Format: int64
+         * @description Uncaptured remainder whose hold was released, in minor units.
+         */
+        released_amount: number;
+        /**
+         * Format: date-time
+         * @description When Arc Pay recorded the release of the remainder.
+         */
+        released_at?: string;
+        /** @description Status of the payment after the release; always `captured`. */
+        status: string;
+      };
+      /** @enum {string} */
+      event_type?: "payment.authorization_released";
+    };
+    /**
+     * @description Emitted when the issuing bank approves the auth-hold on the
+     *     cardholder's funds. Funds are reserved but not yet captured.
+     *     Two-stage payments stay in AUTHORIZED until your capture call;
+     *     one-stage flows transition immediately to CAPTURED (you may
+     *     receive both events back-to-back).
+     */
+    "event-payment-authorized": components["schemas"]["webhook-event"] & {
+      data?: {
+        /** Format: int64 */
+        amount: number;
+        bank_auth_code?: string;
+        bank_internal_ref?: string;
+        bank_payment_id?: string;
+        bank_rrn?: string;
+        /** @description Number of this payment within its checkout, starting at 1. Present together with `checkout_session_id`. */
+        checkout_attempt?: number;
+        /** @description Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout. */
+        checkout_session_id?: string;
+        currency: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
+        /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
+        metadata?: {
+          [key: string]: string;
+        };
+        /** @description Merchant order identifier propagated from the payment link external_order_id or payment external_id. */
+        order_id?: string;
+        /**
+         * Format: uuid
+         * @description Merchant organization/shop that owns the payment.
+         */
+        organization_id?: string;
+        /** @description Payer country (ISO 3166-1 alpha-2) as sent when the payment was created; absent when none was sent. */
+        payer_country?: string;
+        /** @description Payment flow/route that created or processed the payment. */
+        payment_flow_id?: string;
+        /** Format: uuid */
+        payment_id: string;
+        /**
+         * Format: uuid
+         * @description Hosted payment link that created the payment, when applicable.
+         */
+        payment_link_id?: string;
+        /** @description Payment method code the payment was made with. */
+        payment_method?: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+         */
+        split_payment_id?: string;
       };
       /** @enum {string} */
       event_type?: "payment.authorized";
@@ -6877,6 +7274,8 @@ export interface components {
         /** @description Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout. */
         checkout_session_id?: string;
         currency: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
         /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
         metadata?: {
           [key: string]: string;
@@ -6901,6 +7300,11 @@ export interface components {
         payment_link_id?: string;
         /** @description Payment method of the payment. */
         payment_method?: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+         */
+        split_payment_id?: string;
         /** @description Status the payment has when the cancellation closed. */
         status: string;
       };
@@ -6932,6 +7336,8 @@ export interface components {
         /** @description Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout. */
         checkout_session_id?: string;
         currency: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
         /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
         metadata?: {
           [key: string]: string;
@@ -6955,6 +7361,11 @@ export interface components {
          */
         payment_link_id?: string;
         payment_method: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+         */
+        split_payment_id?: string;
       };
       /** @enum {string} */
       event_type?: "payment.captured";
@@ -6984,6 +7395,8 @@ export interface components {
         /** @description Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout. */
         checkout_session_id?: string;
         currency: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
         /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
         metadata?: {
           [key: string]: string;
@@ -7004,6 +7417,11 @@ export interface components {
          * @description Hosted payment link that created the payment, when applicable.
          */
         payment_link_id?: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+         */
+        split_payment_id?: string;
       };
       /** @enum {string} */
       event_type?: "payment.chargeback";
@@ -7021,6 +7439,8 @@ export interface components {
         /** @description Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout. */
         checkout_session_id?: string;
         currency: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
         /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
         metadata?: {
           [key: string]: string;
@@ -7044,6 +7464,11 @@ export interface components {
          */
         payment_link_id?: string;
         payment_method: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+         */
+        split_payment_id?: string;
       };
       /** @enum {string} */
       event_type?: "payment.created";
@@ -7063,7 +7488,7 @@ export interface components {
      *     A hosted checkout can make several payments for one order: a retry after a
      *     decline, or another payment method chosen by the buyer. Each is its own
      *     `payment_id` and ends with its own event, and the payments of one checkout
-     *     share `data.checkout_session_id` (and the `order_id` you supplied), with
+     *     share `data.checkout_session_id` (and the `external_id` you supplied), with
      *     `data.checkout_attempt` counting them. A declined payment with a
      *     `checkout_session_id` therefore does not by itself end the order: the buyer
      *     may still pay in the same checkout. Decide the order from the last payment
@@ -7093,8 +7518,10 @@ export interface components {
         /** @description Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout. */
         checkout_session_id?: string;
         currency: string;
-        /** @description Canonical decline code; `merchant_canceled` when your cancellation closed the payment, `payment_expired` when the bank closed an SBP order by its own timer without a reason. */
+        /** @description Canonical decline code; `merchant_canceled` when your cancellation closed the payment, `payment_expired` when the bank closed an unpaid SBP order by its own timer without a reason, a UPI QR was not paid before its `expires_at`, or a card payment was not completed on the provider's page before the page closed. */
         decline_code: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
         /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
         metadata?: {
           [key: string]: string;
@@ -7119,15 +7546,20 @@ export interface components {
         payment_link_id?: string;
         /** @description Payment method code the payment was made with. */
         payment_method?: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+         */
+        split_payment_id?: string;
       };
       /** @enum {string} */
       event_type?: "payment.declined";
     };
     /**
      * @description A payment ended without money because its time ran out: it was never paid,
-     *     the bank reported the order expired, or an authorization hold was not
-     *     captured in time (typically 7 days; varies per bank). `from_status` tells
-     *     which. It describes one payment: a hosted checkout session can have several.
+     *     or the bank reported that the order or the hold expired. A hold that is not
+     *     captured within 72 hours is released by Arc Pay with `payment.voided`
+     *     instead. `from_status` tells the previous status. It describes one payment: a hosted checkout session can have several.
      */
     "event-payment-expired": components["schemas"]["webhook-event"] & {
       data?: {
@@ -7138,6 +7570,8 @@ export interface components {
         /** @description Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout. */
         checkout_session_id?: string;
         currency: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
         from_status: string;
         /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
         metadata?: {
@@ -7163,6 +7597,11 @@ export interface components {
         payment_link_id?: string;
         /** @description Payment method code the payment was made with. */
         payment_method?: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+         */
+        split_payment_id?: string;
       };
       /** @enum {string} */
       event_type?: "payment.expired";
@@ -7182,6 +7621,8 @@ export interface components {
         checkout_session_id?: string;
         currency: string;
         decline_code?: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
         /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
         metadata?: {
           [key: string]: string;
@@ -7206,6 +7647,11 @@ export interface components {
         payment_link_id?: string;
         /** @description Payment method code the payment was made with. */
         payment_method?: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+         */
+        split_payment_id?: string;
       };
       /** @enum {string} */
       event_type?: "payment.failed";
@@ -7239,6 +7685,8 @@ export interface components {
          * @description When Arc Pay detected the charge.
          */
         detected_at: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
         /** @description Stage and outcome of the late money; present when Arc Pay recorded any of them. */
         late_money?: {
           /** @description `authorized` or `captured`. Tolerate values you do not know. */
@@ -7277,9 +7725,90 @@ export interface components {
         payment_link_id?: string;
         /** @description Payment method of the payment. */
         payment_method?: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+         */
+        split_payment_id?: string;
       };
       /** @enum {string} */
       event_type?: "payment.late_capture_detected";
+    };
+    /**
+     * @description A payment charged the payer for something that had already been paid: a
+     *     payment link, a share of a split payment or a subscription period. The bank
+     *     of this payment cannot refund it, so you hold the money: **return
+     *     `data.amount` to the payer**. This is not a second successful order: do not
+     *     ship, credit or activate anything for it. `payment.*` events of the same
+     *     `payment_id` can also reach you; this event says that this payment is
+     *     surplus. Sent once per payment.
+     *
+     *     Delivered only to endpoints that subscribe to `payment.overpaid` by name.
+     *     Wildcard subscriptions (`*`, `payment.*`) and per-payment `callback_url`
+     *     endpoints do not receive it.
+     */
+    "event-payment-overpaid": components["schemas"]["webhook-event"] & {
+      data?: {
+        /**
+         * Format: int64
+         * @description Money to return to the payer, in integer minor units of `currency`.
+         */
+        amount: number;
+        /**
+         * Format: uuid
+         * @description Billing cycle that was already paid, for `source` `subscription`.
+         */
+        billing_cycle_id?: string;
+        /** @description Asset code of `amount`. */
+        currency: string;
+        /** @description Merchant reference of the subscription, when one was set. */
+        external_id?: string;
+        /** @description Merchant order reference of the link or split payment, when one was set. */
+        external_order_id?: string;
+        /**
+         * Format: uuid
+         * @description Payment link, for `source` `payment_link`.
+         */
+        link_id?: string;
+        /** @description Merchant metadata of the paid object. */
+        metadata?: {
+          [key: string]: string;
+        };
+        /**
+         * Format: date-time
+         * @description When Arc Pay recorded the overpayment.
+         */
+        occurred_at?: string;
+        /**
+         * Format: uuid
+         * @description Merchant organization/shop that owns the paid object.
+         */
+        organization_id?: string;
+        /**
+         * Format: uuid
+         * @description The surplus payment.
+         */
+        payment_id: string;
+        /**
+         * Format: uuid
+         * @description Share that was already paid, for `source` `split_payment`.
+         */
+        share_id?: string;
+        /** @description What had already been paid. Tolerate values you do not know. */
+        source: string;
+        /**
+         * Format: uuid
+         * @description Split payment, for `source` `split_payment`.
+         */
+        split_payment_id?: string;
+        /**
+         * Format: uuid
+         * @description Subscription, for `source` `subscription`.
+         */
+        subscription_id?: string;
+      };
+      /** @enum {string} */
+      event_type?: "payment.overpaid";
     };
     /**
      * @description Emitted when a card payment is waiting for cardholder 3DS authentication.
@@ -7295,6 +7824,8 @@ export interface components {
         /** @description Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout. */
         checkout_session_id?: string;
         currency: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
         /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
         metadata?: {
           [key: string]: string;
@@ -7318,6 +7849,11 @@ export interface components {
          */
         payment_link_id?: string;
         payment_method: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+         */
+        split_payment_id?: string;
       };
       /** @enum {string} */
       event_type?: "payment.pending_3ds";
@@ -7340,6 +7876,8 @@ export interface components {
         /** @description Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout. */
         checkout_session_id?: string;
         currency: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
         is_partial?: boolean;
         /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
         metadata?: {
@@ -7369,6 +7907,11 @@ export interface components {
         refund_amount: number;
         /** Format: uuid */
         refund_id: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+         */
+        split_payment_id?: string;
         terminal_id?: string;
         /** Format: int64 */
         total_refunded: number;
@@ -7399,6 +7942,8 @@ export interface components {
         /** @description Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout. */
         checkout_session_id?: string;
         currency: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
         /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
         metadata?: {
           [key: string]: string;
@@ -7423,6 +7968,11 @@ export interface components {
         payment_link_id?: string;
         /** @description Payment method code the payment was made with. */
         payment_method?: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+         */
+        split_payment_id?: string;
       };
       /** @enum {string} */
       event_type?: "payment.settled";
@@ -7442,6 +7992,8 @@ export interface components {
         /** @description Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout. */
         checkout_session_id?: string;
         currency: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
         /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
         metadata?: {
           [key: string]: string;
@@ -7466,14 +8018,103 @@ export interface components {
         payment_link_id?: string;
         /** @description Payment method code the payment was made with. */
         payment_method?: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+         */
+        split_payment_id?: string;
       };
       /** @enum {string} */
       event_type?: "payment.timeout";
     };
     /**
-     * @description Authorization-hold released without capture, typically because the
-     *     merchant called POST /payments/{id}/void before capture, or
-     *     partial capture left a remainder that auto-voids.
+     * @description A charge for a payment link, a share of a split payment or a subscription
+     *     period took less than was asked, at a bank that cannot refund it. **What it
+     *     was for is not paid**: do not ship, credit or activate anything on it. You
+     *     keep `data.captured_amount` of `data.requested_amount`. A subscription goes
+     *     `past_due` and Arc Pay schedules no retry. `payment.captured` of the same
+     *     `payment_id` can also reach you, with the same `captured_amount`. Sent once
+     *     per payment.
+     *
+     *     Delivered only to endpoints that subscribe to `payment.underpaid` by name.
+     *     Wildcard subscriptions (`*`, `payment.*`) and per-payment `callback_url`
+     *     endpoints do not receive it.
+     */
+    "event-payment-underpaid": components["schemas"]["webhook-event"] & {
+      data?: {
+        /**
+         * Format: uuid
+         * @description Billing cycle that was not paid, for `source` `subscription`.
+         */
+        billing_cycle_id?: string;
+        /**
+         * Format: int64
+         * @description Amount that was charged and that you hold.
+         */
+        captured_amount: number;
+        /** @description Asset code of the amounts. */
+        currency: string;
+        /** @description Merchant reference of the subscription, when one was set. */
+        external_id?: string;
+        /** @description Merchant order reference of the link or split payment, when one was set. */
+        external_order_id?: string;
+        /**
+         * Format: uuid
+         * @description Payment link, for `source` `payment_link`.
+         */
+        link_id?: string;
+        /** @description Merchant metadata of the charged object. */
+        metadata?: {
+          [key: string]: string;
+        };
+        /**
+         * Format: date-time
+         * @description When Arc Pay recorded the underpayment.
+         */
+        occurred_at?: string;
+        /**
+         * Format: uuid
+         * @description Merchant organization/shop that owns the charged object.
+         */
+        organization_id?: string;
+        /**
+         * Format: uuid
+         * @description The short payment.
+         */
+        payment_id: string;
+        /**
+         * Format: int64
+         * @description Amount that was asked, in integer minor units of `currency`.
+         */
+        requested_amount: number;
+        /**
+         * Format: uuid
+         * @description Share that was not paid, for `source` `split_payment`.
+         */
+        share_id?: string;
+        /** @description What the payment was for. Tolerate values you do not know. */
+        source: string;
+        /**
+         * Format: uuid
+         * @description Split payment, for `source` `split_payment`.
+         */
+        split_payment_id?: string;
+        /**
+         * Format: uuid
+         * @description Subscription, for `source` `subscription`.
+         */
+        subscription_id?: string;
+      };
+      /** @enum {string} */
+      event_type?: "payment.underpaid";
+    };
+    /**
+     * @description Authorization hold released without any capture: the merchant voided or
+     *     canceled the payment, or Arc Pay released a hold that was not captured
+     *     within 72 hours of authorization. The payment ends `voided` and no money
+     *     was taken. The release of the remainder of a partially captured payment is
+     *     not `payment.voided`: that payment ends `captured` and the release is
+     *     reported as the opt-in `payment.authorization_released`.
      */
     "event-payment-voided": components["schemas"]["webhook-event"] & {
       data?: {
@@ -7484,6 +8125,8 @@ export interface components {
         /** @description Hosted checkout the payment was made in. Every payment a buyer makes in one checkout carries the same value, so a retry or another payment method of the same visit is a new `payment_id` with the same `checkout_session_id`. For a checkout created by `POST /checkout/sessions` it is that session's `id`. Absent for payments not made in a hosted checkout. */
         checkout_session_id?: string;
         currency: string;
+        /** @description Your order reference, from the payment link or the payment. Absent when none was set. */
+        external_id?: string;
         /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
         metadata?: {
           [key: string]: string;
@@ -7508,9 +8151,104 @@ export interface components {
         payment_link_id?: string;
         /** @description Payment method code the payment was made with. */
         payment_method?: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
+         */
+        split_payment_id?: string;
       };
       /** @enum {string} */
       event_type?: "payment.voided";
+    };
+    /**
+     * @description The last deadline passed with `on_incomplete` `manual`. Call `/decision`, `/extend` or `/cancel`.
+     *     Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+     */
+    "event-split-payment-awaiting-decision": components["schemas"]["webhook-event"] & {
+      data?: components["schemas"]["split-payment-event-data"];
+      /** @enum {string} */
+      event_type?: "split_payment.awaiting_decision";
+    };
+    /**
+     * @description The split payment was canceled and everything collected was returned to the payers.
+     *     Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+     */
+    "event-split-payment-canceled": components["schemas"]["webhook-event"] & {
+      data?: components["schemas"]["split-payment-event-data"];
+      /** @enum {string} */
+      event_type?: "split_payment.canceled";
+    };
+    /**
+     * @description The collection ended with part of the amount, which you keep (`captured_amount`).
+     *     Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+     */
+    "event-split-payment-closed-partial": components["schemas"]["webhook-event"] & {
+      data?: components["schemas"]["split-payment-event-data"];
+      /** @enum {string} */
+      event_type?: "split_payment.closed_partial";
+    };
+    /**
+     * @description A split payment was created.
+     *     Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+     */
+    "event-split-payment-created": components["schemas"]["webhook-event"] & {
+      data?: components["schemas"]["split-payment-event-data"];
+      /** @enum {string} */
+      event_type?: "split_payment.created";
+    };
+    /**
+     * @description The collection ended without the full amount and everything collected was returned to the payers.
+     *     Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+     */
+    "event-split-payment-expired": components["schemas"]["webhook-event"] & {
+      data?: components["schemas"]["split-payment-event-data"];
+      /** @enum {string} */
+      event_type?: "split_payment.expired";
+    };
+    /**
+     * @description The deadline moved, automatically or with `POST /split-payments/{id}/extend`; `expires_at` is the new one.
+     *     Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+     */
+    "event-split-payment-extended": components["schemas"]["webhook-event"] & {
+      data?: components["schemas"]["split-payment-event-data"];
+      /** @enum {string} */
+      event_type?: "split_payment.extended";
+    };
+    /**
+     * @description The whole amount is captured, holds included. This is the event to fulfil the order on.
+     *     Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+     */
+    "event-split-payment-paid": components["schemas"]["webhook-event"] & {
+      data?: components["schemas"]["split-payment-event-data"];
+      /** @enum {string} */
+      event_type?: "split_payment.paid";
+    };
+    /**
+     * @description Money of a share was refunded or charged back, by any cause, also after `split_payment.paid`. `payment_amount` is the amount of this refund.
+     *     Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+     */
+    "event-split-payment-refunded": components["schemas"]["webhook-event"] & {
+      data?: components["schemas"]["split-payment-event-data"];
+      /** @enum {string} */
+      event_type?: "split_payment.refunded";
+    };
+    /**
+     * @description A payment for a share ended without money. The share can be paid again; the split payment goes on.
+     *     Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+     */
+    "event-split-payment-share-failed": components["schemas"]["webhook-event"] & {
+      data?: components["schemas"]["split-payment-event-data"];
+      /** @enum {string} */
+      event_type?: "split_payment.share_failed";
+    };
+    /**
+     * @description The money of one share was captured. The order is not paid yet: wait for `split_payment.paid`.
+     *     Opt-in: delivered only to endpoints that list this event or `split_payment.*`; `*` does not include it.
+     */
+    "event-split-payment-share-paid": components["schemas"]["webhook-event"] & {
+      data?: components["schemas"]["split-payment-event-data"];
+      /** @enum {string} */
+      event_type?: "split_payment.share_paid";
     };
     /** @description Emitted when a trial subscription activates after successful billing. */
     "event-subscription-activated": components["schemas"]["webhook-event"] & {
@@ -7536,7 +8274,7 @@ export interface components {
         subscription_id: string;
         /**
          * Format: int64
-         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
          */
         version?: number;
       };
@@ -7570,7 +8308,7 @@ export interface components {
         subscription_id: string;
         /**
          * Format: int64
-         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
          */
         version?: number;
       };
@@ -7617,7 +8355,7 @@ export interface components {
         trial_days?: number;
         /**
          * Format: int64
-         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
          */
         version?: number;
       };
@@ -7682,7 +8420,7 @@ export interface components {
         subscription_id: string;
         /**
          * Format: int64
-         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
          */
         version?: number;
       };
@@ -7711,7 +8449,7 @@ export interface components {
         subscription_id: string;
         /**
          * Format: int64
-         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
          */
         version?: number;
       };
@@ -7740,7 +8478,7 @@ export interface components {
         subscription_id: string;
         /**
          * Format: int64
-         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
          */
         version?: number;
       };
@@ -7749,7 +8487,7 @@ export interface components {
     };
     /**
      * @description Emitted when the price and/or payment method of a subscription is changed with
-     *     `POST /subscriptions-v2/{subscription_id}/update` (or the v1 route), and when a change that waits for the
+     *     `POST /subscriptions/{subscription_id}/update`, and when a change that waits for the
      *     next period is removed. `change` tells which:
      *
      *     - `accepted`: a change for the next period (`apply` `next_period`) was stored as `pending_update`;
@@ -7820,7 +8558,7 @@ export interface components {
         top_up_amount?: number;
         /**
          * Format: int64
-         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions-v2/{subscription_id}. Several events of one change carry the same version.
+         * @description State version of the subscription after this change; compare with the stored version and with `version` of GET /subscriptions/{subscription_id}. Several events of one change carry the same version.
          */
         version?: number;
       };
@@ -7856,13 +8594,45 @@ export interface components {
     };
     "execute-payment-request": {
       /**
-       * @description Cardholder billing address. Optional field for `bank_card` routes
-       *     whose provider requires `line1`, `city`, `post_code` and `country`
-       *     (missing parts are refused with `payment_missing_buyer_field`); also accepted for
-       *     `bank_card`, required only when the resolved route needs it. Ignored for every other
-       *     method.
+       * @description Cardholder billing address for `bank_card`. Optional: a part (`line1`, `city`,
+       *     `post_code`, `country`) is required only when the resolved route declares it
+       *     (`billing.line1` and so on in `required_payer_fields`), and a declared part that is
+       *     missing is refused with `payment_missing_buyer_field`. Ignored for every other
+       *     method. For `upi` an Indian or country-less
+       *     address fills `address_line1`, `city`, `state` and `postal_code` of
+       *     `wallet_interaction.payment_method_data` that the request leaves out.
        */
       billing?: {
+        /** @example Baku */
+        city?: string;
+        /**
+         * @description ISO 3166-1 alpha-2 country code, upper case.
+         * @example AZ
+         */
+        country?: string;
+        /**
+         * @description Street and house.
+         * @example Nizami 10
+         */
+        line1?: string;
+        /** @example AZ1000 */
+        post_code?: string;
+        /**
+         * @description State or region. Optional.
+         * @example Baku
+         */
+        state?: string;
+      };
+      /**
+       * @description Cardholder billing address for `bank_card`. Optional: a part (`line1`, `city`,
+       *     `post_code`, `country`) is required only when the resolved route declares it
+       *     (named `billing.line1` and so on in `required_payer_fields`), and a declared part that is
+       *     missing is refused with `payment_missing_buyer_field`. Ignored for every other
+       *     method. For `upi` an Indian or country-less
+       *     address fills `address_line1`, `city`, `state` and `postal_code` of
+       *     `wallet_interaction.payment_method_data` that the request leaves out.
+       */
+      billing_address?: {
         /** @example Baku */
         city?: string;
         /**
@@ -7928,7 +8698,7 @@ export interface components {
       };
       /**
        * Format: uuid
-       * @description Token returned by `POST /card-entry/payment`. Required for `bank_card` when the resolved route is card entry
+       * @description Single-use token returned by `elements.tokenize()` of the JS SDK Hosted Fields. Required for `bank_card` when the resolved route is card entry
        *     (a `card_entry` interaction, including provider card routes). For
        *     `bank_card` the route is resolved from the payment (amount currency, `payer_country`):
        *     when it is a provider-page route the request carries no card data, send no
@@ -7968,8 +8738,9 @@ export interface components {
       customer_name?: string;
       /**
        * @description Buyer phone in international format. Optional field for card payment
-       *     methods; overrides the `customer_phone` of the payment. The
-       *     provider requires a phone, so one of the two must be present. For a `bank_card` provider route, spaces and hyphens are removed and the result must be
+       *     methods; overrides the `customer_phone` of the payment. When the resolved route
+       *     declares `customer_phone` (`required_payer_fields`), one of the two must be present,
+       *     otherwise execute is refused with `payment_missing_buyer_field`. For a `bank_card` provider route, spaces and hyphens are removed and the result must be
        *     `+`, the country code and the number (7 to 15 digits). Built-in wallet/APM methods ignore it;
        *     a wallet or crypto method from a provider catalog (for example `crypto`) whose route requires
        *     a phone takes a well-formed value (`+`, country code, 7 to 15 digits; spaces and hyphens are removed),
@@ -7993,23 +8764,44 @@ export interface components {
       payment_method: components["schemas"]["payment-method"];
       /**
        * @description Explicit wallet/APM interaction requested by a merchant-hosted direct API form.
-       *     Optional for the built-in wallet/APM methods such as `sbp`, `sberpay` and `tpay`: an
-       *     absent object or field takes the default
-       *     (`provider` = `payment_method`, `surface: merchant_web`, `action: redirect`); a field
-       *     that is sent must be valid. Also optional for a method of a payment provider: an
-       *     absent object or field is filled from the method itself (`provider` = `payment_method`,
-       *     `surface: merchant_web`, `action: redirect` for a method completed on the provider's
-       *     page, `action: phone_push` for a method that takes `payer_input`). A method with
-       *     required `payer_input` fields still needs `payment_method_data`.
-       *     `provider` must match `payment_method`: for the `crypto` method send `provider: crypto`;
-       *     the answer carries a `crypto_transfer` action.
+       *     Optional for every method; card methods (`bank_card` and card methods of a provider)
+       *     do not accept it. A sent object is validated: `surface` and `action` must be listed values
+       *     (for the `crypto` method the answer carries a `crypto_transfer` action).
+       *     An absent object or field is filled. For the built-in wallet/APM methods such as `sbp`,
+       *     `sberpay` and `tpay` the default is
+       *     `surface: merchant_web`, `action: redirect`. For a method of a payment provider the
+       *     action comes from the resolved route: `redirect` when the route is paid on the
+       *     provider's page, `phone_push` when it takes `payer_input` (`surface: merchant_web`). A route that offers neither needs the
+       *     merchant's choice: without `action` execute is refused with `400 invalid_request`,
+       *     message `wallet_interaction is required for <payment_method> execute` (or
+       *     `wallet_interaction.action is invalid` when an object without `action` was sent),
+       *     before anything is reserved. A method with required `payer_input` fields still needs
+       *     `payment_method_data`.
+       *
+       *     UPI (`upi`, India, INR) is one method with two ways to pay: a QR code made by Arc Pay
+       *     (`qr_code` in `interactions`) and the provider's page (`redirect`). Send the action you
+       *     want, or none:
+       *
+       *     - `action: redirect` opens the provider's page: the answer carries `redirect_url`.
+       *     - `action: qr` (or `phone_push`) asks for the QR code: `wallet_action.action` is `qr` and
+       *       the UPI text is in `wallet_action.params.qr_raw_data`, with `expires_at`.
+       *     - Without `action` the QR code is chosen when its required fields are known, otherwise
+       *       the provider's page. When the payment can only be paid by QR and a required field is
+       *       missing, execute answers `400 invalid_request` and names the fields.
+       *
+       *     The QR code takes `name` (the payment's `customer_name` counts), `address_line1` and
+       *     `postal_code` (six digits) and optionally `city`, `state` and `email` in
+       *     `payment_method_data`; `payer_input` of discovery lists them. It has its own amount
+       *     limits (at least 300.00 INR); a smaller payment is paid on the provider's page when
+       *     your account has one. The codes `upi_in` and `upi_v2_in` keep working and mean the
+       *     provider's page.
        *
        *     SberPay processed by Sber has these rules:
        *     - The return URL is `back_url`, otherwise the return URL given when the payment was created. It must be an
        *       HTTPS URL.
        *     - With `action: deeplink`, a non-empty `app_deep_link` replaces the return URL. It needs a host and one of the
        *       schemes `merchant-app`, `sberbankonline`, `sberpay` or `bank100000000111`.
-       *     - `action: phone_push` needs a phone: the payment's `customer_phone`, otherwise `phone`. After removing a
+       *     - `action: phone_push` needs a phone: the payment's `customer_phone`. After removing a
        *       leading `+`, spaces, hyphens and parentheses it must be 11 digits starting with `7`.
        */
       wallet_interaction?: {
@@ -8036,20 +8828,13 @@ export interface components {
          *     the payer approves the payment on their phone, the response is
          *     `pending` with a `phone_push` `wallet_action` and no URL, and the
          *     final status arrives by webhook or `GET /v1/payments/{id}`.
-         *     Spaces and hyphens in `phone_number` are removed before it is checked.
+         *     Spaces, hyphens and parentheses in `phone_number` are removed before it is checked.
          *     Field names are lower-case snake_case (up to 32 characters). The
          *     values are personal data and are not echoed back.
          */
         payment_method_data?: {
           [key: string]: string;
         };
-        /**
-         * @description Buyer phone for phone-push wallet flows when the provider requires it.
-         *     For a method with `payer_input`, prefer
-         *     `payment_method_data.phone_number`; this field is read as
-         *     `phone_number` when that one is absent, with `action: phone_push` only.
-         */
-        phone?: string;
         provider?: components["schemas"]["payment-method"];
         /**
          * @description Merchant-controlled buyer surface that will render the next action.
@@ -8059,8 +8844,8 @@ export interface components {
       };
       /**
        * Format: uuid
-       * @description Identifier returned by `POST /card-entry/wallet-token` after the payer authorized the
-       *     payment in Apple Pay or Google Pay. Accepted for `apple_pay` and `google_pay` only (malformed
+       * @description Identifier of an Apple Pay or Google Pay token accepted by an Arc Pay page. A merchant
+       *     page cannot obtain it: use a hosted checkout session, or omit the field for the provider page. Accepted for `apple_pay` and `google_pay` only (malformed
        *     is refused with `400 invalid_request`); refused with `400 invalid_request` for every other
        *     method. With a token the payment runs on the `wallet_token` route; `wallet_interaction` is not
        *     accepted then. Without a token the payment asks for a provider-page route (`redirect` in
@@ -8073,6 +8858,14 @@ export interface components {
       wallet_token_id?: string;
     };
     "execute-payment-response": {
+      /**
+       * @description Only on the response of `POST /payments/{id}/complete-3ds-method`: the completion indicator
+       *     Arc Pay actually sent to the bank. It differs from your `completion_indicator` when Arc Pay
+       *     downgraded `Y` to `N` because the issuer's Method notification did not arrive. Absent when
+       *     no indicator was sent by this call (for example a repeated call after the payment moved on).
+       * @enum {string}
+       */
+      applied_completion_indicator?: "Y" | "N" | "U";
       /**
        * Format: int64
        * @description Amount placed on hold in minor units of the payment currency. Populated for two-stage payments.
@@ -8098,6 +8891,17 @@ export interface components {
       decline_code?: string;
       /** @description Human-readable decline explanation. Branch application logic on the documented code, not this text. */
       decline_message?: string;
+      /**
+       * @description Optional machine-readable sub-reason of a failed 3-D Secure step, in addition to
+       *     `decline_code` (which stays `3ds_failed`; statuses and codes do not change).
+       *     `three_ds_method_not_completed`: the issuer declined and the 3DS Method step did not run
+       *     (no ACS notification, so Arc Pay sent `N`); retry from a real browser step and send `Y` only
+       *     after the iframe loaded. `three_ds_challenge_failed`: the buyer's challenge was rejected or
+       *     not passed. Absent when the payment did not fail in 3-D Secure or the bank gave no
+       *     evidence to tell the two apart. Treat an unknown value as absent.
+       * @enum {string}
+       */
+      failure_reason?: "three_ds_method_not_completed" | "three_ds_challenge_failed";
       /** @description True when 3DS liability shift was achieved. */
       liability_shifted?: boolean;
       next_action?: components["schemas"]["payment-next-action"];
@@ -8141,6 +8945,36 @@ export interface components {
     ExecutePaymentRequest: components["schemas"]["execute-payment-request"];
     ExecutePaymentResponse: components["schemas"]["execute-payment-response"];
     ExecutePaymentStatus: components["schemas"]["execute-payment-status"];
+    "extend-split-payment-request": {
+      /**
+       * Format: date-time
+       * @description New deadline: in the future and later than the current one.
+       */
+      expires_at: string;
+    };
+    ExtendSplitPaymentRequest: components["schemas"]["extend-split-payment-request"];
+    /** @description One receipt line as you sent it when creating the resource. */
+    "fiscal-item-echo": {
+      /** @description Item code some banks need for a receipt. */
+      item_code?: string;
+      /** @description Fiscal unit-of-measure code for the line item. */
+      measure?: string;
+      /** @description Receipt line-item name. */
+      name?: string;
+      /** @description Fiscal receipt settlement-method code; this is not the top-level payment method such as bank_card. */
+      payment_method?: string;
+      /** @description Fiscal receipt payment-object code of the acquiring/fiscal integration. */
+      payment_object?: string;
+      /** @description Decimal quantity encoded as a string; not a floating-point monetary amount. */
+      quantity?: string;
+      /**
+       * Format: int64
+       * @description Price per unit in integer minor units of the payment currency.
+       */
+      unit_price?: number;
+      /** @description VAT rate code as sent. */
+      vat_rate?: string;
+    };
     "foreign-pos-fee-breakdown": {
       /** @description Acquiring fee charged for processing this sale. */
       acquiring_fee?: components["schemas"]["foreign-pos-money"];
@@ -8223,6 +9057,11 @@ export interface components {
       refund_id: string;
       /** @description Sale whose customer-payable amount is being refunded. */
       sale: components["schemas"]["foreign-pos-sale"];
+      /**
+       * @description Status of this refund. `succeeded`: the money went back to the customer. `failed`: the bank refused the refund, no money moved and the sale is unchanged; another refund may be created with a new `Idempotency-Key`. `pending`: not yet confirmed as succeeded or failed (also while the bank answer is unknown); do not create another refund, read the sale again until its refunded amount or status changes. Absent only while the service is being updated.
+       * @enum {string}
+       */
+      status?: "pending" | "succeeded" | "failed";
     };
     "foreign-pos-sale": {
       /**
@@ -8311,8 +9150,8 @@ export interface components {
        *     (authorized), `captured` (captured or settled), `partially_refunded` and
        *     `refunded` (refunds), `declined` (declined), `failed` (failed, or the QR
        *     expired: see `reason`), `timeout` (payment timeout, non-terminal),
-       *     `needs_review` (the amounts did not reconcile, or a chargeback needs
-       *     manual review: see `reason`; non-terminal), `voided` (voided).
+       *     `needs_review` (the amounts did not reconcile, or a chargeback is open:
+       *     see `reason`; non-terminal), `voided` (voided).
        *
        *     The status set can only grow by a versioned API migration; the public
        *     enum is not extended in place. States that have no public status are
@@ -8361,7 +9200,7 @@ export interface components {
        *     manual line priced only by `name` and `unit_price`.
        */
       sku?: string;
-      /** @description Unit price in integer minor units and its currency (asset code); line total is derived from quantity. */
+      /** @description Unit price in integer minor units and its currency (asset code); line total is derived from quantity. Required on every line; on a catalog line Arc Pay replaces it with the catalog price. */
       unit_price: components["schemas"]["foreign-pos-money"];
     };
     "foreign-pos-sale-list": {
@@ -8542,6 +9381,8 @@ export interface components {
        * @description Bank-side auto-capture time for card two-stage payments.
        */
       autocompletion_date?: string;
+      /** @description Payer billing address you sent when creating the link, as stored. Absent when you sent none. */
+      billing_address?: components["schemas"]["payer-billing-address"];
       /** @description Configured recurring billing schedule for this link. */
       billing_config?: {
         /**
@@ -8562,6 +9403,11 @@ export interface components {
          */
         trial_price?: number;
       };
+      /**
+       * Format: uri
+       * @description Webhook endpoint used for payments created from this link.
+       */
+      callback_url?: string;
       capture_mode: components["schemas"]["capture-mode"];
       /**
        * Format: date-time
@@ -8579,6 +9425,8 @@ export interface components {
       customer_id?: string;
       /** @description Customer display name supplied by the merchant. */
       customer_name?: string;
+      /** @description Payer phone you sent when creating the link, as stored. Absent when you sent none. */
+      customer_phone?: string;
       /** @description Payment link description returned by Arc Pay. */
       description?: string;
       /**
@@ -8596,8 +9444,12 @@ export interface components {
        * @description Resource expiry timestamp in RFC 3339 format. Expiry of a link or token is separate from the result of a payment already submitted.
        */
       expires_at?: string;
+      /** @description Your order reference of this payment link. */
+      external_id?: string;
       /** @description Merchant order reference associated with this payment link. */
       external_order_id?: string;
+      /** @description Receipt line items of this link; for an invoice link they define the amount. */
+      fiscal_items?: components["schemas"]["fiscal-item-echo"][];
       /**
        * Format: uuid
        * @description Payment form chosen at creation. Absent when the link uses the shop's main form.
@@ -8682,6 +9534,7 @@ export interface components {
        * @example GH
        */
       payer_country?: string;
+      payment_method_data?: components["schemas"]["masked-payment-method-data"];
       /** @description Configured payment methods of this link, one entry per method. */
       payment_methods: {
         /** @description Human-readable display label. Use the documented identifier fields for API requests rather than this label. */
@@ -8752,6 +9605,8 @@ export interface components {
        * @description Recorded usage count for this link; use the payment resource to verify an individual charge.
        */
       uses_count?: number;
+      /** @description Non-fatal notices of the create request, for example a `callback_url` host that could not be approved. Returned only by the create call. */
+      warnings?: components["schemas"]["payment-warning"][];
       /**
        * Format: uri
        * @description Webhook endpoint used for payments created from this link.
@@ -8759,6 +9614,30 @@ export interface components {
       webhook_url?: string;
     };
     Link: components["schemas"]["link"];
+    /**
+     * @description The `payment_method_data` you sent when creating the resource, masked by Arc Pay before it leaves the
+     *     platform. A key is returned as you sent it when it is a field name (starts with a letter or `_`, holds
+     *     only ASCII letters, digits, `_`, `.` and `-`, at most 64 characters, fewer than 13 digits); any other key
+     *     is returned as `invalid_field` (`invalid_field_2`, ... when repeated) with the value `****`.
+     *     Every value is masked unless its key is one of these non-sensitive method selections: `bank`,
+     *     `bank_code`, `bank_id`, `provider`, `wallet_provider`, `network`, `country`, `document_type`, and the
+     *     value is a code (ASCII letters, digits, `_` and `-`, at most 64 characters, fewer than 13 digits). Any
+     *     other value of these keys is masked like a value of any other key. A secret, code or card key (for
+     *     example `code`, `otp`, `pin`, `password`, `token`, `cvv`, `card_number`) is replaced by `****`. A value
+     *     with 13 or more digits is replaced by `****`, unless it is one card number and nothing else. Any other
+     *     value (a document, phone, email, account or wallet identifier, name, ...) is replaced by `****` followed
+     *     by its last four characters with spaces, hyphens, dots and slashes removed (`****3XYZ`), or by `****`
+     *     alone when it has fewer than ten such characters. The unmasked value is never returned. Personal data:
+     *     keep it out of logs. Absent when you sent none.
+     * @example {
+     *       "bank_code": "sber",
+     *       "document": "****3XYZ",
+     *       "code": "****"
+     *     }
+     */
+    "masked-payment-method-data": {
+      [key: string]: string;
+    };
     /**
      * @description What the routes behind a method can do, so a client can choose
      *     the right request before sending it. Every field is optional and omitted
@@ -8796,7 +9675,6 @@ export interface components {
      *         "card_entry",
      *         "redirect"
      *       ],
-     *       "payer_fields": "some",
      *       "required_payer_fields": [
      *         "customer_name",
      *         "customer_phone",
@@ -8810,11 +9688,9 @@ export interface components {
       /**
        * @description Amount bounds the method enforces per currency, in minor units. Bounds set
        *     on the terminal win; a bound the terminal leaves unset is taken from the
-       *     provider catalog. Omitted when no bound is set. Checkout sessions, links
+       *     catalog entry rules or provider amount rules. Omitted when no bound is set. Checkout sessions, links
        *     and payments outside these bounds are refused with `payment_not_routable`
        *     (`amount_below_min`, `amount_above_max`, `amount_step`).
-       *     The top-level `amount_limits` of the method can be empty while this list is not;
-       *     read this one.
        */
       amount_limits?: {
         /** Format: int64 */
@@ -8829,7 +9705,7 @@ export interface components {
        * @description The interaction an execute without a card or wallet token and without
        *     `wallet_interaction.action` is completed with. Absent when the matching routes
        *     disagree, including `bank_card` served both by card entry and by a provider page.
-       *     The values are those of `interaction`; treat an unknown value as absent.
+       *     The values are those of `interactions`; treat an unknown value as absent.
        * @enum {string}
        */
       default_interaction?:
@@ -8862,14 +9738,17 @@ export interface components {
         | "wallet_token";
       /**
        * @description Every distinct interaction of the routes that match the discovery filters,
-       *     also when there is only one route (then it has one element and equals
-       *     `interaction`). `bank_card` can be served by card entry on one route and by
+       *     also when there is only one route (then it has one element). `bank_card` can be served by card entry on one route and by
        *     a provider-hosted redirect on another. Narrow the discovery filters
        *     (`currency`, `payer_country`) to get the one the payment will use.
-       *     For `bank_card` this list, not the `card_entry` block, says how the
+       *     For `bank_card` this list says how the
        *     payment is executed: `card_entry` with `card_token_id` (Hosted Fields),
        *     `redirect` without a token (provider page).
-       *     The values are those of `interaction`; treat an unknown value as absent.
+       *     Values: `card_entry` (card collected by Hosted Fields or Elements), `redirect` (payer is sent
+       *     to a page of the provider or bank), `payer_input` (payer data such as a phone number),
+       *     `instructions` (transfer details shown to the payer), `qr_code`, `app_redirect` (deep link to
+       *     the wallet or bank app), `wallet_token` (Apple Pay or Google Pay token). Treat an unknown
+       *     value as absent.
        *
        *     How an interaction maps to the execute and read answers (a guide; always
        *     branch on the fields actually returned, and treat an unknown value as an
@@ -8918,12 +9797,16 @@ export interface components {
       /** @description Refunds of a captured payment are available. */
       refund?: components["schemas"]["capability-support"];
       /**
-       * @description Buyer fields (by request field name, as in `card_entry.required_buyer_fields`)
-       *     that at least one matching route requires. Read together with `payer_fields`.
+       * @description Buyer fields (by request field name, for example `customer_phone`, or `billing.line1` for `line1` of the billing address)
+       *     that at least one matching route requires. Send them: routes that do not need them ignore
+       *     them, and a missing field on a route that needs it is refused with
+       *     `payment_missing_buyer_field` before anything is reserved.
+       *     `currency_coverage[].requirements`, when present, says per currency which fields are
+       *     required or conditional.
        */
       required_payer_fields?: string[];
       /**
-       * @description Whether the payment needs return addresses (`return_url`, or `success_url` and `fail_url` for card methods). For a provider-page (`redirect`) method a missing address does not refuse the payment, but the buyer then ends on an Arc Pay page that links back nowhere. Omitted when unknown. Values may be added in the future; treat an unknown value as absent.
+       * @description Whether the payment needs return addresses (`success_url` and `fail_url`). For a provider-page (`redirect`) method a missing address does not refuse the payment, but the buyer then ends on an Arc Pay page that links back nowhere. Omitted when unknown. Values may be added in the future; treat an unknown value as absent.
        * @enum {string}
        */
       return_url_policy?: "required" | "optional" | "unsupported";
@@ -8947,16 +9830,22 @@ export interface components {
        * @enum {string}
        */
       three_ds?: "embedded" | "redirect";
-      /** @description The payment can be authorized first and captured or voided later (`capture_mode` `two_stage`). A `two_stage` payment with a provider method, or on a card route that cannot hold funds, is refused with `payment_not_routable`, cause `two_stage_not_supported`; a direct `sbp` or `sberpay` payment is accepted and processed as `one_stage` whatever this field says, while a phone-approved provider wallet (for example `airtel_gh`, `opay_nigeria`, `mtn_momo`) is refused with `two_stage_not_supported` like any other provider method. A checkout session or payment link accepts `two_stage` with `sbp` (paid as `one_stage`, although `none` is published for it) and is refused the same way only when every method it can offer is a provider method with `none`. */
+      /** @description The payment can be authorized first and captured or voided later (`capture_mode` `two_stage`). A `two_stage` payment with a provider method, or on a card route that cannot hold funds, is refused with `payment_not_routable`, cause `two_stage_not_supported`; a direct `sbp` or `sberpay` payment is accepted and processed as `one_stage` whatever this field says, while a phone-approved provider wallet (for example `airtel_ghana`, `opay_nigeria`, `mtn_momo`) is refused with `two_stage_not_supported` like any other provider method. A checkout session or payment link accepts `two_stage` with `sbp` (paid as `one_stage`, although `none` is published for it) and is refused the same way only when every method it can offer is a provider method with `none`. */
       two_stage?: components["schemas"]["capability-support"];
     };
     MethodBreakdown: {
+      /** @description Share of attempted payments that were paid, paid_count divided by attempted_count, in basis points, where 10000 is 100%. Absent when nobody tried to pay. */
+      attempt_success_rate_bps?: number;
+      /** @description Payments of the row the payer really tried to pay. */
+      attempted_count?: number;
       /** @description Conversion rate in basis points; 10000 equals 100%. */
       conversion_rate_bps: number;
       /** @description Number of payments created in the period, with any outcome. */
       count: number;
       /** @description Payment method represented by the breakdown row. */
       method: string;
+      /** @description Captured payments of the row with a non-zero amount. */
+      paid_count?: number;
       /**
        * Format: int64
        * @description Captured volume in integer minor units of the response currency. When volume_unavailable is true this value is 0 and MUST NOT be used.
@@ -9105,6 +9994,11 @@ export interface components {
        */
       bank_terminal_id?: string;
       /**
+       * Format: uri
+       * @description `callback_url` sent when creating the payment. Absent when none was sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+       */
+      callback_url?: string;
+      /**
        * @description The merchant cancellation of this payment; absent when none was requested.
        *     Returned by the cancel operation and by single-payment reads, not by
        *     payment lists.
@@ -9141,20 +10035,33 @@ export interface components {
       /** @description ISO 4217 alphabetic code of the order currency, such as RUB or JPY (2-12 uppercase letters and digits, starting with a letter). The amount, fees, settlement and refunds are always in this currency; a non-ISO asset code such as USDT is refused. A crypto payment keeps the fiat order currency here and names the token in `payer_asset`. Use only a currency accepted by this operation and enabled for the merchant. */
       currency: string;
       /**
+       * Format: email
+       * @description `customer_email` sent when creating the payment. Absent when none was sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+       */
+      customer_email?: string;
+      /**
        * @description Merchant's customer identifier sent when the payment was created; `null`
        *     when the payment has none.
        */
       customer_id?: string | null;
       /**
+       * @description Buyer phone as stored: the `customer_phone` sent when creating the payment (separators removed), or the
+       *     phone the buyer gave on the hosted page. Absent when there is none. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+       */
+      customer_phone?: string;
+      /**
        * @description Canonical decline code when the payment is declined or failed.
        *     `merchant_canceled` marks an unpaid payment closed by your cancellation.
-       *     `payment_expired` marks an SBP payment the bank closed on its own timer before the payment
-       *     lifetime ran out, without giving a reason; nothing was charged and the buyer can pay again.
+       *     `payment_expired` marks an SBP payment that was not paid: the bank closed it on its own
+       *     timer without giving a reason, before or after the payment lifetime ran out; nothing was
+       *     charged and the buyer can pay again.
+       *     It also marks a UPI QR that was not paid before its `expires_at`.
+       *     It also marks a card payment that was not completed on the provider's page before the page closed.
        */
       decline_code?: string;
       /**
        * @description Merchant note stored on the payment for reconciliation, support, and
-       *     metadata. It is not the acquiring-bank payment text.
+       *     metadata. It is not the acquiring-bank payment text. Absent when none was sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
        */
       description?: string;
       /**
@@ -9163,8 +10070,11 @@ export interface components {
        *     `pending_3ds`), the time after which Arc Pay moves it to `timeout` if no
        *     final result has arrived. It stays on a payment that reached `timeout`
        *     this way. When the provider reports its own expiry for the page where the
-       *     payer completes the payment, this is that moment (never earlier than 30
-       *     minutes after the payment was created); do not assume a fixed duration. At
+       *     payer completes the payment, this is that moment (never earlier than 5
+       *     minutes after the payment was created). For a card payment the merchant's
+       *     payment flow can set the lifetime of the bank order (at least 1 minute); the
+       *     payment then expires with that order, counted from the moment it is sent to the
+       *     bank. Do not assume a fixed duration. At
        *     that moment Arc Pay asks the provider for the result before moving the
        *     payment to `timeout`; it can stay `pending` for some time after
        *     `expires_at` while the provider cannot be reached. `timeout` is still
@@ -9176,16 +10086,44 @@ export interface components {
       /** @description Merchant-assigned reference for correlation with the originating business operation; distinct from the Arc Pay resource identifier. */
       external_id?: string;
       /**
+       * Format: uri
+       * @description `fail_url` sent when creating the payment. Absent when none was sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+       */
+      fail_url?: string;
+      /**
+       * @description Optional machine-readable sub-reason of a failed 3-D Secure step, in addition to
+       *     `decline_code` (which stays `3ds_failed`; statuses and codes do not change).
+       *     `three_ds_method_not_completed`: the issuer declined and the 3DS Method step did not run
+       *     (no ACS notification, so Arc Pay sent `N`); retry from a real browser step and send `Y` only
+       *     after the iframe loaded. `three_ds_challenge_failed`: the buyer's challenge was rejected or
+       *     not passed. Absent when the payment did not fail in 3-D Secure or the bank gave no
+       *     evidence to tell the two apart. Treat an unknown value as absent.
+       * @enum {string}
+       */
+      failure_reason?: "three_ds_method_not_completed" | "three_ds_challenge_failed";
+      /** @description `fiscal_items` sent when creating the payment. Absent when none were sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists. */
+      fiscal_items?: components["schemas"]["fiscal-item-echo"][];
+      /**
        * Format: uuid
        * @description Arc Pay payment identifier. Treat it as opaque and use it in the corresponding resource endpoints.
        */
       id: string;
+      /**
+       * @description Name of the bank that issued the card: reported by the acquiring bank, otherwise taken from the BIN directory. It is shown as received and is not translated or normalized. Absent when the issuer is unknown or the payment is not a card payment.
+       * @example Сбербанк
+       */
+      readonly issuer_bank_name?: string;
       /**
        * @description Country of the card issuer as an ISO 3166-1 alpha-2 code (for example `DE`).
        *     Read-only and optional: absent when the issuer country is unknown or the
        *     payment is not a card payment.
        */
       readonly issuer_country?: string;
+      /**
+       * @description Seller INN of the receipt: the `merchant_inn` sent, or the INN stored for the merchant when
+       *     `fiscal_items` were sent without one. Absent when there is none. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+       */
+      merchant_inn?: string;
       /** @description Merchant-defined string key/value metadata for correlation. Do not include card data, credentials or other secrets. Keys starting with `arcpay_` are reserved: a payment made in a hosted checkout carries `arcpay_checkout_session_id` and `arcpay_checkout_attempt` (read-only), which link the payments of one checkout; webhooks publish them as `checkout_session_id` and `checkout_attempt`. A request that sets a reserved key is refused with `reserved_metadata_key` (HTTP 422). Responses also repeat every `arcpay_<name>` key as `platform_<name>` with the same value; a `platform_<name>` key you set yourself is left as you set it. `platform_` keys are not reserved. */
       metadata?: {
         [key: string]: string;
@@ -9233,9 +10171,11 @@ export interface components {
       preparation_error?: components["schemas"]["payment-preparation-error"];
       /**
        * Format: uri
-       * @description Provider-hosted or bank-hosted start URL. 3DS browser work is exposed
-       *     only through `next_action.three_ds.submit`; do not use this field for
-       *     3DS Method or Challenge handling.
+       * @description The provider or bank page to open while a redirect handoff is open: the same URL execute
+       *     returned, also in `pending_action.redirect_url`. Returned by the reads of one payment (by id or
+       *     idempotency key) while the payment is `pending`; absent in lists, after a final status or a
+       *     requested cancellation, and for `sbp`. It carries a secret: do not log it. 3DS browser work is
+       *     exposed only through `next_action.three_ds.submit`.
        */
       redirect_url?: string;
       /**
@@ -9262,6 +10202,33 @@ export interface components {
        *     (`save_card` on create). Clients must tolerate its absence.
        */
       save_card?: boolean;
+      /** @description `split_execution_mode` sent when creating the payment (`auto`, `platform` or `bank_native`). Absent when none was sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists. */
+      split_execution_mode?: string;
+      /**
+       * Format: uuid
+       * @description Split payment this payment is a share of: one order paid by several payers. Absent for an ordinary payment. The split payment itself captures, voids or returns it.
+       */
+      split_payment_id?: string;
+      /** @description `split_rules` sent when creating the payment. Absent when none were sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists. */
+      split_rules?: {
+        /**
+         * Format: uuid
+         * @description Identifier of the configured distribution recipient; not a bank account number.
+         */
+        recipient_id: string;
+        /** @description Allocation rule as sent: `percent` (basis points), `fixed` (minor units) or `remainder`. */
+        type: string;
+        /**
+         * Format: int64
+         * @description Basis points for percent, minor units for fixed, zero for remainder.
+         */
+        value: number;
+      }[];
+      /**
+       * Format: uuid
+       * @description `split_template_id` sent when creating the payment. Absent when none was sent. Returned by `POST /payments`, `GET /payments/{id}` and the read by idempotency key; never in `GET /payments` lists.
+       */
+      split_template_id?: string;
       /**
        * @description Canonical Arc Pay payment status. Terminal statuses are only statuses that
        *     have no legal next state: `voided`, `expired`, `refunded`, `chargeback`,
@@ -9275,6 +10242,11 @@ export interface components {
        *     a timeout does not authorize a new charge.
        */
       status: components["schemas"]["payment-status"];
+      /**
+       * Format: uri
+       * @description The buyer's return URL after a successful payment page or 3-D Secure, as stored for the payment.
+       */
+      success_url?: string;
       /**
        * Format: date-time
        * @description Most recent resource update timestamp in RFC 3339 format.
@@ -9414,13 +10386,25 @@ export interface components {
      *     `GET /payment-methods/available`, never a second code. The retired codes
      *     `applepay` and `googlepay` are refused. The set is open: Arc Pay also
      *     offers payment methods from provider catalogs (for example `pix` or
-     *     `airtel_gh`), and new codes can appear without an API version change.
+     *     `airtel_ghana`), and new codes can appear without an API version change.
      *     Clients must accept any code of this shape in responses and webhooks. Catalog
      *     methods such as `crypto` are open-set methods of this kind: their payer fields,
      *     limits and capabilities come from `GET /payment-methods/available`. Send
      *     only a method returned by `GET /payment-methods/available` for the
      *     same key environment; a well-formed code that is not enabled for the merchant
      *     is rejected when the payment, checkout session or payment link is created.
+     *
+     *     Country brands. `mtn_momo`, `airtel`, `orange`, `moov`, `mpesa`, `wave` and
+     *     `bank_transfer` name one product offered per country under its own codes (for
+     *     example `mtn_momo_ghana`, listed in `GET /payment-methods/available` with that
+     *     `brand`). You may send the brand with `payer_country` instead of the code: the
+     *     payment runs on the route of that country, keeps the brand as its
+     *     `payment_method` in responses and webhooks, and accepts the brand on execute.
+     *     Without `payer_country`, or for a country your shop does not serve, the request
+     *     is refused with `payment_not_routable` and `param: payer_country`. A checkout
+     *     session or payment link takes a brand the same way and keeps it as sent: its
+     *     responses name the brand, and so does its payment. If the country offers the
+     *     brand under more than one code, the payment names the code the buyer paid with.
      *
      *     `bank_card` covers card entry and saved-card flows. `sbp`, `sberpay`,
      *     `tpay`, `alfapay`, and other bank wallets are wallet/APM methods that can be
@@ -9435,7 +10419,7 @@ export interface components {
      *     `bank_card`, not separate methods: Arc Pay resolves the route from the payment
      *     (currency, `payer_country`) and discovery tells how the buyer completes it in
      *     `capabilities.interactions`. A `card_entry` interaction means the card is
-     *     entered with a card-entry ticket, tokenized, and the token is sent as
+     *     entered in Hosted Fields, tokenized, and the token is sent as
      *     `card_token_id`, with no `wallet_interaction`. A `redirect` interaction means
      *     the buyer pays on the provider's page and no token is sent.
      *
@@ -9546,7 +10530,7 @@ export interface components {
        */
       method: "POST";
       /**
-       * @description Use hidden_iframe for 3DS Method and browser for visible ACS challenge.
+       * @description Use hidden_iframe for 3DS Method (submit it in the payer's real browser; the issuer script in the iframe notifies Arc Pay) and browser for visible ACS challenge.
        * @enum {string}
        */
       target: "hidden_iframe" | "browser";
@@ -9559,17 +10543,26 @@ export interface components {
     /** @description 3-D Secure action payload. */
     "payment-next-action-three-ds": {
       /**
-       * @description Arc Pay endpoint your backend calls after the method step completes.
+       * @description Arc Pay endpoint your backend calls after the method step completes. Returned by execute
+       *     and by `GET /payments/{id}` while the method step is pending.
        * @example /v1/payments/019e.../complete-3ds-method
        */
       completion_endpoint?: string;
+      /**
+       * Format: int32
+       * @description Method step only. Recommended time in milliseconds to wait for the hidden iframe
+       *     to finish before you call `completion_endpoint` with `N` (the bank documents 10 s for
+       *     Sber). It comes from the bank adapter, so it differs by bank. Absent when the bank
+       *     gave no recommendation; then use about 10 seconds.
+       */
+      method_timeout_ms?: number;
       /**
        * @description Device-fingerprinting method step or visible ACS challenge.
        * @enum {string}
        */
       phase: "method" | "challenge";
       submit: components["schemas"]["payment-next-action-submit"];
-      /** @description 3DS Server Transaction ID; send it to /complete-3ds-method only after a method step. */
+      /** @description 3DS Server Transaction ID; send it to /complete-3ds-method only after a method step (`next_action.type` `three_ds_method`). Run the method step in the payer's real browser first; a server-side call cannot replace it. */
       three_ds_server_trans_id?: string;
       /**
        * @description Protocol family for the next 3-D Secure browser action.
@@ -9835,7 +10828,7 @@ export interface components {
      *     `payer_country` and which buyer fields to send. It is computed from the
      *     routing configuration of the shop, counting only the routing branches that can
      *     match the currency, so it is more precise than `supported_countries`,
-     *     `capabilities.required_payer_fields` and `card_entry.required_buyer_fields`,
+     *     `capabilities.required_payer_fields`,
      *     which combine every route behind the method. Do not derive requirements from
      *     those when this object is present.
      *
@@ -9876,6 +10869,16 @@ export interface components {
      */
     "payment-requirements": {
       /**
+       * @description Alternative sets of buyer fields, present for a method whose ways of paying
+       *     ask for different data (`upi`). Each set lists request fields, as in
+       *     `payer_fields`; a payment that sends every field of any one set can be
+       *     routed, so there is no need to send all of `payer_fields`. The sets count
+       *     when `execute` names no `wallet_interaction.action` and the payment was
+       *     created with the method itself. Omitted when there are no alternatives:
+       *     read `payer_fields` then.
+       */
+      field_sets?: string[][];
+      /**
        * @description How the payer can complete the first attempt of a payment in this currency
        *     (values as in `capabilities.interactions`), limited by the `payer_country`
        *     filter like `payer_fields`. Omitted when none is known. Treat an unknown
@@ -9908,8 +10911,7 @@ export interface components {
        */
       payer_country?: "not_needed" | "required" | "conditional";
       /**
-       * @description The buyer fields some route needs, in the order of
-       *     `card_entry.required_buyer_fields`. A field that is not listed is not
+       * @description The buyer fields some route needs. A field that is not listed is not
        *     needed; an empty array means no buyer field is needed. With a
        *     `payer_country` filter only the routes serving that country count.
        */
@@ -9958,10 +10960,14 @@ export interface components {
     "payment-warning": {
       /**
        * @description `callback_url_not_approved`: the host of `callback_url` is not approved for
-       *     your account, so webhooks for this payment will not be delivered until the
-       *     host is added as an allowed origin or set as the account callback URL in
-       *     the merchant portal. Arc Pay stops those deliveries and keeps them so they
-       *     can be resent after approval.
+       *     your account, so its webhooks will not be delivered. The payment or link
+       *     itself is created. `POST /payments` and `POST /links` approve the host by themselves;
+       *     the warning means that it could not: the host is an IP address, the account
+       *     already has 200 approved webhook hosts, or the approval did not finish in
+       *     time. Add the host in the merchant portal as an allowed origin or as a
+       *     webhook domain for all shops, then retry the stopped deliveries (failure
+       *     code `destination_not_approved`) from the delivery log. The check is best
+       *     effort: the warning can be missing for a host that is not approved.
        * @enum {string}
        */
       code: "callback_url_not_approved";
@@ -10122,6 +11128,11 @@ export interface components {
       status: "pending" | "succeeded" | "failed";
     };
     Refund: components["schemas"]["refund"];
+    "remind-split-payment-request": {
+      /** @description Shares to remind. Omit it to remind every unpaid share that has a contact. */
+      share_ids?: string[];
+    };
+    RemindSplitPaymentRequest: components["schemas"]["remind-split-payment-request"];
     /**
      * @description File format used for the generated report artifact.
      * @enum {string}
@@ -10225,7 +11236,7 @@ export interface components {
        * @enum {string}
        */
       locale: "ru-RU" | "en-US";
-      /** @description IANA timezone name used when rendering date-time columns, for example Europe/Istanbul or UTC. */
+      /** @description IANA timezone name used when rendering date-time columns and for the calendar days of daily rows and groupings (day, week, month, hour), for example Europe/Istanbul or UTC. Moments in time and amounts do not change. Without presentation, reports are built in UTC. */
       timezone: string;
     };
     "saved-card": {
@@ -10258,6 +11269,11 @@ export interface components {
       /** @description True while the card can be used for card-on-file payments. False after deletion, after the bank deactivated the binding, or after it was replaced; an inactive card stays listed for reference and a charge with it is refused. */
       is_active: boolean;
       /**
+       * @description Name of the bank that issued the card, as the acquiring bank or the BIN directory reported it. It is shown as received and is not translated or normalized. Absent when the issuer is unknown.
+       * @example Сбербанк
+       */
+      readonly issuer_bank_name?: string;
+      /**
        * Format: date-time
        * @description Last successful use time when available.
        */
@@ -10269,6 +11285,494 @@ export interface components {
     };
     SavedCard: components["schemas"]["saved-card"];
     SavedCardList: components["schemas"]["saved-card-list"];
+    /**
+     * @description One order paid by several payers. All amounts are integer minor units of `currency`.
+     *
+     *     **`organizer_url` and the `url` of every share are secrets**: they give access without a login. Send each one
+     *     only to its owner; never publish them and never write them to logs. Only the top-level `url` may be shared
+     *     with everybody. They are returned only by create and `/extend`, which need `links.write`: a repeat of the create
+     *     request with the same `Idempotency-Key` returns them again.
+     */
+    "split-payment": {
+      /**
+       * Format: int64
+       * @description Order total in minor units of `currency`.
+       */
+      amount: number;
+      /** @description Why the split payment needs a look by you or Arc Pay support; absent when nothing is wrong. Tolerate values you do not know. */
+      attention_reason?: string;
+      /**
+       * Format: int64
+       * @description Captured from payers, before later refunds. In minor units of `currency`.
+       */
+      captured_amount: number;
+      /**
+       * Format: date-time
+       * @description Creation time.
+       */
+      created_at: string;
+      /** @description Asset code of every amount of the split payment: an ISO 4217 currency such as RUB, or a registered non-ISO asset code (2-12 uppercase letters and digits, starting with a letter). */
+      currency: string;
+      /** @description What the order is for, shown to payers. */
+      description?: string;
+      /**
+       * @description Environment of the API key that created it.
+       * @enum {string}
+       */
+      environment: "live" | "sandbox";
+      /**
+       * Format: date-time
+       * @description Current deadline; absent when the collection has none.
+       */
+      expires_at?: string;
+      /**
+       * Format: int32
+       * @description Automatic extensions already used.
+       */
+      extensions_used: number;
+      /** @description Your order reference, when one was set. */
+      external_id?: string;
+      /** @description Merchant order reference. */
+      external_order_id?: string;
+      /**
+       * Format: int64
+       * @description Authorized and not captured yet; it can still be released. In minor units of `currency`.
+       */
+      held_amount: number;
+      /**
+       * Format: uuid
+       * @description Split payment identifier; `split_payment_id` in webhooks.
+       */
+      id: string;
+      /** @description Receipt lines of the `items` mode. Absent in lists and for other modes. */
+      items?: components["schemas"]["split-payment-item"][];
+      /** @description Language of the pages and messages; absent when they follow the payer's browser. */
+      locale?: string;
+      /** @description Merchant metadata of the split payment. */
+      metadata?: {
+        [key: string]: string;
+      };
+      organizer?: components["schemas"]["split-payment-contact"];
+      /**
+       * Format: uri
+       * @description Page of the organizer. **Secret:** whoever has it sees who paid and can send reminders. Send it only to
+       *     the organizer, do not publish or log it.
+       */
+      organizer_url?: string;
+      /**
+       * Format: date-time
+       * @description When the whole amount was captured.
+       */
+      paid_at?: string;
+      /**
+       * Format: int32
+       * @description Shares that are held or paid. Absent in lists.
+       */
+      paid_share_count?: number;
+      /**
+       * Format: uri
+       * @description Page a payer can return to after the total is collected.
+       */
+      redirect_url?: string;
+      /**
+       * Format: int64
+       * @description Refunded to payers or lost in chargebacks. In minor units of `currency`.
+       */
+      refunded_amount: number;
+      /**
+       * Format: int64
+       * @description Still payable: `amount` minus captured, held and reserved. In minor units of `currency`.
+       */
+      remaining_amount: number;
+      /**
+       * Format: int64
+       * @description Reserved by payments in progress or with an unknown outcome. In minor units of `currency`.
+       */
+      reserved_amount: number;
+      /**
+       * Format: int32
+       * @description Shares that are not closed. Absent in lists.
+       */
+      share_count?: number;
+      /**
+       * @description How the total is divided.
+       * @enum {string}
+       */
+      share_mode: "equal" | "custom" | "open" | "items";
+      /** @description Shares. In `open` and `items` modes a share appears when somebody pays. Absent in lists. */
+      shares?: components["schemas"]["split-payment-share"][];
+      /**
+       * @description State of the whole collection. **Fulfil the order only when it is `paid`.** Tolerate values you do not know.
+       *
+       *     - `open`: nothing is held or charged yet.
+       *     - `partially_paid`: part of the amount is held or charged.
+       *     - `completing`: the amount is covered, held shares are being captured. Not paid yet: a capture can fail,
+       *       and the share then opens again.
+       *     - `paid`: the whole amount is captured. Later refunds and chargebacks do not change this status; they grow
+       *       `refunded_amount`.
+       *     - `awaiting_decision`: the deadline passed with `on_incomplete` `manual`; decide with `/decision`,
+       *       `/extend` or `/cancel`.
+       *     - `reversing`: collected money is being returned to the payers.
+       *     - `expired`: ended without the full amount, everything collected was returned.
+       *     - `canceled`: ended by a cancellation, everything collected was returned.
+       *     - `closed_partial`: ended with part of the amount, which you keep.
+       */
+      status: string;
+      terms: components["schemas"]["split-payment-terms"];
+      /**
+       * Format: date-time
+       * @description Time of the last change.
+       */
+      updated_at: string;
+      /**
+       * Format: uri
+       * @description Shared page of the split payment: progress, remaining amount and payment. Safe to send to every payer or show as a QR code.
+       */
+      url: string;
+    };
+    /**
+     * @description A person to invite, remind and notify. Every field is optional; without an email (or a phone where SMS is
+     *     available) nothing is sent. Personal data: other payers never see the email or the phone.
+     */
+    "split-payment-contact": {
+      /** @description Email address for invitations and reminders. */
+      email?: string;
+      /** @description Display name. Other payers see it only when `terms.show_participant_names` is `true`. */
+      name?: string;
+      /**
+       * @description Phone number in E.164 form.
+       * @example +79991234567
+       */
+      phone?: string;
+    };
+    /**
+     * @description State of the split payment right after the change. It carries no contacts and no page addresses; read
+     *     `GET /split-payments/{id}` for them.
+     */
+    "split-payment-event-data": {
+      /**
+       * Format: int64
+       * @description Order total in minor units of `currency`.
+       */
+      amount: number;
+      /** @description Why the split payment needs a look by you or Arc Pay support; absent when nothing is wrong. Tolerate values you do not know. */
+      attention_reason?: string;
+      /**
+       * Format: int64
+       * @description Captured from payers, before later refunds. In minor units of `currency`.
+       */
+      captured_amount: number;
+      /** @description Asset code of every amount of the event. */
+      currency: string;
+      /**
+       * Format: date-time
+       * @description Current deadline; absent when the collection has none.
+       */
+      expires_at?: string;
+      /** @description Your order reference, when one was set. */
+      external_id?: string;
+      /** @description Merchant order reference, when one was set. */
+      external_order_id?: string;
+      /**
+       * Format: int64
+       * @description Authorized and not captured yet; it can still be released. In minor units of `currency`.
+       */
+      held_amount: number;
+      /** @description Merchant metadata of the split payment. */
+      metadata?: {
+        [key: string]: string;
+      };
+      /**
+       * Format: date-time
+       * @description When the change happened, in RFC 3339 format.
+       */
+      occurred_at: string;
+      /**
+       * Format: uuid
+       * @description Merchant organization/shop that owns the split payment.
+       */
+      organization_id?: string;
+      /**
+       * Format: int64
+       * @description Amount of that payment, or of the refund for `split_payment.refunded`, in minor units.
+       */
+      payment_amount?: number;
+      /**
+       * Format: uuid
+       * @description Payment the event is about, when there is one.
+       */
+      payment_id?: string;
+      /**
+       * Format: int64
+       * @description Refunded to payers or lost in chargebacks. In minor units of `currency`.
+       */
+      refunded_amount: number;
+      /**
+       * Format: int64
+       * @description Still payable: `amount` minus captured, held and reserved. In minor units of `currency`.
+       */
+      remaining_amount: number;
+      /**
+       * Format: int64
+       * @description Reserved by payments in progress or with an unknown outcome. In minor units of `currency`.
+       */
+      reserved_amount: number;
+      /**
+       * Format: uuid
+       * @description Share the event is about; absent for events of the whole collection.
+       */
+      share_id?: string;
+      /**
+       * Format: uuid
+       * @description Split payment identifier.
+       */
+      split_payment_id: string;
+      /**
+       * @description State of the whole collection. **Fulfil the order only when it is `paid`.** Tolerate values you do not know.
+       *
+       *     - `open`: nothing is held or charged yet.
+       *     - `partially_paid`: part of the amount is held or charged.
+       *     - `completing`: the amount is covered, held shares are being captured. Not paid yet: a capture can fail,
+       *       and the share then opens again.
+       *     - `paid`: the whole amount is captured. Later refunds and chargebacks do not change this status; they grow
+       *       `refunded_amount`.
+       *     - `awaiting_decision`: the deadline passed with `on_incomplete` `manual`; decide with `/decision`,
+       *       `/extend` or `/cancel`.
+       *     - `reversing`: collected money is being returned to the payers.
+       *     - `expired`: ended without the full amount, everything collected was returned.
+       *     - `canceled`: ended by a cancellation, everything collected was returned.
+       *     - `closed_partial`: ended with part of the amount, which you keep.
+       */
+      status: string;
+      /**
+       * Format: int64
+       * @description State version of the split payment after this change. Apply an event only if its `version` is greater than the one you stored; events of one change carry the same version.
+       */
+      version: number;
+    };
+    /** @description One receipt line of a split payment. */
+    "split-payment-item": {
+      /**
+       * Format: int64
+       * @description Total of the line (not the unit price) in minor units of the split payment currency.
+       */
+      amount: number;
+      /**
+       * Format: uuid
+       * @description Line identifier.
+       */
+      id: string;
+      /** @description Name of the line, shown to payers and printed on the receipt. */
+      name: string;
+      /**
+       * @description Decimal quantity as a string, greater than 0, at most 3 decimal places.
+       * @example 1.5
+       */
+      quantity: string;
+      /**
+       * Format: uuid
+       * @description Share that took the line; absent while the line is free.
+       */
+      share_id?: string;
+      /**
+       * Format: int32
+       * @description VAT rate in percent, for example 10 or 20. Absent means 0.
+       */
+      vat_rate?: number;
+    };
+    /** @description One receipt line of a split payment with `share_mode` `items`. */
+    "split-payment-item-input": {
+      /**
+       * Format: int64
+       * @description Total of the line (not the unit price) in minor units of the split payment currency.
+       */
+      amount: number;
+      /** @description Name of the line, shown to payers and printed on the receipt. */
+      name: string;
+      /**
+       * @description Decimal quantity as a string, greater than 0, at most 3 decimal places.
+       * @example 1.5
+       */
+      quantity: string;
+      /**
+       * Format: int32
+       * @description VAT rate in percent, for example 10 or 20. Absent means 0.
+       */
+      vat_rate?: number;
+    };
+    "split-payment-list": {
+      /** @description Opaque cursor of the next page; absent on the last page. Pass it unchanged (URL-encoded) with the same filters. */
+      next_cursor?: string;
+      /** @description Split payments of this page, newest first, without `shares`, `items` and the share counts. */
+      split_payments: components["schemas"]["split-payment"][];
+    };
+    "split-payment-reminder-result": {
+      /**
+       * Format: int32
+       * @description Messages accepted for sending. This is not a delivery confirmation.
+       */
+      queued: number;
+      /**
+       * Format: int32
+       * @description Shares that got no message: paid or being paid, without a contact on the chosen channels, or reminded less than an hour ago.
+       */
+      skipped: number;
+    };
+    /** @description One share of a split payment. */
+    "split-payment-share": {
+      /**
+       * Format: int64
+       * @description Amount of the share in minor units of the split payment currency.
+       */
+      amount: number;
+      /**
+       * Format: uuid
+       * @description Share identifier.
+       */
+      id: string;
+      /**
+       * Format: date-time
+       * @description When a reminder was last requested.
+       */
+      last_reminded_at?: string;
+      /**
+       * Format: date-time
+       * @description When the share was captured.
+       */
+      paid_at?: string;
+      participant?: components["schemas"]["split-payment-contact"];
+      /** @description Payments made for the share, oldest first, unsuccessful ones included. */
+      payments: components["schemas"]["split-payment-share-payment"][];
+      /**
+       * Format: int32
+       * @description Position in the split payment, from 1.
+       */
+      position: number;
+      /**
+       * @description State of the share. `available`: can be paid. `reserved`: a payment is in progress or its outcome is
+       *     unknown. `held`: authorized, not captured. `paid`: captured. `releasing`: its hold is being released or
+       *     its payment refunded. `released`: closed without money. `refunded`: captured and then refunded in full.
+       *     `underpaid`: charged less than the share at a bank that cannot refund; not paid and not payable again.
+       *     Tolerate values you do not know.
+       */
+      status: string;
+      /**
+       * Format: uri
+       * @description Personal page of the participant. **Secret:** whoever has it acts as this participant. Send it only to that
+       *     person, do not publish or log it. Absent for a share that was created by a payer.
+       */
+      url?: string;
+    };
+    /** @description One share of a new split payment. */
+    "split-payment-share-input": {
+      /**
+       * Format: int64
+       * @description Amount of the share in minor units. Required for `custom`; must be absent for `equal`, where Arc Pay calculates it.
+       */
+      amount?: number;
+      participant?: components["schemas"]["split-payment-contact"];
+    };
+    /** @description A payment made for a share. Read it with `GET /payments/{id}`. */
+    "split-payment-share-payment": {
+      /**
+       * Format: int64
+       * @description Amount of the payment in minor units. One payment can cover several shares.
+       */
+      amount: number;
+      /**
+       * Format: int64
+       * @description Charged amount in minor units; present when underpaid.
+       */
+      captured_amount?: number;
+      /**
+       * Format: date-time
+       * @description When the payment was linked to the share.
+       */
+      created_at: string;
+      /** @description True when this payment charged a share another payment had already taken. It counts in no total: return the money to the payer. */
+      overpayment?: boolean;
+      /**
+       * Format: uuid
+       * @description Payment identifier.
+       */
+      payment_id: string;
+      /**
+       * Format: int64
+       * @description Refunded part of the payment in minor units.
+       */
+      refunded_amount: number;
+      /** @description Payment status as last seen by the split payment, a value of `PaymentStatus`. `GET /payments/{id}` returns the current one. */
+      status: string;
+      /** @description True when this payment charged less than its amount and cannot be refunded: the share is not paid, you hold captured_amount. */
+      underpaid?: boolean;
+    };
+    /**
+     * @description Rules of the collection. They are fixed when the split payment is created. Every field you omit, or the whole
+     *     object, takes the value from the split payment settings of your shop (Dashboard). The defaults given here are the
+     *     settings of a shop that has not changed them.
+     */
+    "split-payment-terms": {
+      /**
+       * @description Whether a payer may pay the whole remaining amount at once.
+       * @default true
+       */
+      allow_pay_remaining?: boolean;
+      /**
+       * Format: int32
+       * @description How many times the deadline moves by itself before `on_incomplete` applies. Default 1; send 0 for a fixed deadline.
+       */
+      auto_extensions?: number;
+      /**
+       * @description When a payer's money is taken. `auto` (default): the share is held where the payment route supports it and
+       *     captured when the whole amount is covered; otherwise it is charged at once. A hold is captured after about
+       *     48 hours even if the collection still runs, because a hold cannot be kept longer. `immediate`: every share
+       *     is charged at once.
+       * @enum {string}
+       */
+      collection?: "auto" | "immediate";
+      /**
+       * Format: int64
+       * @description Length of one automatic extension in seconds, counted from the moment the deadline passes. Default 86400 (24 hours).
+       */
+      extension_seconds?: number;
+      /**
+       * Format: int64
+       * @description Smallest amount of one payment in minor units of the split payment currency. `0` or absent applies only the
+       *     minimum of the payment method.
+       */
+      min_share_amount?: number;
+      /**
+       * @description What happens when the last deadline passes and the amount is not collected. `refund` (default): holds are
+       *     released, charged shares are refunded, the status becomes `expired`. `keep`: you keep what was collected,
+       *     the status becomes `closed_partial` (`expired` when nothing was collected). `manual`: the status becomes
+       *     `awaiting_decision` until you call `/decision`, `/extend` or `/cancel`.
+       * @enum {string}
+       */
+      on_incomplete?: "refund" | "keep" | "manual";
+      /**
+       * @description Channels of invitations, reminders and other messages to participants and the organizer. Default `[email]`.
+       *     Send `[]` and Arc Pay sends nothing: you deliver the links yourself. `sms` works only where SMS sending is enabled.
+       */
+      reminder_channels?: ("email" | "sms")[];
+      /** @description Moments of the automatic reminders, in seconds before the deadline, for example `[10800]` for 3 hours. Default `[86400, 10800]`; send `[]` for none. */
+      reminders_before_seconds?: number[];
+      /**
+       * @description Whether payers see each other's display names. Emails and phones are never shown.
+       * @default false
+       */
+      show_participant_names?: boolean;
+    };
+    SplitPayment: components["schemas"]["split-payment"];
+    SplitPaymentContact: components["schemas"]["split-payment-contact"];
+    SplitPaymentEventData: components["schemas"]["split-payment-event-data"];
+    SplitPaymentItem: components["schemas"]["split-payment-item"];
+    SplitPaymentItemInput: components["schemas"]["split-payment-item-input"];
+    SplitPaymentList: components["schemas"]["split-payment-list"];
+    SplitPaymentReminderResult: components["schemas"]["split-payment-reminder-result"];
+    SplitPaymentShare: components["schemas"]["split-payment-share"];
+    SplitPaymentShareInput: components["schemas"]["split-payment-share-input"];
+    SplitPaymentSharePayment: components["schemas"]["split-payment-share-payment"];
+    SplitPaymentTerms: components["schemas"]["split-payment-terms"];
     /**
      * @description Omit payer metadata to use merchant-bound values or the configured
      *     terminal account. Any supplied payer metadata must exactly match
@@ -10336,10 +11840,7 @@ export interface components {
        * @description Start timestamp of the current subscription billing period in RFC 3339 format.
        */
       current_period_start?: string;
-      /**
-       * Format: email
-       * @description Customer email address for this payment or subscription; not an authentication credential. An empty string when the subscription has no buyer email.
-       */
+      /** @description Customer email address for this payment or subscription; not an authentication credential. An empty string when the subscription has no buyer email. */
       customer_email: string;
       /** @description Stable customer identifier assigned by the merchant. Use the same identifier for customer-scoped card and subscription operations. */
       customer_id: string;
@@ -10356,184 +11857,10 @@ export interface components {
        */
       id: string;
       /**
-       * Format: int32
-       * @description Number of interval_type units between scheduled billing cycles.
-       */
-      interval_count: number;
-      /**
-       * @description Calendar unit used by the billing schedule; combine with interval_count.
-       * @enum {string}
-       */
-      interval_type: "day" | "week" | "month" | "year";
-      /**
        * Format: uuid
-       * @description Recurring payment link template associated with this subscription.
+       * @description `initial_payment_id` sent when creating the subscription, or the payment the subscriber made when signing up through a recurring link. Absent otherwise.
        */
-      link_id: string;
-      /**
-       * Format: int32
-       * @description Configured retry limit for this subscription, not the webhook delivery retry limit.
-       */
-      max_retries?: number;
-      /** @description Merchant-defined string key/value metadata for correlation. Do not include card data, credentials or other secrets. Keys starting with `arcpay_` are reserved for the platform; a request that sets one is refused with `reserved_metadata_key` (HTTP 422). */
-      metadata?: {
-        [key: string]: string;
-      };
-      /**
-       * Format: date-time
-       * @description Next scheduled billing timestamp in RFC 3339 format; a schedule is not proof that a charge succeeded.
-       */
-      next_billing_date?: string;
-      /**
-       * Format: date-time
-       * @description Next scheduled retry timestamp in RFC 3339 format, when retry has been scheduled.
-       */
-      next_retry_at?: string;
-      /** @description Arc Pay organization/shop identifier within the tenant. It is not a merchant-assigned order reference or bank terminal identifier. */
-      organization_id: string;
-      /**
-       * Format: date-time
-       * @description Scheduled subscription resume timestamp in RFC 3339 format, when configured.
-       */
-      pause_until?: string;
-      /**
-       * Format: date-time
-       * @description Timestamp when the subscription was paused, in RFC 3339 format.
-       */
-      paused_at?: string;
-      /**
-       * @description Recurring charge rail configured for this subscription.
-       * @enum {string}
-       */
-      payment_method: "bank_card" | "sbp";
-      /** @description Change of the price and/or payment method accepted with `POST .../update` and `apply` `next_period`; omitted when none waits. Older deployments omit the field. */
-      pending_update?: components["schemas"]["pending-update"];
-      /**
-       * Format: int32
-       * @description Recorded number of subscription charge retries.
-       */
-      retry_count?: number;
-      /** @description Days between consecutive charge attempts of a failed billing cycle, as set on create or the default schedule. Each retry runs no earlier than the stated day. Older deployments omit the field. */
-      retry_schedule?: number[];
-      /**
-       * @description Current subscription schedule status. A subscription can be active while an individual billing cycle is pending; inspect billing cycles and payment outcomes separately.
-       * @enum {string}
-       */
-      status: "active" | "past_due" | "paused" | "canceled";
-      /** @description Arc Pay tenant owning this resource; access is scoped by the authenticated API key. */
-      tenant_id: string;
-      /**
-       * Format: int32
-       * @description Length of the subscription trial in calendar days.
-       */
-      trial_days?: number;
-      /**
-       * Format: date-time
-       * @description End timestamp of the trial period in RFC 3339 format, when a trial exists.
-       */
-      trial_end_date?: string;
-      /**
-       * Format: int64
-       * @description Price of the trial in integer minor units of the subscription currency. Subscriptions sold on upfront terms are charged it at signup; subscriptions created earlier are charged it when the trial ends.
-       */
-      trial_price?: number;
-      /**
-       * Format: int64
-       * @description State version of the subscription. It grows with every change of the subscription and is
-       *     carried by its `subscription.*` and `billing.*` webhooks. Webhook delivery order is not
-       *     guaranteed: apply a webhook or a read to your copy only when its `version` is greater than
-       *     the one you stored; when unsure, read the subscription again. Older deployments omit the field.
-       */
-      version?: number;
-    };
-    Subscription: components["schemas"]["subscription"];
-    "subscription-list": {
-      /** @description Opaque cursor for the next result page, when available. Pass it unchanged to the same list operation; do not construct or decode it. */
-      next_cursor?: string;
-      /** @description Subscriptions in this result page. */
-      subscriptions: components["schemas"]["subscription"][];
-      /**
-       * Format: int64
-       * @description Total subscriptions matching the request scope.
-       */
-      total_count: number;
-    };
-    "subscription-list-v2": {
-      /** @description Opaque cursor for the next result page, when available. Pass it unchanged to the same list operation; do not construct or decode it. */
-      next_cursor?: string;
-      /** @description Subscriptions in this result page. */
-      subscriptions: components["schemas"]["subscription-v2"][];
-      /**
-       * Format: int64
-       * @description Total subscriptions matching the request scope.
-       */
-      total_count: number;
-    };
-    "subscription-v2": {
-      /**
-       * Format: int64
-       * @description Amount in integer minor units of the associated currency; never a floating-point major-unit amount.
-       */
-      amount: number;
-      /**
-       * Format: int32
-       * @description Billing day recorded for the subscription schedule; interpreted with its billing interval, not as a timestamp.
-       */
-      billing_day: number;
-      /** @description Billing hold placed with `POST .../billing-hold`; omitted when the subscription has none. Older deployments omit the field. */
-      billing_hold?: components["schemas"]["billing-hold"];
-      /** @description True when the subscription is scheduled to be canceled at `current_period_end` instead of being charged again; `next_billing_date` is then omitted. Omitted or false otherwise. */
-      cancel_at_period_end?: boolean;
-      /** @description Merchant-supplied explanation for canceling the subscription. */
-      cancel_reason?: string;
-      /**
-       * Format: date-time
-       * @description Timestamp when the subscription was canceled, in RFC 3339 format.
-       */
-      canceled_at?: string;
-      /** @description Recorded actor identifier associated with cancellation; not a payment credential. */
-      canceled_by?: string;
-      /**
-       * Format: uuid
-       * @description Opaque saved-card token used for card subscriptions.
-       */
-      card_token_id?: string;
-      /**
-       * Format: date-time
-       * @description Resource creation timestamp in RFC 3339 format.
-       */
-      created_at: string;
-      /** @description Asset code of the associated monetary values: an ISO 4217 alphabetic currency such as RUB or JPY, or a registered non-ISO asset code such as USDT (2-12 uppercase letters and digits, starting with a letter). Use only an asset accepted by this operation and enabled for the merchant. */
-      currency: string;
-      /**
-       * Format: date-time
-       * @description End timestamp of the current subscription billing period in RFC 3339 format.
-       */
-      current_period_end?: string;
-      /**
-       * Format: date-time
-       * @description Start timestamp of the current subscription billing period in RFC 3339 format.
-       */
-      current_period_start?: string;
-      /**
-       * Format: email
-       * @description Customer email address for this payment or subscription; not an authentication credential. An empty string when the subscription has no buyer email.
-       */
-      customer_email: string;
-      /** @description Stable customer identifier assigned by the merchant. Use the same identifier for customer-scoped card and subscription operations. */
-      customer_id: string;
-      /**
-       * @description Processing environment of the subscription, determined by the authenticated API key.
-       * @enum {string}
-       */
-      environment: "sandbox" | "live";
-      /** @description Merchant-assigned reference for correlation with the originating business operation; distinct from the Arc Pay resource identifier. */
-      external_id?: string;
-      /**
-       * Format: uuid
-       * @description Arc Pay subscription identifier. Treat it as opaque and use it in the corresponding resource endpoints.
-       */
-      id: string;
+      initial_payment_id?: string;
       /**
        * Format: int32
        * @description Number of interval_type units between scheduled billing cycles.
@@ -10544,6 +11871,31 @@ export interface components {
        * @enum {string}
        */
       interval_type: "day" | "week" | "month" | "year";
+      /** @description Receipt line items the subscription was sold with: the `items` of the create request, or the items of the recurring link it was signed up through. Absent when it has none. */
+      items?: {
+        /** @description Fiscal item code required by the acquiring integration. */
+        item_code?: string;
+        /** @description Fiscal unit-of-measure code for the line item. */
+        measure?: string;
+        /** @description Fiscal line-item name. */
+        name?: string;
+        /** @description Fiscal receipt settlement-method code; this is not the top-level payment method such as bank_card. */
+        payment_method?: string;
+        /** @description Fiscal receipt payment-object code required by the acquiring/fiscal integration. */
+        payment_object?: string;
+        /** @description Positive decimal quantity encoded as a string; not a floating-point monetary amount. */
+        quantity?: string;
+        /**
+         * Format: int64
+         * @description Price per unit in integer minor units of the payment currency.
+         */
+        unit_price?: number;
+        /**
+         * Format: int32
+         * @description Fiscal VAT rate in the representation accepted by this schema; string VAT codes and integer rates are not interchangeable.
+         */
+        vat_rate?: number;
+      }[];
       /**
        * Format: uuid
        * @description Recurring payment link template. Omitted for direct subscriptions created without a link.
@@ -10594,6 +11946,14 @@ export interface components {
       retry_count?: number;
       /** @description Days between consecutive charge attempts of a failed billing cycle, as set on create or the default schedule. Each retry runs no earlier than the stated day. Older deployments omit the field. */
       retry_schedule?: number[];
+      /** @description `sbp_bank_code` you sent when creating the subscription, returned only in the create response; absent otherwise. */
+      sbp_bank_code?: string;
+      /** @description `sbp_bank_terminal_id` you sent when creating the subscription, returned only in the create response; absent otherwise. */
+      sbp_bank_terminal_id?: string;
+      /** @description `sbp_member_id` you sent when creating the subscription, returned only in the create response; absent otherwise. */
+      sbp_member_id?: string;
+      /** @description `sbp_subscription_id` you sent when creating the subscription, returned only in the create response. Never returned by reads, and absent when you sent none (a mandate Arc Pay resolved is not shown). */
+      sbp_subscription_id?: string;
       /**
        * @description Current subscription schedule status, including trial when applicable. Confirm the outcome of each charge through its billing cycle or payment.
        * @enum {string}
@@ -10611,6 +11971,31 @@ export interface components {
        * @description End timestamp of the trial period in RFC 3339 format, when a trial exists.
        */
       trial_end_date?: string;
+      /** @description Receipt line items of the paid trial: the `trial_items` of the create request, or those of the recurring link. Absent when it has none. */
+      trial_items?: {
+        /** @description Fiscal item code required by the acquiring integration. */
+        item_code?: string;
+        /** @description Fiscal unit-of-measure code for the line item. */
+        measure?: string;
+        /** @description Fiscal line-item name. */
+        name?: string;
+        /** @description Fiscal receipt settlement-method code; this is not the top-level payment method such as bank_card. */
+        payment_method?: string;
+        /** @description Fiscal receipt payment-object code required by the acquiring/fiscal integration. */
+        payment_object?: string;
+        /** @description Positive decimal quantity encoded as a string; not a floating-point monetary amount. */
+        quantity?: string;
+        /**
+         * Format: int64
+         * @description Price per unit in integer minor units of the payment currency.
+         */
+        unit_price?: number;
+        /**
+         * Format: int32
+         * @description Fiscal VAT rate in the representation accepted by this schema; string VAT codes and integer rates are not interchangeable.
+         */
+        vat_rate?: number;
+      }[];
       /**
        * Format: int64
        * @description Price of the trial in integer minor units of the subscription currency. Subscriptions sold on upfront terms are charged it at signup; subscriptions created earlier are charged it when the trial ends.
@@ -10625,9 +12010,19 @@ export interface components {
        */
       version?: number;
     };
+    Subscription: components["schemas"]["subscription"];
+    "subscription-list": {
+      /** @description Opaque cursor for the next result page, when available. Pass it unchanged to the same list operation; do not construct or decode it. */
+      next_cursor?: string;
+      /** @description Subscriptions in this result page. */
+      subscriptions: components["schemas"]["subscription"][];
+      /**
+       * Format: int64
+       * @description Total subscriptions matching the request scope.
+       */
+      total_count: number;
+    };
     SubscriptionList: components["schemas"]["subscription-list"];
-    SubscriptionListV2: components["schemas"]["subscription-list-v2"];
-    SubscriptionV2: components["schemas"]["subscription-v2"];
     TimeseriesPoint: {
       /**
        * Format: date-time
@@ -10670,6 +12065,11 @@ export interface components {
        * @example 300
        */
       expires_in: number;
+      /**
+       * @description Name of the bank that issued the card, as the acquiring bank or the BIN directory reported it. It is shown as received and is not translated or normalized. Absent when the issuer is unknown.
+       * @example Сбербанк
+       */
+      issuer_bank_name?: string;
     };
     TokenizeCardResponse: components["schemas"]["tokenize-card-response"];
     TokenizeCustomerDisbursementCardResponse: {
@@ -10692,6 +12092,11 @@ export interface components {
        *     alone does not establish ownership of a reused legacy token.
        */
       customer_reference?: string;
+      /**
+       * @description Name of the bank that issued the recipient card, taken from the BIN directory. It is not translated or normalized. Omitted when the issuer is unknown.
+       * @example Сбербанк
+       */
+      issuer_bank_name?: string;
     };
     TransactionsReportRequest: {
       /** @description Bank/provider code filter for transaction rows. */
@@ -10925,6 +12330,11 @@ export interface components {
        */
       expires_in: number;
       /**
+       * @description Name of the bank that issued the card, taken from the BIN directory. Omitted when the issuer is unknown, which is common for wallet device card numbers.
+       * @example Сбербанк
+       */
+      issuer_bank_name?: string;
+      /**
        * Format: uuid
        * @description Opaque single-use reference; pass to `POST /payments/{id}/execute`.
        */
@@ -10949,7 +12359,7 @@ export interface components {
        *     `subscription.*` and `billing.*` events carry `version`, the state
        *     version of the subscription after the change. Update your copy of the
        *     subscription only from an event whose `version` is greater than the one
-       *     you stored; when in doubt, read GET /subscriptions-v2/{subscription_id},
+       *     you stored; when in doubt, read GET /subscriptions/{subscription_id},
        *     which returns the same `version`. `billing.*` events are facts about a
        *     billing cycle: tell them apart by `billing_cycle_id` and `attempt`, not
        *     by `version`. Several events produced by one change carry the same
@@ -10978,8 +12388,19 @@ export interface components {
          * @description Amount sent to the recipient in integer minor units.
          */
         amount_minor?: number;
+        /** @description When the subscription change applies; see `event-subscription-updated`. */
+        apply?: string;
+        /**
+         * Format: int32
+         * @description Charge attempt of the billing cycle, starting at 1.
+         */
+        attempt?: number;
+        /** @description Why a split payment needs a look, when something is wrong. */
+        attention_reason?: string;
         /** @description Authorization code returned by the bank. */
         bank_auth_code?: string;
+        /** @description Bank that processed the refund. */
+        bank_code?: string;
         /** @description Opaque acquirer internal operation reference. */
         bank_internal_ref?: string;
         /** @description Opaque provider payment reference for support and reconciliation. */
@@ -11009,6 +12430,11 @@ export interface components {
          * @description Captured amount in integer minor units of the payment currency.
          */
         captured_amount?: number;
+        /**
+         * Format: date-time
+         * @description When the payment became captured (`payment.authorization_released`).
+         */
+        captured_at?: string;
         /** @description Masked recipient card number. The full PAN is never sent. */
         card_mask?: string;
         /** @description Card-network label returned when known; an empty string otherwise. */
@@ -11023,8 +12449,19 @@ export interface components {
          * @description Reusable saved-card credential associated with the event, when available; distinct from a short-lived card-entry token.
          */
         card_token_id?: string;
+        /** @description What happened to the subscription change; see `event-subscription-updated`. */
+        change?: string;
         /** @description Arc Pay chargeback identifier. */
         chargeback_id?: string;
+        /** @description Number of the payment within its checkout, starting at 1. */
+        checkout_attempt?: number;
+        /** @description Hosted checkout the payment was made in. */
+        checkout_session_id?: string;
+        /**
+         * Format: date-time
+         * @description When the subscription was created.
+         */
+        created_at?: string;
         /** @description Asset code of the associated monetary values: an ISO 4217 alphabetic currency such as RUB or JPY, or a registered non-ISO asset code such as USDT (2-12 uppercase letters and digits, starting with a letter). Use only an asset accepted by this operation and enabled for the merchant. */
         currency?: string;
         current_status?: components["schemas"]["CustomerDisbursementStatus"];
@@ -11056,9 +12493,18 @@ export interface components {
         detected_at?: string;
         /**
          * Format: date-time
+         * @description When the subscription change takes effect.
+         */
+        effective_at?: string;
+        /**
+         * Format: date-time
          * @description When the stored payout card token is erased because its storage period ends; not the card expiry.
          */
         expires_at?: string;
+        /** @description Your reference of the subscription, when set. */
+        external_id?: string;
+        /** @description Merchant order reference of a split payment, when one was set. */
+        external_order_id?: string;
         /** @description Merchant-owned reference supplied when the customer transfer was created; present only when one was supplied. It is not unique. */
         external_reference?: string;
         /** @description Machine-readable transfer failure reason, when available. */
@@ -11078,6 +12524,11 @@ export interface components {
         /** @description Whether the charge decline was classified as non-retryable. */
         hard_decline?: boolean;
         /**
+         * Format: int64
+         * @description Authorized and not captured amount of a split payment, in integer minor units of currency.
+         */
+        held_amount?: number;
+        /**
          * Format: int32
          * @description Number of interval_type units between scheduled billing cycles.
          */
@@ -11086,6 +12537,15 @@ export interface components {
         interval_type?: string;
         /** @description Whether this refund leaves part of the captured payment unrefunded. */
         is_partial?: boolean;
+        /**
+         * @description Name of the bank that issued the recipient card; omitted when the issuer is unknown.
+         * @example Сбербанк
+         */
+        issuer_bank_name?: string;
+        /** @description Stage and outcome of late money; see `event-payment-late-capture-detected`. */
+        late_money?: {
+          [key: string]: unknown;
+        };
         /**
          * Format: uuid
          * @description Arc Pay payment-link identifier associated with this subscription or event.
@@ -11098,6 +12558,8 @@ export interface components {
          * @description Configured retry limit for this subscription, not the webhook delivery retry limit.
          */
         max_retries?: number;
+        /** @description Text of the `webhook.test` delivery. */
+        message?: string;
         /** @description Merchant metadata copied from the originating payment or payment link. Attribution keys promoted to payment_link_id/order_id and internal routing markers are omitted. */
         metadata?: {
           [key: string]: string;
@@ -11122,6 +12584,13 @@ export interface components {
          * @description Timestamp when this business event occurred, in RFC 3339 format; delivery time can be later.
          */
         occurred_at?: string;
+        /** @description Your order identifier, from the payment link or `external_id` of the payment. */
+        order_id?: string;
+        /**
+         * Format: uuid
+         * @description Shop that owns the object of the event.
+         */
+        organization_id?: string;
         /**
          * Format: date-time
          * @description Scheduled subscription resume timestamp in RFC 3339 format, when configured.
@@ -11135,12 +12604,34 @@ export interface components {
         /** @description Payer country (ISO 3166-1 alpha-2) the payment was created with, when supplied. */
         payer_country?: string;
         /**
+         * Format: int64
+         * @description Amount of the share payment or refund of a `split_payment.*` event, in integer minor units of currency.
+         */
+        payment_amount?: number;
+        /** @description Payment flow that created or processed the payment. */
+        payment_flow_id?: string;
+        /**
          * Format: uuid
          * @description Arc Pay payment identifier returned when the payment is created. Use this identifier for payment status and lifecycle operations.
          */
         payment_id?: string;
+        /**
+         * Format: uuid
+         * @description Payment link the payment was made by, when there is one.
+         */
+        payment_link_id?: string;
         /** @description Canonical payment method identifier for the event, when supplied. */
         payment_method?: string;
+        /**
+         * Format: date-time
+         * @description End of the billed period.
+         */
+        period_end?: string;
+        /**
+         * Format: date-time
+         * @description Start of the billed period.
+         */
+        period_start?: string;
         /** @description Previous transfer state. Apply only aggregate versions newer than the state already stored. */
         previous_status?: string;
         rail?: components["schemas"]["CustomerDisbursementRail"];
@@ -11155,6 +12646,36 @@ export interface components {
          */
         refund_id?: string;
         /**
+         * Format: int64
+         * @description Refunded or charged-back amount of a split payment, in integer minor units of currency.
+         */
+        refunded_amount?: number;
+        /**
+         * Format: int64
+         * @description Uncaptured remainder of a partially captured authorization whose hold was released (`payment.authorization_released`), in integer minor units.
+         */
+        released_amount?: number;
+        /**
+         * Format: date-time
+         * @description When Arc Pay recorded the release of the uncaptured remainder (`payment.authorization_released`).
+         */
+        released_at?: string;
+        /**
+         * Format: int64
+         * @description Amount of a split payment still payable, in integer minor units of currency.
+         */
+        remaining_amount?: number;
+        /**
+         * Format: int64
+         * @description Amount that was asked, in minor units (`payment.underpaid`).
+         */
+        requested_amount?: number;
+        /**
+         * Format: int64
+         * @description Amount of a split payment reserved by payments in progress, in integer minor units of currency.
+         */
+        reserved_amount?: number;
+        /**
          * Format: date-time
          * @description Subscription resume timestamp in RFC 3339 format.
          */
@@ -11165,12 +12686,37 @@ export interface components {
          */
         retry_count?: number;
         retry_policy?: components["schemas"]["CustomerDisbursementRetryPolicy"];
-        status?: components["schemas"]["CustomerDisbursementStatus"];
+        /**
+         * Format: uuid
+         * @description Share of the split payment the event is about.
+         */
+        share_id?: string;
+        /** @description What the payment was for (`payment.overpaid`, `payment.underpaid`). */
+        source?: string;
+        /**
+         * Format: uuid
+         * @description Split payment (one order paid by several payers) the event is about, or the payment of the event is a share of.
+         */
+        split_payment_id?: string;
+        /**
+         * @description Status after the change. Its values depend on the event: a payment status
+         *     in `payment.*`, a split payment status in `split_payment.*`, a customer
+         *     payout status in
+         *     `customer_transfer.status_changed`. See the schema of the event.
+         */
+        status?: string;
         /**
          * Format: uuid
          * @description Arc Pay subscription identifier for the billing schedule associated with this resource.
          */
         subscription_id?: string;
+        /** @description Terminal of the refunded payment. */
+        terminal_id?: string;
+        /**
+         * Format: int64
+         * @description Amount of the top-up payment in minor units.
+         */
+        top_up_amount?: number;
         /**
          * Format: int64
          * @description Cumulative refunded amount in integer minor units of currency.
@@ -11181,6 +12727,11 @@ export interface components {
          * @description Length of the subscription trial in calendar days.
          */
         trial_days?: number;
+        /**
+         * Format: int64
+         * @description State version of the subscription or split payment after the change.
+         */
+        version?: number;
       };
       /**
        * @description Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -11207,6 +12758,16 @@ export interface components {
        *     webhook endpoint is tested; it carries no payment or subscription and
        *     must be acknowledged with a 2xx like any event.
        *
+       *     `split_payment.*` events are opt-in: they are delivered only to endpoints
+       *     that list the event or `split_payment.*`, never through the wildcard `*`.
+       *     `payment.authorization_released` is opt-in: it is delivered only to
+       *     endpoints that list it by name, never through `*` or `payment.*`, and
+       *     never to a per-payment `callback_url`.
+       *     `payment.overpaid` is opt-in in the same way. It is not a payment of an
+       *     order: it asks you to return money to the payer.
+       *     `payment.underpaid` is opt-in in the same way: the charge took less than
+       *     was asked and paid nothing.
+       *
        *     WARNING: payment.timeout is NOT a terminal state. The bank may have
        *     processed the payment. Do NOT cancel the order on timeout — wait for
        *     payment.captured or payment.failed from reconciliation callbacks.
@@ -11227,6 +12788,9 @@ export interface components {
         | "payment.chargeback"
         | "payment.late_capture_detected"
         | "payment.cancellation_failed"
+        | "payment.authorization_released"
+        | "payment.overpaid"
+        | "payment.underpaid"
         | "subscription.created"
         | "subscription.activated"
         | "subscription.paused"
@@ -11238,6 +12802,16 @@ export interface components {
         | "billing.failed"
         | "customer_transfer.status_changed"
         | "customer_transfer_card_setup.completed"
+        | "split_payment.created"
+        | "split_payment.share_paid"
+        | "split_payment.share_failed"
+        | "split_payment.extended"
+        | "split_payment.paid"
+        | "split_payment.awaiting_decision"
+        | "split_payment.expired"
+        | "split_payment.canceled"
+        | "split_payment.closed_partial"
+        | "split_payment.refunded"
         | "webhook.test";
       /** @description true for live events, false for sandbox events. */
       livemode: boolean;
@@ -11578,8 +13152,10 @@ export interface components {
     PaymentFlowId: string;
     /** @description Payment identifier returned by createPayment. */
     PaymentId: string;
-    /** @description Payment method filter applied to the scoped records. */
+    /** @description Payment method filter applied to the scoped records. A brand, such as `upi` or `apple_pay`, matches all codes of that brand, and a card route code matches all card payments. */
     PaymentMethod: components["schemas"]["payment-method"];
+    /** @description Split payment identifier returned by createSplitPayment. */
+    SplitPaymentId: string;
     /** @description Payment status filter; values are returned in the status field of analytics transactions. */
     Status: string;
     SubscriptionId: string;
@@ -11619,7 +13195,7 @@ export interface operations {
          *     first character in `0`–`7`. Invalid identifiers return `400 parse_error`.
          */
         payment_flow_id?: components["parameters"]["PaymentFlowId"];
-        /** @description Payment method filter applied to the scoped records. */
+        /** @description Payment method filter applied to the scoped records. A brand, such as `upi` or `apple_pay`, matches all codes of that brand, and a card route code matches all card payments. */
         payment_method?: components["parameters"]["PaymentMethod"];
         /** @description Payment-level analytics outcome stage. */
         stage?: components["parameters"]["AnalyticsStage"];
@@ -11648,6 +13224,15 @@ export interface operations {
             /** @description Whether monetary volume values are available in the returned currency. */
             monetary_available?: boolean;
           };
+        };
+      };
+      /** @description `api_key_env_mismatch` (the `environment` or `X-Environment` hint disagrees with the key) or `parse_error` (a parameter cannot be decoded). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
         };
       };
       401: components["responses"]["Unauthorized"];
@@ -11706,7 +13291,7 @@ export interface operations {
          *     first character in `0`–`7`. Invalid identifiers return `400 parse_error`.
          */
         payment_flow_id?: components["parameters"]["PaymentFlowId"];
-        /** @description Payment method filter applied to the scoped records. */
+        /** @description Payment method filter applied to the scoped records. A brand, such as `upi` or `apple_pay`, matches all codes of that brand, and a card route code matches all card payments. */
         payment_method?: components["parameters"]["PaymentMethod"];
         /** @description Payment-level analytics outcome stage. */
         stage?: components["parameters"]["AnalyticsStage"];
@@ -11735,6 +13320,15 @@ export interface operations {
             /** @description Whether monetary volume values are available in the returned currency. */
             monetary_available?: boolean;
           };
+        };
+      };
+      /** @description `api_key_env_mismatch` (the `environment` or `X-Environment` hint disagrees with the key) or `parse_error` (a parameter cannot be decoded). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
         };
       };
       401: components["responses"]["Unauthorized"];
@@ -11793,7 +13387,7 @@ export interface operations {
          *     first character in `0`–`7`. Invalid identifiers return `400 parse_error`.
          */
         payment_flow_id?: components["parameters"]["PaymentFlowId"];
-        /** @description Payment method filter applied to the scoped records. */
+        /** @description Payment method filter applied to the scoped records. A brand, such as `upi` or `apple_pay`, matches all codes of that brand, and a card route code matches all card payments. */
         payment_method?: components["parameters"]["PaymentMethod"];
         /** @description Payment-level analytics outcome stage. */
         stage?: components["parameters"]["AnalyticsStage"];
@@ -11815,6 +13409,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["DeclineAnalysis"];
+        };
+      };
+      /** @description `api_key_env_mismatch` (the `environment` or `X-Environment` hint disagrees with the key) or `parse_error` (a parameter cannot be decoded). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
         };
       };
       401: components["responses"]["Unauthorized"];
@@ -11873,7 +13476,7 @@ export interface operations {
          *     first character in `0`–`7`. Invalid identifiers return `400 parse_error`.
          */
         payment_flow_id?: components["parameters"]["PaymentFlowId"];
-        /** @description Payment method filter applied to the scoped records. */
+        /** @description Payment method filter applied to the scoped records. A brand, such as `upi` or `apple_pay`, matches all codes of that brand, and a card route code matches all card payments. */
         payment_method?: components["parameters"]["PaymentMethod"];
         /** @description Payment-level analytics outcome stage. */
         stage?: components["parameters"]["AnalyticsStage"];
@@ -11895,6 +13498,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["AnalyticsSummary"];
+        };
+      };
+      /** @description `api_key_env_mismatch` (the `environment` or `X-Environment` hint disagrees with the key) or `parse_error` (a parameter cannot be decoded). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
         };
       };
       401: components["responses"]["Unauthorized"];
@@ -11955,7 +13567,7 @@ export interface operations {
          *     first character in `0`–`7`. Invalid identifiers return `400 parse_error`.
          */
         payment_flow_id?: components["parameters"]["PaymentFlowId"];
-        /** @description Payment method filter applied to the scoped records. */
+        /** @description Payment method filter applied to the scoped records. A brand, such as `upi` or `apple_pay`, matches all codes of that brand, and a card route code matches all card payments. */
         payment_method?: components["parameters"]["PaymentMethod"];
         /** @description Payment-level analytics outcome stage. */
         stage?: components["parameters"]["AnalyticsStage"];
@@ -11979,6 +13591,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["AnalyticsTimeseries"];
+        };
+      };
+      /** @description `api_key_env_mismatch` (the `environment` or `X-Environment` hint disagrees with the key) or `parse_error` (a parameter cannot be decoded). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
         };
       };
       401: components["responses"]["Unauthorized"];
@@ -12041,7 +13662,7 @@ export interface operations {
          *     first character in `0`–`7`. Invalid identifiers return `400 parse_error`.
          */
         payment_flow_id?: components["parameters"]["PaymentFlowId"];
-        /** @description Payment method filter applied to the scoped records. */
+        /** @description Payment method filter applied to the scoped records. A brand, such as `upi` or `apple_pay`, matches all codes of that brand, and a card route code matches all card payments. */
         payment_method?: components["parameters"]["PaymentMethod"];
         /** @description Payment-level analytics outcome stage. */
         stage?: components["parameters"]["AnalyticsStage"];
@@ -12063,6 +13684,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["AnalyticsTransactionList"];
+        };
+      };
+      /** @description `api_key_env_mismatch`, `parse_error` (a parameter cannot be decoded), or an invalid `cursor`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
         };
       };
       401: components["responses"]["Unauthorized"];
@@ -12727,6 +14357,14 @@ export interface operations {
     };
     requestBody: {
       content: {
+        /**
+         * @example {
+         *       "currency": "RUB",
+         *       "customer_id": "customer-17",
+         *       "success_url": "https://example.com/success",
+         *       "fail_url": "https://example.com/fail"
+         *     }
+         */
         "application/json": components["schemas"]["create-card-setup-request"];
       };
     };
@@ -12811,6 +14449,16 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "id": "0190f3a2-7c1e-7a30-9b6e-3f1d2c4b5a61",
+           *       "url": "https://pay.arcpay.space/pay/0190f3a2-7c1e-7a30-9b6e-3f1d2c4b5a61",
+           *       "status": "pending",
+           *       "amount": 150000,
+           *       "currency": "RUB",
+           *       "external_id": "order-1042"
+           *     }
+           */
           "application/json": components["schemas"]["checkout-session"];
         };
       };
@@ -12847,7 +14495,7 @@ export interface operations {
        *     maximum or off the step of a method (`capabilities.amount_limits`, and
        *     `amount_limits` if set, of `GET /payment-methods/available`), or, with cause `two_stage_not_supported`,
        *     `capture_mode` is `two_stage` and every offered method is a provider
-       *     method that cannot hold funds (a wallet such as `airtel_gh`); `sbp` is
+       *     method that cannot hold funds (a wallet such as `airtel_ghana`); `sbp` is
        *     accepted with `two_stage` and paid in one stage. `reserved_metadata_key`: a
        *     `metadata` key starts with `arcpay_`. `invalid_request` also covers a
        *     return URL whose host does not resolve in public DNS or is not HTTPS,
@@ -12937,6 +14585,12 @@ export interface operations {
   listCustomerDisbursements: {
     parameters: {
       query?: {
+        /** @description Transfers created at this instant or later. */
+        created_from?: string;
+        /** @description Transfers created before this instant. */
+        created_to?: string;
+        /** @description Currency of the transfer amount, for example `RUB`. */
+        currency?: string;
         cursor?: string;
         limit?: number;
         status?: components["schemas"]["CustomerDisbursementStatus"];
@@ -15568,7 +17222,11 @@ export interface operations {
           "application/json": components["schemas"]["error"];
         };
       };
-      /** @description Session is not in a state that accepts card data */
+      /**
+       * @description Session is not in a state that accepts card data. `already_exists` with `cause`
+       *     `order_already_paid`: a payment of the session's order already succeeded; nothing was
+       *     created or charged.
+       */
       409: {
         headers: {
           [name: string]: unknown;
@@ -15646,6 +17304,30 @@ export interface operations {
     };
     requestBody: {
       content: {
+        /**
+         * @example {
+         *       "link_type": "one_time",
+         *       "amount": 150000,
+         *       "currency": "RUB",
+         *       "capture_mode": "one_stage",
+         *       "payment_methods": [
+         *         {
+         *           "method": "bank_card"
+         *         }
+         *       ],
+         *       "external_id": "order-1042",
+         *       "redirect_url": "https://example.com/return",
+         *       "callback_url": "https://example.com/webhooks/arcpay",
+         *       "fiscal_items": [
+         *         {
+         *           "name": "Subscription",
+         *           "quantity": "1",
+         *           "unit_price": 150000,
+         *           "vat_rate": "no_vat"
+         *         }
+         *       ]
+         *     }
+         */
         "application/json": components["schemas"]["create-link-request"];
       };
     };
@@ -15656,6 +17338,28 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "id": "0190f3a2-7c1e-7a30-9b6e-3f1d2c4b5a62",
+           *       "short_code": "Ab3dE9fG",
+           *       "link_type": "one_time",
+           *       "status": "active",
+           *       "environment": "sandbox",
+           *       "amount": 150000,
+           *       "currency": "RUB",
+           *       "url": "https://pay.arcpay.space/p/Ab3dE9fG",
+           *       "external_id": "order-1042",
+           *       "callback_url": "https://example.com/webhooks/arcpay",
+           *       "payment_methods": [
+           *         {
+           *           "method": "bank_card"
+           *         }
+           *       ],
+           *       "capture_mode": "one_stage",
+           *       "created_at": "2026-01-15T10:00:00Z",
+           *       "updated_at": "2026-01-15T10:00:00Z"
+           *     }
+           */
           "application/json": components["schemas"]["link"];
         };
       };
@@ -15921,6 +17625,8 @@ export interface operations {
   listAvailablePaymentMethods: {
     parameters: {
       query: {
+        /** @description Optional payment amount in minor units. Used only together with `currency`, ignored without it. When a method can be paid in several ways with different limits, `payer_input` and `currency_coverage[].requirements` describe the way that takes this amount, so both can change with it. The listed methods and their `amount_limits` do not depend on it. */
+        amount?: number;
         /** @description Optional ISO 4217 uppercase currency. When set, only methods routable for that currency are returned; a method that cannot be paid in it is left out of the list. Omitted means any currency. The filter selects methods: `supported_currencies` of a returned method still lists every currency its routes take, not only the requested one. */
         currency?: string;
         /** @example sandbox */
@@ -15943,6 +17649,31 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example [
+           *       {
+           *         "method": "blik_pl",
+           *         "display_name": "BLIK",
+           *         "is_active": true,
+           *         "icon_url": "https://pay.arcpay.space/payment-brands/methods/blik.svg",
+           *         "supported_currencies": [
+           *           "PLN"
+           *         ],
+           *         "supported_countries": [
+           *           "PL"
+           *         ],
+           *         "any_country": false,
+           *         "amount_limits": [],
+           *         "capabilities": {
+           *           "interactions": [
+           *             "payer_input"
+           *           ],
+           *           "default_interaction": "payer_input",
+           *           "refund": "all"
+           *         }
+           *       }
+           *     ]
+           */
           "application/json": components["schemas"]["available-payment-method"][];
         };
       };
@@ -15964,7 +17695,7 @@ export interface operations {
       /**
        * @description Request validation error (`invalid_request`): a missing
        *     `environment`, an `environment` outside the enum, or a malformed
-       *     `currency` or `payer_country`. For a `payer_country` that is
+       *     `currency`, `amount` or `payer_country`. For a `payer_country` that is
        *     well-formed but not an assigned country (for example `ZZ`) the body
        *     carries `param=payer_country`; for the other failures the `message`
        *     names the failing parameter.
@@ -15993,6 +17724,8 @@ export interface operations {
   getPaymentMethodsSummary: {
     parameters: {
       query: {
+        /** @description Optional payment amount in minor units. Used only together with `currency`, ignored without it. When a method can be paid in several ways with different limits, `interaction` describes the way that takes this amount. The listed methods do not depend on it. */
+        amount?: number;
         /** @description Optional ISO 4217 uppercase currency; the answer then describes only that currency. */
         currency?: string;
         /** @example sandbox */
@@ -16036,7 +17769,7 @@ export interface operations {
       /**
        * @description Request validation error (`invalid_request`): a missing
        *     `environment`, an `environment` outside the enum, or a malformed
-       *     `currency` or `payer_country` (for an unassigned `payer_country`
+       *     `currency`, `amount` or `payer_country` (for an unassigned `payer_country`
        *     such as `ZZ` the body carries `param=payer_country`).
        */
       422: {
@@ -16103,6 +17836,7 @@ export interface operations {
          *     filter by payment status, method, bank, external_id, or date instead.
          */
         payment_flow_id?: string;
+        /** @description Payment method code. A brand (see `brand` in `GET /payment-methods/available`), such as `upi` or `apple_pay`, matches payments made with any code of that brand; every other code matches itself. Payments keep the code they were created with. */
         payment_method?: components["schemas"]["payment-method"];
         /** @description Payment ID, merchant external_id, or the id of the hosted checkout session the payment was made in (lists every attempt of that session). */
         search?: string;
@@ -16202,12 +17936,28 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Payment created. `warnings` lists non-fatal notices, for example a `callback_url` host that is not approved. */
+      /** @description Payment created. `warnings` lists non-fatal notices, for example a `callback_url` host that could not be approved. */
       201: {
         headers: {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "id": "0190f3a2-7c1e-7a30-9b6e-3f1d2c4b5a60",
+           *       "amount": 150000,
+           *       "currency": "RUB",
+           *       "payment_method": "bank_card",
+           *       "status": "created",
+           *       "external_id": "order-1042",
+           *       "capture_mode": "one_stage",
+           *       "success_url": "https://example.com/success",
+           *       "fail_url": "https://example.com/fail",
+           *       "created_at": "2026-01-15T10:00:00Z",
+           *       "updated_at": "2026-01-15T10:00:00Z",
+           *       "operations": []
+           *     }
+           */
           "application/json": components["schemas"]["payment"];
         };
       };
@@ -16291,6 +18041,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["payment"];
+        };
+      };
+      /** @description `id` is not a valid UUID */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
         };
       };
       401: components["responses"]["Unauthorized"];
@@ -16692,6 +18451,15 @@ export interface operations {
           "application/json": components["schemas"]["error"];
         };
       };
+      /** @description The payment is not in a state that accepts 3DS method completion, or the `Idempotency-Key` conflicts with another request. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
       429: components["responses"]["TooManyRequests"];
       503: components["responses"]["ServiceUnavailable"];
       /** @description Unexpected error */
@@ -16828,19 +18596,33 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "payment_id": "0190f3a2-7c1e-7a30-9b6e-3f1d2c4b5a60",
+           *       "status": "pending",
+           *       "redirect_url": "https://pay.example.com/redirect/session"
+           *     }
+           */
           "application/json": components["schemas"]["execute-payment-response"];
         };
       };
       /**
        * @description Invalid request. `missing_card_token_id`: `bank_card` was executed without `card_token_id`
        *     and no provider-hosted redirect route exists for the payment.
-       *     `payment_missing_buyer_field`: `bank_card` on a route that needs buyer data, was prepared without a buyer field its provider requires; the
-       *     message names the fields, nothing was reserved or charged.
+       *     `payment_missing_buyer_field`: the resolved route declares buyer fields
+       *     (`required_payer_fields`) that the request and the payment lack; the
+       *     message names only those fields, nothing was reserved or charged.
+       *     `invalid_request` with message `wallet_interaction is required for <payment_method> execute`:
+       *     `wallet_interaction.action` was left out for a provider method whose resolved route offers
+       *     no default action (neither a provider page nor `payer_input`); with an object sent the
+       *     message is `wallet_interaction.action is invalid`. Nothing was reserved: repeat with the
+       *     action.
        *     Also `missing_idempotency_key`, `invalid_idempotency_key`,
        *     `invalid_payment_method`, and `invalid_request` (a body that is not
        *     JSON, message `request body is not valid JSON`, or an unknown field, message
-       *     `request body has an unknown field`; a wallet method sent without
-       *     `wallet_interaction`, message `wallet_interaction is required for wallet h2h execute`;
+       *     `request body has an unknown field`; a `wallet_interaction` whose
+       *     `provider` differs from `payment_method`, message
+       *     a `wallet_interaction` that names another method;
        *     or an enabled method with
        *     no route in the payment currency, message
        *     `payment rejected: currency_not_allowed`).
@@ -16909,7 +18691,8 @@ export interface operations {
        *     `wallet_interaction.action` than `phone_push` (the message names
        *     `action`); the message names the
        *     fields, the payment is untouched and the call can be repeated with
-       *     a corrected body. Also `payment_limit_exceeded`, `card_setup_unsupported`
+       *     a corrected body. `error.details.fields[]` lists each refused field with its `problem`
+       *     (`missing`, `invalid` or `not_accepted`) and, when known, what is `expected`. Also `payment_limit_exceeded`, `card_setup_unsupported`
        *     and `card_binding_unavailable`.
        */
       422: {
@@ -17055,6 +18838,16 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "id": "0190f3a2-7c1e-7a30-9b6e-3f1d2c4b5a64",
+           *       "payment_id": "0190f3a2-7c1e-7a30-9b6e-3f1d2c4b5a60",
+           *       "amount": 50000,
+           *       "currency": "RUB",
+           *       "status": "pending",
+           *       "created_at": "2026-01-15T10:00:00Z"
+           *     }
+           */
           "application/json": components["schemas"]["refund"];
         };
       };
@@ -17225,6 +19018,15 @@ export interface operations {
     };
     requestBody: {
       content: {
+        /**
+         * @example {
+         *       "amount": 150000,
+         *       "currency": "RUB",
+         *       "card_token_id": "3f1c2f0e-8f46-4a9b-9a63-0d5a0b7c9e11",
+         *       "customer_id": "customer-17",
+         *       "external_id": "order-1043"
+         *     }
+         */
         "application/json": components["schemas"]["charge-saved-card-request"];
       };
     };
@@ -17336,6 +19138,15 @@ export interface operations {
           "application/json": components["schemas"]["ReportHistoryList"];
         };
       };
+      /** @description `parse_error`: a query parameter cannot be decoded, for example `organization_id` is not a UUID. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       /** @description The query is invalid, for example `cursor` is not a value returned by this endpoint (`invalid_request`). */
@@ -17433,8 +19244,26 @@ export interface operations {
           "application/json": components["schemas"]["ReportJobAccepted"];
         };
       };
+      /** @description `api_key_env_mismatch` or `parse_error` (a value cannot be decoded, for example `organization_id` is not a UUID). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      /** @description `idempotency_conflict` (the `Idempotency-Key` was used with another request) or `already_exists`. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
       /** @description The request is invalid, for example `period_from` is after `period_to` (`invalid_request`). */
       422: {
         headers: {
@@ -17486,8 +19315,26 @@ export interface operations {
           "application/json": components["schemas"]["ReportJobAccepted"];
         };
       };
+      /** @description `api_key_env_mismatch` or `parse_error` (a value cannot be decoded, for example `organization_id` is not a UUID). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      /** @description `idempotency_conflict` (the `Idempotency-Key` was used with another request) or `already_exists`. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
       /** @description The request is invalid, for example `period_from` is after `period_to` (`invalid_request`). */
       422: {
         headers: {
@@ -17539,8 +19386,26 @@ export interface operations {
           "application/json": components["schemas"]["ReportJobAccepted"];
         };
       };
+      /** @description `api_key_env_mismatch` or `parse_error` (a value cannot be decoded, for example `organization_id` is not a UUID). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      /** @description `idempotency_conflict` (the `Idempotency-Key` was used with another request) or `already_exists`. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
       /** @description The request is invalid, for example `period_from` is after `period_to` (`invalid_request`). */
       422: {
         headers: {
@@ -17649,6 +19514,15 @@ export interface operations {
           "application/json": components["schemas"]["LedgerList"];
         };
       };
+      /** @description `parse_error` (a parameter cannot be decoded) or an invalid `cursor`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       /**
@@ -17703,8 +19577,630 @@ export interface operations {
           "application/json": components["schemas"]["PayoutList"];
         };
       };
+      /** @description `parse_error` (a parameter cannot be decoded), an unknown payout `status`, or an invalid `cursor`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      429: components["responses"]["TooManyRequests"];
+      503: components["responses"]["ServiceUnavailable"];
+      /** @description Unexpected error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+    };
+  };
+  listSplitPayments: {
+    parameters: {
+      query?: {
+        /** @description Inclusive lower bound on `created_at`. */
+        created_from?: string;
+        /** @description Exclusive upper bound on `created_at`. */
+        created_to?: string;
+        /** @description `next_cursor` of the previous page. */
+        cursor?: string;
+        /** @description Only split payments with this exact merchant order reference. */
+        external_id?: string;
+        /** @description Page size, 50 by default. */
+        limit?: number;
+        /** @description `true`: only split payments with an `attention_reason`. `false` is the same as no filter. */
+        needs_attention?: boolean;
+        /** @description Only split payments in this status. */
+        status?:
+          | "open"
+          | "partially_paid"
+          | "completing"
+          | "paid"
+          | "awaiting_decision"
+          | "reversing"
+          | "expired"
+          | "canceled"
+          | "closed_partial";
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Split payments */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["split-payment-list"];
+        };
+      };
+      /** @description `parse_error`: a path, query or body value cannot be decoded, for example an identifier that is not a UUID */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      /** @description `invalid_request`: the request does not match the schema or a rule of its fields */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      429: components["responses"]["TooManyRequests"];
+      503: components["responses"]["ServiceUnavailable"];
+      /** @description Unexpected error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+    };
+  };
+  createSplitPayment: {
+    parameters: {
+      query?: never;
+      header: {
+        /**
+         * @description Client-generated UUID for one logical mutation. UUID v7 is recommended.
+         *     Persist the original key and request payload before sending the request;
+         *     reuse them when retrying the same operation after a network failure.
+         *     Idempotency scope and replay retention are endpoint-specific, not a global
+         *     cross-operation guarantee. Payment creation is isolated by tenant,
+         *     organization and environment; capture and void have their own tenant/key
+         *     operation scopes in the selected environment; refunds are scoped to the
+         *     payment; payment-link creation has a tenant/key replay record.
+         *     Do not reuse a key for another business intent or change its payload.
+         *     `POST /v1/payments/{id}/execute` is a separate operation: send it with its
+         *     own key, never the key used to create the payment (it is refused with
+         *     `idempotency_conflict` before anything is reserved).
+         *     Check the operation's documented conflict response and reconcile an unknown
+         *     outcome before starting another operation. A replay record expiring does
+         *     not prove that the original bank operation failed.
+         */
+        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["create-split-payment-request"];
+      };
+    };
+    responses: {
+      /** @description Split payment created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["split-payment"];
+        };
+      };
+      /** @description `parse_error`: a path, query or body value cannot be decoded, for example an identifier that is not a UUID */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      /** @description `idempotency_conflict`: the `Idempotency-Key` was already used with another request or operation. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /** @description `invalid_request`: the request does not match the schema, the shares or items do not add up to `amount`, or the terms contradict each other; `reserved_metadata_key`: a metadata key starts with `arcpay_`. Nothing is created */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      429: components["responses"]["TooManyRequests"];
+      503: components["responses"]["ServiceUnavailable"];
+      /** @description Unexpected error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+    };
+  };
+  getSplitPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Split payment identifier returned by createSplitPayment. */
+        split_payment_id: components["parameters"]["SplitPaymentId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Split payment */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["split-payment"];
+        };
+      };
+      /** @description `parse_error`: a path, query or body value cannot be decoded, for example an identifier that is not a UUID */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      /** @description `not_found`: no such split payment in the organization and environment of the API key */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /** @description `invalid_request`: the request does not match the schema or a rule of its fields */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      429: components["responses"]["TooManyRequests"];
+      503: components["responses"]["ServiceUnavailable"];
+      /** @description Unexpected error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+    };
+  };
+  cancelSplitPayment: {
+    parameters: {
+      query?: never;
+      header: {
+        /**
+         * @description Client-generated UUID for one logical mutation. UUID v7 is recommended.
+         *     Persist the original key and request payload before sending the request;
+         *     reuse them when retrying the same operation after a network failure.
+         *     Idempotency scope and replay retention are endpoint-specific, not a global
+         *     cross-operation guarantee. Payment creation is isolated by tenant,
+         *     organization and environment; capture and void have their own tenant/key
+         *     operation scopes in the selected environment; refunds are scoped to the
+         *     payment; payment-link creation has a tenant/key replay record.
+         *     Do not reuse a key for another business intent or change its payload.
+         *     `POST /v1/payments/{id}/execute` is a separate operation: send it with its
+         *     own key, never the key used to create the payment (it is refused with
+         *     `idempotency_conflict` before anything is reserved).
+         *     Check the operation's documented conflict response and reconcile an unknown
+         *     outcome before starting another operation. A replay record expiring does
+         *     not prove that the original bank operation failed.
+         */
+        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description Split payment identifier returned by createSplitPayment. */
+        split_payment_id: components["parameters"]["SplitPaymentId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["cancel-split-payment-request"];
+      };
+    };
+    responses: {
+      /** @description State after the command */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["split-payment"];
+        };
+      };
+      /** @description `parse_error`: a path, query or body value cannot be decoded, for example an identifier that is not a UUID */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      /** @description `not_found`: no such split payment in the organization and environment of the API key */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /**
+       * @description `idempotency_conflict`: the `Idempotency-Key` was already used with another request or operation.
+       *     `invalid_state`: the collection has already ended or is being ended.
+       */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /** @description `invalid_request`: the request does not match the schema or a rule of its fields */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      429: components["responses"]["TooManyRequests"];
+      503: components["responses"]["ServiceUnavailable"];
+      /** @description Unexpected error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+    };
+  };
+  decideSplitPayment: {
+    parameters: {
+      query?: never;
+      header: {
+        /**
+         * @description Client-generated UUID for one logical mutation. UUID v7 is recommended.
+         *     Persist the original key and request payload before sending the request;
+         *     reuse them when retrying the same operation after a network failure.
+         *     Idempotency scope and replay retention are endpoint-specific, not a global
+         *     cross-operation guarantee. Payment creation is isolated by tenant,
+         *     organization and environment; capture and void have their own tenant/key
+         *     operation scopes in the selected environment; refunds are scoped to the
+         *     payment; payment-link creation has a tenant/key replay record.
+         *     Do not reuse a key for another business intent or change its payload.
+         *     `POST /v1/payments/{id}/execute` is a separate operation: send it with its
+         *     own key, never the key used to create the payment (it is refused with
+         *     `idempotency_conflict` before anything is reserved).
+         *     Check the operation's documented conflict response and reconcile an unknown
+         *     outcome before starting another operation. A replay record expiring does
+         *     not prove that the original bank operation failed.
+         */
+        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description Split payment identifier returned by createSplitPayment. */
+        split_payment_id: components["parameters"]["SplitPaymentId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["decide-split-payment-request"];
+      };
+    };
+    responses: {
+      /** @description State after the command */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["split-payment"];
+        };
+      };
+      /** @description `parse_error`: a path, query or body value cannot be decoded, for example an identifier that is not a UUID */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      /** @description `not_found`: no such split payment in the organization and environment of the API key */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /**
+       * @description `idempotency_conflict`: the `Idempotency-Key` was already used with another request or operation.
+       *     `invalid_state`: the collection has ended or is being ended, or `keep` was sent and nothing is collected.
+       */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /** @description `invalid_request`: the request does not match the schema or a rule of its fields */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      429: components["responses"]["TooManyRequests"];
+      503: components["responses"]["ServiceUnavailable"];
+      /** @description Unexpected error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+    };
+  };
+  extendSplitPayment: {
+    parameters: {
+      query?: never;
+      header: {
+        /**
+         * @description Client-generated UUID for one logical mutation. UUID v7 is recommended.
+         *     Persist the original key and request payload before sending the request;
+         *     reuse them when retrying the same operation after a network failure.
+         *     Idempotency scope and replay retention are endpoint-specific, not a global
+         *     cross-operation guarantee. Payment creation is isolated by tenant,
+         *     organization and environment; capture and void have their own tenant/key
+         *     operation scopes in the selected environment; refunds are scoped to the
+         *     payment; payment-link creation has a tenant/key replay record.
+         *     Do not reuse a key for another business intent or change its payload.
+         *     `POST /v1/payments/{id}/execute` is a separate operation: send it with its
+         *     own key, never the key used to create the payment (it is refused with
+         *     `idempotency_conflict` before anything is reserved).
+         *     Check the operation's documented conflict response and reconcile an unknown
+         *     outcome before starting another operation. A replay record expiring does
+         *     not prove that the original bank operation failed.
+         */
+        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description Split payment identifier returned by createSplitPayment. */
+        split_payment_id: components["parameters"]["SplitPaymentId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["extend-split-payment-request"];
+      };
+    };
+    responses: {
+      /** @description State after the command */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["split-payment"];
+        };
+      };
+      /** @description `parse_error`: a path, query or body value cannot be decoded, for example an identifier that is not a UUID */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      /** @description `not_found`: no such split payment in the organization and environment of the API key */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /**
+       * @description `idempotency_conflict`: the `Idempotency-Key` was already used with another request or operation.
+       *     `invalid_state`: the collection has ended, is being ended or has no deadline.
+       */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /** @description `invalid_request`: `expires_at` is missing, malformed, in the past or not later than the current deadline */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      429: components["responses"]["TooManyRequests"];
+      503: components["responses"]["ServiceUnavailable"];
+      /** @description Unexpected error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+    };
+  };
+  remindSplitPayment: {
+    parameters: {
+      query?: never;
+      header: {
+        /**
+         * @description Client-generated UUID for one logical mutation. UUID v7 is recommended.
+         *     Persist the original key and request payload before sending the request;
+         *     reuse them when retrying the same operation after a network failure.
+         *     Idempotency scope and replay retention are endpoint-specific, not a global
+         *     cross-operation guarantee. Payment creation is isolated by tenant,
+         *     organization and environment; capture and void have their own tenant/key
+         *     operation scopes in the selected environment; refunds are scoped to the
+         *     payment; payment-link creation has a tenant/key replay record.
+         *     Do not reuse a key for another business intent or change its payload.
+         *     `POST /v1/payments/{id}/execute` is a separate operation: send it with its
+         *     own key, never the key used to create the payment (it is refused with
+         *     `idempotency_conflict` before anything is reserved).
+         *     Check the operation's documented conflict response and reconcile an unknown
+         *     outcome before starting another operation. A replay record expiring does
+         *     not prove that the original bank operation failed.
+         */
+        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description Split payment identifier returned by createSplitPayment. */
+        split_payment_id: components["parameters"]["SplitPaymentId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["remind-split-payment-request"];
+      };
+    };
+    responses: {
+      /** @description Reminders accepted for sending */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["split-payment-reminder-result"];
+        };
+      };
+      /** @description `parse_error`: a path, query or body value cannot be decoded, for example an identifier that is not a UUID */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      /** @description `not_found`: no such split payment in the organization and environment of the API key, or no such share in it */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /**
+       * @description `idempotency_conflict`: the `Idempotency-Key` was already used with another request or operation.
+       *     `invalid_state`: the split payment does not accept payments, so there is nothing to remind of.
+       */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /** @description `invalid_request`: the request does not match the schema or a rule of its fields */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
       429: components["responses"]["TooManyRequests"];
       503: components["responses"]["ServiceUnavailable"];
       /** @description Unexpected error */
@@ -17726,7 +20222,7 @@ export interface operations {
         external_id?: string;
         limit?: number;
         link_id?: string;
-        status?: "active" | "past_due" | "paused" | "canceled" | "expired";
+        status?: "trial" | "active" | "past_due" | "paused" | "canceled" | "expired";
       };
       header?: never;
       path?: never;
@@ -17853,1110 +20349,6 @@ export interface operations {
        *     that the create checks is unavailable: repeat the request with the same Idempotency-Key. A fault of
        *     that catalog which a repeat cannot fix is answered `500`.
        */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  listSubscriptionsV2: {
-    parameters: {
-      query?: {
-        cursor?: string;
-        /** @description Only subscriptions with this exact merchant reference. The reference is not unique. */
-        external_id?: string;
-        limit?: number;
-        link_id?: string;
-        status?: "trial" | "active" | "past_due" | "paused" | "canceled" | "expired";
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Subscription page */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["subscription-list-v2"];
-        };
-      };
-      /** @description `external_id` filter of only whitespace */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Request validation error, including an empty `external_id=` filter */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  createSubscriptionV2: {
-    parameters: {
-      query?: never;
-      header: {
-        /**
-         * @description Client-generated UUID for one logical mutation. UUID v7 is recommended.
-         *     Persist the original key and request payload before sending the request;
-         *     reuse them when retrying the same operation after a network failure.
-         *     Idempotency scope and replay retention are endpoint-specific, not a global
-         *     cross-operation guarantee. Payment creation is isolated by tenant,
-         *     organization and environment; capture and void have their own tenant/key
-         *     operation scopes in the selected environment; refunds are scoped to the
-         *     payment; payment-link creation has a tenant/key replay record.
-         *     Do not reuse a key for another business intent or change its payload.
-         *     `POST /v1/payments/{id}/execute` is a separate operation: send it with its
-         *     own key, never the key used to create the payment (it is refused with
-         *     `idempotency_conflict` before anything is reserved).
-         *     Check the operation's documented conflict response and reconcile an unknown
-         *     outcome before starting another operation. A replay record expiring does
-         *     not prove that the original bank operation failed.
-         */
-        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-      };
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["create-subscription-request"];
-      };
-    };
-    responses: {
-      /** @description Subscription created */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["subscription-v2"];
-        };
-      };
-      /** @description Missing idempotency key or malformed request */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Idempotency conflict or invalid subscription state */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /**
-       * @description Validation error, or `payment_not_routable`: the merchant has no payment route for the subscription's
-       *     payment method and currency, or the amount (the recurring amount and a paid trial price) breaks the
-       *     limits of that method (`error.cause`: `currency_not_allowed`, `amount_below_min`, `amount_above_max`,
-       *     `amount_step`). Nothing is created and nothing is charged. Only the create is checked; existing
-       *     subscriptions are not.
-       *
-       *     The check answers whether the merchant has a route for an ordinary payment of that method, currency
-       *     and amount. It does not guarantee that a route supports recurring charges: for example an `sbp`
-       *     subscription without a subscription route may pass the check. A charge that cannot be routed later
-       *     still fails at that charge.
-       *
-       *     `503 service_unavailable` is answered, and nothing is created, while the catalog of payment routes
-       *     that the create checks is unavailable: repeat the request with the same Idempotency-Key. A fault of
-       *     that catalog which a repeat cannot fix is answered `500`.
-       */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  getSubscriptionV2: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        subscription_id: components["parameters"]["SubscriptionId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Subscription */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["subscription-v2"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Subscription not found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  listSubscriptionBillingCyclesV2: {
-    parameters: {
-      query?: {
-        cursor?: string;
-        limit?: number;
-      };
-      header?: never;
-      path: {
-        subscription_id: components["parameters"]["SubscriptionId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Billing cycle page */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["billing-cycle-list"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Subscription not found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  createSubscriptionBillingHoldV2: {
-    parameters: {
-      query?: never;
-      header: {
-        /**
-         * @description Client-generated UUID for one logical mutation. UUID v7 is recommended.
-         *     Persist the original key and request payload before sending the request;
-         *     reuse them when retrying the same operation after a network failure.
-         *     Idempotency scope and replay retention are endpoint-specific, not a global
-         *     cross-operation guarantee. Payment creation is isolated by tenant,
-         *     organization and environment; capture and void have their own tenant/key
-         *     operation scopes in the selected environment; refunds are scoped to the
-         *     payment; payment-link creation has a tenant/key replay record.
-         *     Do not reuse a key for another business intent or change its payload.
-         *     `POST /v1/payments/{id}/execute` is a separate operation: send it with its
-         *     own key, never the key used to create the payment (it is refused with
-         *     `idempotency_conflict` before anything is reserved).
-         *     Check the operation's documented conflict response and reconcile an unknown
-         *     outcome before starting another operation. A replay record expiring does
-         *     not prove that the original bank operation failed.
-         */
-        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-      };
-      path: {
-        subscription_id: components["parameters"]["SubscriptionId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: {
-      content: {
-        "application/json": components["schemas"]["create-billing-hold-request"];
-      };
-    };
-    responses: {
-      /** @description Subscription with its `billing_hold` */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["subscription-v2"];
-        };
-      };
-      /** @description Malformed request */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Subscription not found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description Validation error, including a missing or malformed Idempotency-Key, or a refused payment */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  releaseSubscriptionBillingHoldV2: {
-    parameters: {
-      query: {
-        /** @description The `billing_hold.id` to release. */
-        hold_id: string;
-      };
-      header: {
-        /**
-         * @description Client-generated UUID for one logical mutation. UUID v7 is recommended.
-         *     Persist the original key and request payload before sending the request;
-         *     reuse them when retrying the same operation after a network failure.
-         *     Idempotency scope and replay retention are endpoint-specific, not a global
-         *     cross-operation guarantee. Payment creation is isolated by tenant,
-         *     organization and environment; capture and void have their own tenant/key
-         *     operation scopes in the selected environment; refunds are scoped to the
-         *     payment; payment-link creation has a tenant/key replay record.
-         *     Do not reuse a key for another business intent or change its payload.
-         *     `POST /v1/payments/{id}/execute` is a separate operation: send it with its
-         *     own key, never the key used to create the payment (it is refused with
-         *     `idempotency_conflict` before anything is reserved).
-         *     Check the operation's documented conflict response and reconcile an unknown
-         *     outcome before starting another operation. A replay record expiring does
-         *     not prove that the original bank operation failed.
-         */
-        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-      };
-      path: {
-        subscription_id: components["parameters"]["SubscriptionId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Subscription without the hold */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["subscription-v2"];
-        };
-      };
-      /** @description Malformed request */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Subscription not found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description Validation error, including a missing or malformed Idempotency-Key, or a refused payment */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  bindSubscriptionBillingHoldPaymentV2: {
-    parameters: {
-      query?: never;
-      header: {
-        /**
-         * @description Client-generated UUID for one logical mutation. UUID v7 is recommended.
-         *     Persist the original key and request payload before sending the request;
-         *     reuse them when retrying the same operation after a network failure.
-         *     Idempotency scope and replay retention are endpoint-specific, not a global
-         *     cross-operation guarantee. Payment creation is isolated by tenant,
-         *     organization and environment; capture and void have their own tenant/key
-         *     operation scopes in the selected environment; refunds are scoped to the
-         *     payment; payment-link creation has a tenant/key replay record.
-         *     Do not reuse a key for another business intent or change its payload.
-         *     `POST /v1/payments/{id}/execute` is a separate operation: send it with its
-         *     own key, never the key used to create the payment (it is refused with
-         *     `idempotency_conflict` before anything is reserved).
-         *     Check the operation's documented conflict response and reconcile an unknown
-         *     outcome before starting another operation. A replay record expiring does
-         *     not prove that the original bank operation failed.
-         */
-        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-      };
-      path: {
-        subscription_id: components["parameters"]["SubscriptionId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["bind-billing-hold-payment-request"];
-      };
-    };
-    responses: {
-      /** @description Subscription with the payment bound to its `billing_hold` */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["subscription-v2"];
-        };
-      };
-      /** @description Malformed request */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Subscription not found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description Validation error, including a missing or malformed Idempotency-Key, or a refused payment */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  cancelSubscriptionV2: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        subscription_id: components["parameters"]["SubscriptionId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["cancel-subscription-request"];
-      };
-    };
-    responses: {
-      /** @description Subscription canceled */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["subscription-v2"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Subscription not found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description Subscription cannot be canceled from its current state */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  pauseSubscriptionV2: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        subscription_id: components["parameters"]["SubscriptionId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["pause-subscription-request"];
-      };
-    };
-    responses: {
-      /** @description Subscription paused */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["subscription-v2"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Subscription not found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description Subscription cannot be paused from its current state */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  paySubscriptionV2: {
-    parameters: {
-      query?: never;
-      header: {
-        /**
-         * @description Client-generated UUID for one logical mutation. UUID v7 is recommended.
-         *     Persist the original key and request payload before sending the request;
-         *     reuse them when retrying the same operation after a network failure.
-         *     Idempotency scope and replay retention are endpoint-specific, not a global
-         *     cross-operation guarantee. Payment creation is isolated by tenant,
-         *     organization and environment; capture and void have their own tenant/key
-         *     operation scopes in the selected environment; refunds are scoped to the
-         *     payment; payment-link creation has a tenant/key replay record.
-         *     Do not reuse a key for another business intent or change its payload.
-         *     `POST /v1/payments/{id}/execute` is a separate operation: send it with its
-         *     own key, never the key used to create the payment (it is refused with
-         *     `idempotency_conflict` before anything is reserved).
-         *     Check the operation's documented conflict response and reconcile an unknown
-         *     outcome before starting another operation. A replay record expiring does
-         *     not prove that the original bank operation failed.
-         */
-        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-      };
-      path: {
-        subscription_id: components["parameters"]["SubscriptionId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["pay-subscription-request"];
-      };
-    };
-    responses: {
-      /** @description Subscription after the period was paid */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["subscription-v2"];
-        };
-      };
-      /** @description Malformed request */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Subscription not found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description Validation error, including a missing or malformed Idempotency-Key, or a refused payment */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  cancelSubscriptionPendingUpdateV2: {
-    parameters: {
-      query?: never;
-      header: {
-        /**
-         * @description Client-generated UUID for one logical mutation. UUID v7 is recommended.
-         *     Persist the original key and request payload before sending the request;
-         *     reuse them when retrying the same operation after a network failure.
-         *     Idempotency scope and replay retention are endpoint-specific, not a global
-         *     cross-operation guarantee. Payment creation is isolated by tenant,
-         *     organization and environment; capture and void have their own tenant/key
-         *     operation scopes in the selected environment; refunds are scoped to the
-         *     payment; payment-link creation has a tenant/key replay record.
-         *     Do not reuse a key for another business intent or change its payload.
-         *     `POST /v1/payments/{id}/execute` is a separate operation: send it with its
-         *     own key, never the key used to create the payment (it is refused with
-         *     `idempotency_conflict` before anything is reserved).
-         *     Check the operation's documented conflict response and reconcile an unknown
-         *     outcome before starting another operation. A replay record expiring does
-         *     not prove that the original bank operation failed.
-         */
-        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-      };
-      path: {
-        subscription_id: components["parameters"]["SubscriptionId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Subscription without the pending change */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["subscription-v2"];
-        };
-      };
-      /** @description Malformed request */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Subscription not found, or it has no pending change (`pending_update_not_found`) */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description Validation error, including a missing or malformed Idempotency-Key, or a refused payment or instrument */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  resumeSubscriptionV2: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        subscription_id: components["parameters"]["SubscriptionId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Subscription resumed */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["subscription-v2"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Subscription not found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description `subscription_not_paused`: only a paused subscription can be resumed */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  retrySubscriptionBillingV2: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description Client-generated UUID for one logical retry of subscription billing; UUID v7
-         *     is recommended. Send it on every manual retry and reuse the same key when
-         *     repeating the request after a network failure or an unknown outcome: the
-         *     stored result is replayed and the customer is not charged again. Scope is
-         *     the tenant and the key; the key is bound to the subscription it was first
-         *     used with. Without the header a repeated request after a failed billing
-         *     cycle can start a new charge, so integrations should always send it.
-         */
-        "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
-      };
-      path: {
-        subscription_id: components["parameters"]["SubscriptionId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Billing cycle created or retried */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["billing-cycle"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Subscription not found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description Subscription is not eligible for manual retry (`billing_hold_conflict` while a billing hold is in force), or the Idempotency-Key was already used for another subscription */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /**
-       * @description Validation error (`invalid_request`, `error.type=validation_error`): a
-       *     query parameter, a header (for example a missing or malformed
-       *     `Idempotency-Key`) or the request body does not match the schema, or a
-       *     value is out of range. Nothing was changed; fix the request.
-       */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  uncancelSubscriptionV2: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        subscription_id: components["parameters"]["SubscriptionId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Subscription without a scheduled cancellation */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["subscription-v2"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Subscription not found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description Subscription is already canceled */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      429: components["responses"]["TooManyRequests"];
-      503: components["responses"]["ServiceUnavailable"];
-      /** @description Unexpected error */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-    };
-  };
-  updateSubscriptionTermsV2: {
-    parameters: {
-      query?: never;
-      header: {
-        /**
-         * @description Client-generated UUID for one logical mutation. UUID v7 is recommended.
-         *     Persist the original key and request payload before sending the request;
-         *     reuse them when retrying the same operation after a network failure.
-         *     Idempotency scope and replay retention are endpoint-specific, not a global
-         *     cross-operation guarantee. Payment creation is isolated by tenant,
-         *     organization and environment; capture and void have their own tenant/key
-         *     operation scopes in the selected environment; refunds are scoped to the
-         *     payment; payment-link creation has a tenant/key replay record.
-         *     Do not reuse a key for another business intent or change its payload.
-         *     `POST /v1/payments/{id}/execute` is a separate operation: send it with its
-         *     own key, never the key used to create the payment (it is refused with
-         *     `idempotency_conflict` before anything is reserved).
-         *     Check the operation's documented conflict response and reconcile an unknown
-         *     outcome before starting another operation. A replay record expiring does
-         *     not prove that the original bank operation failed.
-         */
-        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-      };
-      path: {
-        subscription_id: components["parameters"]["SubscriptionId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["update-subscription-request"];
-      };
-    };
-    responses: {
-      /** @description Subscription after the change; `pending_update` shows a change that waits for the next period */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["subscription-v2"];
-        };
-      };
-      /** @description Malformed request */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description Subscription not found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["error"];
-        };
-      };
-      /** @description Validation error, including a missing or malformed Idempotency-Key, or a refused payment or instrument */
       422: {
         headers: {
           [name: string]: unknown;
@@ -19132,7 +20524,7 @@ export interface operations {
           "application/json": components["schemas"]["error"];
         };
       };
-      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request; a direct subscription answers 409 with a migration message */
+      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request */
       409: {
         headers: {
           [name: string]: unknown;
@@ -19225,7 +20617,7 @@ export interface operations {
           "application/json": components["schemas"]["error"];
         };
       };
-      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request; a direct subscription answers 409 with a migration message */
+      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request */
       409: {
         headers: {
           [name: string]: unknown;
@@ -19319,7 +20711,7 @@ export interface operations {
           "application/json": components["schemas"]["error"];
         };
       };
-      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request; a direct subscription answers 409 with a migration message */
+      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request */
       409: {
         headers: {
           [name: string]: unknown;
@@ -19527,7 +20919,7 @@ export interface operations {
           "application/json": components["schemas"]["error"];
         };
       };
-      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request; a direct subscription answers 409 with a migration message */
+      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request */
       409: {
         headers: {
           [name: string]: unknown;
@@ -19617,7 +21009,7 @@ export interface operations {
           "application/json": components["schemas"]["error"];
         };
       };
-      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request; a direct subscription answers 409 with a migration message */
+      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request */
       409: {
         headers: {
           [name: string]: unknown;
@@ -19895,7 +21287,7 @@ export interface operations {
           "application/json": components["schemas"]["error"];
         };
       };
-      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request; a direct subscription answers 409 with a migration message */
+      /** @description The subscription or payment state refuses the request, or the Idempotency-Key was used with another request */
       409: {
         headers: {
           [name: string]: unknown;

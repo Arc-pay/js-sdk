@@ -112,54 +112,54 @@ export type ReadCheckoutDetails = Assert<
 
 // Subscriptions
 export type CreateSubscription = Assert<
-  Sends<Sdk.CreateSubscriptionRequest, Body<"/subscriptions-v2", "post">>
+  Sends<Sdk.CreateSubscriptionRequest, Body<"/subscriptions", "post">>
 >;
 export type ReadSubscription = Assert<
-  Reads<Ok<"/subscriptions-v2/{subscription_id}", "get">, Sdk.Subscription>
+  Reads<Ok<"/subscriptions/{subscription_id}", "get">, Sdk.Subscription>
 >;
 export type ReadSubscriptionList = Assert<
-  Reads<Ok<"/subscriptions-v2", "get">, Sdk.SubscriptionList>
+  Reads<Ok<"/subscriptions", "get">, Sdk.SubscriptionList>
 >;
 export type ListSubscriptions = Assert<
-  NoExtraKeys<Sdk.ListSubscriptionsQuery, Query<"/subscriptions-v2", "get">>
+  NoExtraKeys<Sdk.ListSubscriptionsQuery, Query<"/subscriptions", "get">>
 >;
 export type CancelSubscription = Assert<
-  Sends<Sdk.CancelSubscriptionRequest, Body<"/subscriptions-v2/{subscription_id}/cancel", "post">>
+  Sends<Sdk.CancelSubscriptionRequest, Body<"/subscriptions/{subscription_id}/cancel", "post">>
 >;
 export type PauseSubscription = Assert<
-  Sends<Sdk.PauseSubscriptionRequest, Body<"/subscriptions-v2/{subscription_id}/pause", "post">>
+  Sends<Sdk.PauseSubscriptionRequest, Body<"/subscriptions/{subscription_id}/pause", "post">>
 >;
 export type ReadRetry = Assert<
-  Reads<Ok<"/subscriptions-v2/{subscription_id}/retry", "post">, Sdk.BillingCycle>
+  Reads<Ok<"/subscriptions/{subscription_id}/retry", "post">, Sdk.BillingCycle>
 >;
 export type CreateBillingHold = Assert<
   Sends<
     Sdk.CreateBillingHoldRequest,
-    Body<"/subscriptions-v2/{subscription_id}/billing-hold", "post">
+    Body<"/subscriptions/{subscription_id}/billing-hold", "post">
   >
 >;
 export type BindBillingHold = Assert<
   Sends<
     Sdk.BindBillingHoldPaymentRequest,
-    Body<"/subscriptions-v2/{subscription_id}/billing-hold/payment", "post">
+    Body<"/subscriptions/{subscription_id}/billing-hold/payment", "post">
   >
 >;
 export type PaySubscription = Assert<
-  Sends<Sdk.PaySubscriptionRequest, Body<"/subscriptions-v2/{subscription_id}/pay", "post">>
+  Sends<Sdk.PaySubscriptionRequest, Body<"/subscriptions/{subscription_id}/pay", "post">>
 >;
 export type UpdateSubscription = Assert<
   Sends<
     Sdk.UpdateSubscriptionTermsRequest,
-    Body<"/subscriptions-v2/{subscription_id}/update", "post">
+    Body<"/subscriptions/{subscription_id}/update", "post">
   >
 >;
 export type ReadBillingCycles = Assert<
-  Reads<Ok<"/subscriptions-v2/{subscription_id}/billing-cycles", "get">, Sdk.BillingCycleList>
+  Reads<Ok<"/subscriptions/{subscription_id}/billing-cycles", "get">, Sdk.BillingCycleList>
 >;
 export type ListBillingCycles = Assert<
   NoExtraKeys<
     Sdk.ListBillingCyclesQuery,
-    Query<"/subscriptions-v2/{subscription_id}/billing-cycles", "get">
+    Query<"/subscriptions/{subscription_id}/billing-cycles", "get">
   >
 >;
 

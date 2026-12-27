@@ -45,14 +45,19 @@ func contracts() []contract {
 		{name: "refund", sdk: arcpay.Refund{}, spec: Refund{}, dir: reads},
 		{name: "execute card", sdk: arcpay.CardExecutePaymentRequest{}, spec: ExecutePaymentRequest{}, dir: sends},
 		{name: "execute bank card route", sdk: arcpay.BankCardRouteExecutePaymentRequest{}, spec: ExecutePaymentRequest{}, dir: sends},
-		{name: "execute wallet", sdk: arcpay.WalletExecutePaymentRequest{}, spec: ExecutePaymentRequest{}, dir: sends},
+		// Fields the spec no longer declares and the API accepts or omits; the
+		// SDK drops them in its own change.
+		{name: "execute wallet", sdk: arcpay.WalletExecutePaymentRequest{}, spec: ExecutePaymentRequest{}, dir: sends, drift: []string{"wallet_interaction.phone"}},
 		{name: "execute wallet token", sdk: arcpay.WalletTokenExecutePaymentRequest{}, spec: ExecutePaymentRequest{}, dir: sends},
 		{name: "execute response", sdk: arcpay.ExecutePaymentResponse{}, spec: ExecutePaymentResponse{}, dir: reads},
 		{name: "complete 3DS method", sdk: arcpay.CompleteThreeDSMethodRequest{}, spec: Complete3dsMethodRequest{}, dir: sends},
 		{name: "saved card charge", sdk: arcpay.ChargeSavedCardRequest{}, spec: ChargeSavedCardRequest{}, dir: sends},
 
 		// Payment methods
-		{name: "available method", sdk: arcpay.AvailablePaymentMethod{}, spec: AvailablePaymentMethod{}, dir: reads},
+		{
+			name: "available method", sdk: arcpay.AvailablePaymentMethod{}, spec: AvailablePaymentMethod{}, dir: reads,
+			drift: []string{"max_amount", "min_amount", "sandbox_requirements"},
+		},
 		{name: "methods summary", sdk: arcpay.PaymentMethodsSummary{}, spec: PaymentMethodsSummary{}, dir: reads},
 
 		// Links and checkout sessions
@@ -73,8 +78,8 @@ func contracts() []contract {
 
 		// Subscriptions
 		{name: "subscription request", sdk: arcpay.CreateSubscriptionRequest{}, spec: CreateSubscriptionRequest{}, dir: sends},
-		{name: "subscription", sdk: arcpay.Subscription{}, spec: SubscriptionV2{}, dir: reads},
-		{name: "subscription list", sdk: arcpay.SubscriptionList{}, spec: SubscriptionListV2{}, dir: reads},
+		{name: "subscription", sdk: arcpay.Subscription{}, spec: Subscription{}, dir: reads},
+		{name: "subscription list", sdk: arcpay.SubscriptionList{}, spec: SubscriptionList{}, dir: reads},
 		{name: "cancel subscription", sdk: arcpay.CancelSubscriptionRequest{}, spec: CancelSubscriptionRequest{}, dir: sends},
 		{name: "pause subscription", sdk: arcpay.PauseSubscriptionRequest{}, spec: PauseSubscriptionRequest{}, dir: sends},
 		{name: "billing hold request", sdk: arcpay.CreateBillingHoldRequest{}, spec: CreateBillingHoldRequest{}, dir: sends},
@@ -88,7 +93,10 @@ func contracts() []contract {
 		{name: "saved cards", sdk: arcpay.SavedCardList{}, spec: SavedCardList{}, dir: reads},
 
 		// Customer transfers
-		{name: "transfer session request", sdk: arcpay.CreateCustomerTransferSessionRequest{}, spec: CreateCustomerTransferSessionRequest{}, dir: sends},
+		{
+			name: "transfer session request", sdk: arcpay.CreateCustomerTransferSessionRequest{}, spec: CreateCustomerTransferSessionRequest{}, dir: sends,
+			drift: []string{"payer.payer_account", "payer.payer_inn"},
+		},
 		{name: "transfer session", sdk: arcpay.CustomerTransferSession{}, spec: CustomerTransferSession{}, dir: reads},
 		{name: "disbursement request", sdk: arcpay.CreateCustomerDisbursementRequest{}, spec: CreateCustomerDisbursementRequest{}, dir: sends},
 		{name: "SBP disbursement request", sdk: arcpay.CreateCustomerSbpDisbursementRequest{}, spec: CreateCustomerSbpDisbursementRequest{}, dir: sends},
