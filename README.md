@@ -1216,6 +1216,18 @@ above); the API receives just the token id and the metadata. The card-entry host
 only accepts platform origins: the Arc Pay hosted page, the SDK iframe or
 Elements, and White Label hosts attested by the HPP ticket. Hosted Fields work
 from a merchant page because the card is entered inside the SDK iframe. The
+session client's `tokenizeCard` accepts only the Arc Pay card-entry hosts
+(`cards.arcpay.space`, `dev-cards.arcpay.space`, `debug-cards.arcpay.space`). With
+branded domains you must name your card host, from your own configuration:
+
+```ts
+createCustomerTransferSessionClient(sessionId, "https://api.example.com", {
+  cardEntryHosts: ["cards.example.com"],
+});
+```
+
+The list replaces the Arc Pay hosts (the same option as in `submitWalletToken`);
+any other host fails with `invalid_card_entry_url` before card data is sent. The
 session client's `tokenizeCard` posts from the page itself, so it works only on
 a platform-origin page (the hosted session URL) and not from a merchant-owned
 origin; from a merchant origin, redirect the recipient to the hosted URL for

@@ -9,7 +9,7 @@ const jsonResponse = (body: unknown, status = 200) =>
     status,
     headers: { "content-type": "application/json" },
   });
-const CARD_ENTRY = "https://cards.example.test/v1/card-entry/transfer-pan";
+const CARD_ENTRY = "https://cards.arcpay.space/v1/card-entry/transfer-pan";
 const transferFetch = () =>
   createFetchMock()
     .mockResolvedValueOnce(
@@ -102,4 +102,55 @@ it("preserves hosted outcome and review metadata for automatic recipient updates
   expect(result.disbursement_status).toBe("outcome_unknown");
   expect(result.manual_reconciliation_required).toBe(true);
   expect(fetchSpy).toHaveBeenCalledTimes(1);
+});
+
+const PAN = "4532015112830366";
+const ticketFor = (url: string) =>
+  vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse({ ticket: "tkt", card_entry_url: url }))
+    .mockImplementation(() => Promise.resolve(jsonResponse({ card_token_id: "token" })));
+const enter = (cardEntryHosts?: readonly string[]) =>
+  createCustomerTransferSessionClient("session", "https://api.arcpay.space", {
+    cardEntryHosts,
+  }).tokenizeCard({ pan: PAN });
+
+it.each(["cards.arcpay.space", "dev-cards.arcpay.space", "debug-cards.arcpay.space"])(
+  "sends the PAN to the Arc Pay card host %s without following redirects",
+  async (host) => {
+    const fetchSpy = ticketFor(`https://${host}/v1/card-entry/transfer-pan`);
+    vi.stubGlobal("fetch", fetchSpy);
+    await enter();
+    expect(fetchSpy.mock.calls[1]?.[1]).toMatchObject({ method: "POST", redirect: "error" });
+  },
+);
+
+it.each([
+  "https://cards.brand.example/v1/card-entry/transfer-pan",
+  "https://cards.arcpay.space.evil.example/v1/card-entry/transfer-pan",
+  "https://evil.example/v1/card-entry/transfer-pan",
+  "http://cards.arcpay.space/v1/card-entry/transfer-pan",
+  "https://user:pw@cards.arcpay.space/v1/card-entry/transfer-pan",
+  "https://cards.arcpay.space/v1/card-entry/transfer-pan?x=1",
+  "https://cards.arcpay.space/v1/card-entry/transfer-pan#x",
+  "not a url",
+])("does not send the PAN to %s", async (url) => {
+  const fetchSpy = ticketFor(url);
+  vi.stubGlobal("fetch", fetchSpy);
+  await expect(enter()).rejects.toMatchObject({ code: "invalid_card_entry_url" });
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
+});
+
+it("cardEntryHosts names a branded card host and replaces the Arc Pay ones", async () => {
+  const branded = ticketFor("https://cards.brand.example:30444/v1/card-entry/transfer-pan");
+  vi.stubGlobal("fetch", branded);
+  await enter(["Cards.Brand.Example"]);
+  expect(branded).toHaveBeenCalledTimes(3);
+
+  const platform = ticketFor("https://cards.arcpay.space/v1/card-entry/transfer-pan");
+  vi.stubGlobal("fetch", platform);
+  await expect(enter(["cards.brand.example"])).rejects.toMatchObject({
+    code: "invalid_card_entry_url",
+  });
+  expect(platform).toHaveBeenCalledTimes(1);
 });

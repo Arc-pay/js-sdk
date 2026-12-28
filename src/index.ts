@@ -92,6 +92,7 @@ export { createCustomerTransferSessionClient } from "./customer-transfers";
 export type {
   CustomerTransferCardInput,
   CustomerTransferCardToken,
+  CustomerTransferSessionClientOptions,
   PayoutPartyProfile,
 } from "./customer-transfers";
 export type {

@@ -4,6 +4,11 @@ import { submitCardToCardEntry } from "../tokenize/card-entry";
 import { luhnCheck } from "../tokenize/luhn";
 import type { CustomerTransferSession, CustomerDisbursement } from "../server/customer-transfers";
 
+export interface CustomerTransferSessionClientOptions {
+  /** Card-entry host names to accept instead of the Arc Pay ones (own White Label host). */
+  cardEntryHosts?: readonly string[];
+}
+
 export interface PayoutPartyProfile {
   first_name?: string;
   middle_name?: string;
@@ -76,7 +81,9 @@ function compactPayoutPartyProfile(
  *
  * `tokenizeCard` posts the PAN straight to the card-entry host named in the
  * ticket response (`https://cards.arcpay.space` in production; the page's CSP
- * `connect-src` must allow it). That host only accepts platform origins (the
+ * `connect-src` must allow it). Only the Arc Pay card-entry hosts are accepted;
+ * a page on your own branded domains names its card host in
+ * `options.cardEntryHosts`, from its own configuration. That host only accepts platform origins (the
  * Arc Pay hosted session page, the SDK iframe/Elements and White Label hosts
  * attested by the ticket), so `tokenizeCard` cannot succeed from a
  * merchant-owned origin: use the hosted session URL for card entry there.
@@ -84,8 +91,9 @@ function compactPayoutPartyProfile(
 export function createCustomerTransferSessionClient(
   sessionId: string,
   apiBase = "https://api.arcpay.space",
+  options: CustomerTransferSessionClientOptions = {},
 ) {
-  const client = createClient({ apiBase });
+  const client = createClient({ apiBase, cardEntryHosts: options.cardEntryHosts });
   const path = `/v1/customer-transfer-sessions/${encodeURIComponent(sessionId)}`;
   return {
     get: () => client.get<CustomerTransferSession>(path),

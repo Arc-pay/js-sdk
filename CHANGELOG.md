@@ -2,6 +2,15 @@
 
 ## 0.4.0 (not yet published)
 
+- **Security, breaking for branded card hosts:** the browser
+  `createCustomerTransferSessionClient().tokenizeCard` sends a card only to
+  `cards.arcpay.space`, `dev-cards.arcpay.space` or `debug-cards.arcpay.space`
+  (before: any https host except the API's) and does not follow redirects. On
+  your own branded domains pass your card host:
+  `createCustomerTransferSessionClient(sessionId, apiBase, { cardEntryHosts: ["cards.example.com"] })`.
+  The list replaces the Arc Pay hosts, as in `submitWalletToken`. Take it from
+  your configuration, never from a ticket. Without it the call fails with
+  `invalid_card_entry_url` and no card data is sent. Hosted Fields are not affected.
 - **Required for subscriptions:** the TypeScript and Go subscription methods call
   `/v1/subscriptions`. `/v1/subscriptions-v2`, used by 0.3.2 and earlier, is
   removed from the API, so subscription calls of those releases stop working.

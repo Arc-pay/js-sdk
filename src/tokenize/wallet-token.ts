@@ -1,9 +1,5 @@
-import {
-  API_VERSION,
-  invalidCardEntryUrl,
-  parseErrorResponse,
-  parseSuccessResponse,
-} from "../core/client";
+import { invalidCardEntryUrl, parseCardEntryUrl } from "../core/card-entry-url";
+import { API_VERSION, parseErrorResponse, parseSuccessResponse } from "../core/client";
 import { ArcPayError } from "../core/errors";
 import { invalidTicket, isTicketResponse } from "./card-entry";
 
@@ -53,11 +49,6 @@ export interface SubmitWalletTokenOptions {
 const WALLET_TOKEN_PATH = "/v1/card-entry/wallet-token";
 const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_BODY_BYTES = 16 * 1024;
-const DEFAULT_CARD_ENTRY_HOSTS = [
-  "cards.arcpay.space",
-  "dev-cards.arcpay.space",
-  "debug-cards.arcpay.space",
-] as const;
 
 const invalidRequest = (message: string, param?: string): ArcPayError =>
   new ArcPayError({
@@ -80,25 +71,9 @@ const isResponse = (v: unknown): v is WalletTokenResponse =>
   typeof (v as WalletTokenResponse).wallet_token_id === "string" &&
   (v as WalletTokenResponse).wallet_token_id.length > 0;
 
-const checkEndpoint = (cardEntryUrl: string, hosts: readonly string[]): URL => {
-  let url: URL;
-  try {
-    url = new URL(cardEntryUrl);
-  } catch {
-    throw invalidCardEntryUrl();
-  }
-  const allowed = hosts.map((h) => h.toLowerCase());
-  if (
-    url.protocol !== "https:" ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    url.pathname !== WALLET_TOKEN_PATH ||
-    !allowed.includes(url.hostname.toLowerCase())
-  ) {
-    throw invalidCardEntryUrl();
-  }
+const checkEndpoint = (cardEntryUrl: string, hosts: readonly string[] | undefined): URL => {
+  const url = parseCardEntryUrl(cardEntryUrl, hosts);
+  if (url.pathname !== WALLET_TOKEN_PATH) throw invalidCardEntryUrl();
   return url;
 };
 
@@ -149,7 +124,7 @@ export const submitWalletToken = async (
   if (!isToken(token)) {
     throw invalidRequest("token is required", "token");
   }
-  const url = checkEndpoint(ticket.card_entry_url, opts.cardEntryHosts ?? DEFAULT_CARD_ENTRY_HOSTS);
+  const url = checkEndpoint(ticket.card_entry_url, opts.cardEntryHosts);
   const body = JSON.stringify({ provider, token } satisfies WalletTokenRequest);
   if (new TextEncoder().encode(body).length > MAX_BODY_BYTES) {
     throw invalidRequest("wallet token is larger than 16 KiB", "token");
