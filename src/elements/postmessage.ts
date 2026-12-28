@@ -230,25 +230,26 @@ const isTokenizeError = (data: MessageData): boolean =>
   isOptional(data, "code", "string") &&
   hasStrings(data, "message");
 
-// Messages the iframe sends; the parent ignores every other type. Keys carry the `arcpay:` prefix,
-// so a message type never reaches an Object.prototype member.
-const MESSAGE_VALIDATORS: Record<string, (data: MessageData) => boolean> = {
-  "arcpay:focus": isFocus,
-  "arcpay:ready": hasRequiredRouting,
-  "arcpay:configured": hasRequiredRouting,
-  "arcpay:submit": hasRequiredRouting,
-  "arcpay:escape": hasRequiredRouting,
-  "arcpay:recipient-result": isRecipientResult,
-  "arcpay:rejected": isRejected,
-  "arcpay:blur": isBlur,
-  "arcpay:change": isChange,
-  "arcpay:tokenize-result": isTokenizeResult,
-  "arcpay:tokenize-error": isTokenizeError,
-};
+// Messages the iframe sends; the parent ignores every other type. A Map, so a message type
+// can never resolve to an Object.prototype member.
+const MESSAGE_VALIDATORS: ReadonlyMap<string, (data: MessageData) => boolean> = new Map([
+  ["arcpay:focus", isFocus],
+  ["arcpay:ready", hasRequiredRouting],
+  ["arcpay:configured", hasRequiredRouting],
+  ["arcpay:submit", hasRequiredRouting],
+  ["arcpay:escape", hasRequiredRouting],
+  ["arcpay:recipient-result", isRecipientResult],
+  ["arcpay:rejected", isRejected],
+  ["arcpay:blur", isBlur],
+  ["arcpay:change", isChange],
+  ["arcpay:tokenize-result", isTokenizeResult],
+  ["arcpay:tokenize-error", isTokenizeError],
+]);
 
 const isKnownArcpayMessage = (data: unknown): data is IframeToParent => {
   if (!isArcpayMessage(data)) return false;
-  return MESSAGE_VALIDATORS[data.type]?.(data) ?? false;
+  const validate = MESSAGE_VALIDATORS.get(data.type);
+  return typeof validate === "function" && validate(data);
 };
 
 export const postToIframe = (
