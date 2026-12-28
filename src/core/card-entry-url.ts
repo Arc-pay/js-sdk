@@ -1,7 +1,7 @@
 import { ArcPayError } from "./errors";
 
 /** Card-entry host names of Arc Pay; `cardEntryHosts` replaces them. */
-export const DEFAULT_CARD_ENTRY_HOSTS: readonly string[] = [
+const DEFAULT_CARD_ENTRY_HOSTS: readonly string[] = [
   "cards.arcpay.space",
   "dev-cards.arcpay.space",
   "debug-cards.arcpay.space",
