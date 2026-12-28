@@ -7252,7 +7252,8 @@ type CaptureRequest struct {
 // `interactions` is only `redirect` is paid on a provider page: execute it
 // without `card_token_id` (a token is refused with `card_entry_not_supported`).
 // The card is collected only by Arc Pay Hosted Fields or Elements
-// (`elements.tokenize()` gives a `card_token_id`), never by your server. Create the payment with
+// (`elements.tokenize()` gives a `card_token_id`); a server sends the card
+// itself only as `POST /card-entry/server-payment` describes. Create the payment with
 // `customer_email` (or send it on execute when the payment has none), then execute
 // it with `card_token_id` and the other buyer fields listed here. A missing field is refused with `payment_missing_buyer_field`
 // and a missing token with `missing_card_token_id`. Absent for every other method.
@@ -7279,8 +7280,9 @@ type ChargeSavedCardRequest struct {
 	// BrowserInfo Browser fingerprint for 3DS 2.x device identification of a charge made while the buyer is present (not for merchant-initiated charges). Every field is optional: Arc Pay fills defaults and normalizes
 	// the values server-side, so a missing or out-of-range value of the documented
 	// type never rejects the request; an unknown property or a value of another
-	// JSON type does. The customer IP is server-detected and must not be supplied in
-	// the JSON body.
+	// JSON type does. The customer IP is server-detected. A server that
+	// sends cards itself (see `POST /card-entry/server-payment`) reports the
+	// payer's address in `ip_address`.
 	//
 	// Normalization rules (applied once in payment-service for every card bank):
 	//
@@ -7300,6 +7302,11 @@ type ChargeSavedCardRequest struct {
 
 		// ColorDepth Screen color depth in bits. The EMV values are 1, 4, 8, 15, 16, 24, 32 and 48; any other integer is accepted and snapped to the nearest of them. Defaults to 24.
 		ColorDepth *int `json:"color_depth,omitempty"`
+
+		// IpAddress Public IP address of the payer. Used only for a secret-key request of a merchant that may send card data from its own server; ignored from every other caller, and a private or unparsable value is ignored.
+		//
+		// Example: 203.0.113.50
+		IpAddress *string `json:"ip_address,omitempty"`
 
 		// JavaEnabled Whether the browser reports Java support. Defaults to `false`.
 		JavaEnabled *bool `json:"java_enabled,omitempty"`
@@ -7927,8 +7934,9 @@ type Complete3dsMethodRequest struct {
 	// BrowserInfo Browser fingerprint for 3DS 2.x finalization. Every field is optional: Arc Pay fills defaults and normalizes
 	// the values server-side, so a missing or out-of-range value of the documented
 	// type never rejects the request; an unknown property or a value of another
-	// JSON type does. The customer IP is server-detected and must not be supplied in
-	// the JSON body.
+	// JSON type does. The customer IP is server-detected. A server that
+	// sends the card itself (see `POST /card-entry/server-payment`) reports the
+	// payer's address in `ip_address`.
 	//
 	// Normalization rules (applied once in payment-service for every card bank):
 	//
@@ -7948,6 +7956,11 @@ type Complete3dsMethodRequest struct {
 
 		// ColorDepth Screen color depth in bits. The EMV values are 1, 4, 8, 15, 16, 24, 32 and 48; any other integer is accepted and snapped to the nearest of them. Defaults to 24.
 		ColorDepth *int `json:"color_depth,omitempty"`
+
+		// IpAddress Public IP address of the payer. Used only for a secret-key request of a merchant that may send card data from its own server; ignored from every other caller, and a private or unparsable value is ignored.
+		//
+		// Example: 203.0.113.50
+		IpAddress *string `json:"ip_address,omitempty"`
 
 		// JavaEnabled Whether the browser reports Java support. Defaults to `false`.
 		JavaEnabled *bool `json:"java_enabled,omitempty"`
@@ -12658,8 +12671,9 @@ type ExecutePaymentRequest struct {
 	// BrowserInfo Browser fingerprint for card 3DS 2.x device identification, used by `bank_card`. Every field is optional: Arc Pay fills defaults and normalizes
 	// the values server-side, so a missing or out-of-range value of the documented
 	// type never rejects the request; an unknown property or a value of another
-	// JSON type does. The customer IP is server-detected and must not be supplied in
-	// the JSON body.
+	// JSON type does. The customer IP is server-detected. A server that
+	// sends the card itself (see `POST /card-entry/server-payment`) reports the
+	// payer's address in `ip_address`.
 	//
 	// Normalization rules (applied once in payment-service for every card bank):
 	//
@@ -12679,6 +12693,11 @@ type ExecutePaymentRequest struct {
 
 		// ColorDepth Screen color depth in bits. The EMV values are 1, 4, 8, 15, 16, 24, 32 and 48; any other integer is accepted and snapped to the nearest of them. Defaults to 24.
 		ColorDepth *int `json:"color_depth,omitempty"`
+
+		// IpAddress Public IP address of the payer. Used only for a secret-key request of a merchant that may send card data from its own server; ignored from every other caller, and a private or unparsable value is ignored.
+		//
+		// Example: 203.0.113.50
+		IpAddress *string `json:"ip_address,omitempty"`
 
 		// JavaEnabled Whether the browser reports Java support. Defaults to `false`.
 		JavaEnabled *bool `json:"java_enabled,omitempty"`
@@ -17045,6 +17064,12 @@ type CardEntryPaymentParams struct {
 	XCardEntryTicket CardEntryTicketHeader `json:"X-Card-Entry-Ticket"`
 }
 
+// CardEntryServerPaymentParams defines parameters for CardEntryServerPayment.
+type CardEntryServerPaymentParams struct {
+	// XCardEntryTicket Ticket returned by a `card-entry-ticket` endpoint of the public API. Valid until its `expires_at` (at most 10 minutes), bound to its kind, tenant environment, payment, session or customer reference, and, for browser tickets, the browser origin.
+	XCardEntryTicket CardEntryTicketHeader `json:"X-Card-Entry-Ticket"`
+}
+
 // CardEntryTransferPanPreflightParams defines parameters for CardEntryTransferPanPreflight.
 type CardEntryTransferPanPreflightParams struct {
 	Origin                      string                                                        `json:"Origin"`
@@ -18118,6 +18143,9 @@ type CardEntryDisbursementPanJSONRequestBody = CardEntryTransferPanRequest
 
 // CardEntryPaymentJSONRequestBody defines body for CardEntryPayment for application/json ContentType.
 type CardEntryPaymentJSONRequestBody = CardEntryPaymentRequest
+
+// CardEntryServerPaymentJSONRequestBody defines body for CardEntryServerPayment for application/json ContentType.
+type CardEntryServerPaymentJSONRequestBody = CardEntryPaymentRequest
 
 // CardEntryTransferPanJSONRequestBody defines body for CardEntryTransferPan for application/json ContentType.
 type CardEntryTransferPanJSONRequestBody = CardEntryTransferPanRequest

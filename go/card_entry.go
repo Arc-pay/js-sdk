@@ -74,41 +74,71 @@ func (c *Client) CreateCustomerDisbursementCardEntryTicket(ctx context.Context, 
 // carry no text from the transport or the response body.
 func (c *Client) SubmitCustomerDisbursementCard(ctx context.Context, ticket CustomerDisbursementCardEntryTicket, pan []byte, opts RequestOptions) (TokenizeCustomerDisbursementCardResponse, error) {
 	var out TokenizeCustomerDisbursementCardResponse
-	if err := requireNonBlank(ticket.Ticket, "ticket"); err != nil {
+	target, err := c.cardEntryTarget(ticket.Ticket, ticket.CardEntryURL, disbursementPANPath)
+	if err != nil {
 		return out, err
 	}
-	target, parseErr := url.Parse(ticket.CardEntryURL)
-	if parseErr != nil || target.Scheme != "https" || target.Host == "" || target.User != nil {
-		return out, &Error{Type: ValidationError, Code: "invalid_card_entry_url", Message: "card_entry_url must be an absolute https URL", Param: "card_entry_url", Retryable: false}
-	}
-	if target.Path != disbursementPANPath || target.RawQuery != "" || !slices.Contains(c.cardEntryHosts, strings.ToLower(target.Hostname())) {
-		return out, &Error{Type: ValidationError, Code: "invalid_card_entry_url", Message: "card_entry_url is not the card-entry host of this API", Param: "card_entry_url", Retryable: false}
-	}
 	if !validPAN(pan) {
-		return out, &Error{Type: ValidationError, Code: "invalid_card_number", Message: "pan must be 13 to 19 digits", Param: "pan", Retryable: false}
+		return out, invalidPAN()
 	}
-	timeout, timeoutErr := c.requestTimeout(opts.Timeout)
-	if timeoutErr != nil {
-		return out, timeoutErr
-	}
-	attemptCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
 	// Digits need no JSON escaping, so the PAN is copied into one buffer only.
 	const prefix, suffix = `{"pan":"`, `"}`
 	payload := make([]byte, 0, len(prefix)+len(pan)+len(suffix))
 	payload = append(append(append(payload, prefix...), pan...), suffix...)
+	var answer TokenizeCustomerDisbursementCardResponse
+	if err := c.postCard(ctx, ticket.Ticket, target, payload, opts, &answer); err != nil {
+		return out, err
+	}
+	if answer.CardTokenID == "" {
+		return out, unreadableCardEntryResponse()
+	}
+	return answer, nil
+}
+
+func invalidPAN() *Error {
+	return &Error{Type: ValidationError, Code: "invalid_card_number", Message: "pan must be 13 to 19 digits", Param: "pan", Retryable: false}
+}
+
+func unreadableCardEntryResponse() *Error {
+	return &Error{Type: APIError, Code: "invalid_response", Message: "Card-entry response could not be read", Retryable: false}
+}
+
+// cardEntryTarget accepts only the given path on a card host of this client, so a
+// tampered ticket cannot redirect a card elsewhere.
+func (c *Client) cardEntryTarget(ticket, cardEntryURL, path string) (*url.URL, error) {
+	if err := requireNonBlank(ticket, "ticket"); err != nil {
+		return nil, err
+	}
+	target, parseErr := url.Parse(cardEntryURL)
+	if parseErr != nil || target.Scheme != "https" || target.Host == "" || target.User != nil {
+		return nil, &Error{Type: ValidationError, Code: "invalid_card_entry_url", Message: "card_entry_url must be an absolute https URL", Param: "card_entry_url", Retryable: false}
+	}
+	if target.Path != path || target.RawQuery != "" || !slices.Contains(c.cardEntryHosts, strings.ToLower(target.Hostname())) {
+		return nil, &Error{Type: ValidationError, Code: "invalid_card_entry_url", Message: "card_entry_url is not the card-entry host of this API", Param: "card_entry_url", Retryable: false}
+	}
+	return target, nil
+}
+
+// postCard sends one card body, authenticated by the ticket only, and wipes it.
+func (c *Client) postCard(ctx context.Context, ticket string, target *url.URL, payload []byte, opts RequestOptions, out any) error {
 	body := &wipingBody{data: payload}
+	timeout, timeoutErr := c.requestTimeout(opts.Timeout)
+	if timeoutErr != nil {
+		_ = body.Close()
+		return timeoutErr
+	}
+	attemptCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 	req, err := http.NewRequestWithContext(attemptCtx, http.MethodPost, target.String(), body)
 	if err != nil {
 		_ = body.Close()
-		return out, &Error{Type: ValidationError, Code: "invalid_request", Message: "Card-entry request could not be built", Retryable: false}
+		return &Error{Type: ValidationError, Code: "invalid_request", Message: "Card-entry request could not be built", Retryable: false}
 	}
 	// GetBody stays nil: the body cannot be replayed.
 	req.ContentLength = int64(len(payload))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "ArcPay-Go/"+goSDKVersion)
-	req.Header.Set("X-Card-Entry-Ticket", ticket.Ticket)
+	req.Header.Set("X-Card-Entry-Ticket", ticket)
 
 	httpClient := *c.httpClient
 	httpClient.Jar = nil
@@ -116,19 +146,19 @@ func (c *Client) SubmitCustomerDisbursementCard(ctx context.Context, ticket Cust
 	res, err := httpClient.Do(req)
 	if err != nil {
 		if attemptCtx.Err() == context.DeadlineExceeded && ctx.Err() == nil {
-			return out, &Error{Type: APIError, Code: "request_timeout", Message: "Card-entry request timed out", Retryable: true}
+			return &Error{Type: APIError, Code: "request_timeout", Message: "Card-entry request timed out", Retryable: true}
 		}
-		return out, &Error{Type: NetworkError, Message: "Card-entry request failed", Retryable: ctx.Err() == nil}
+		return &Error{Type: NetworkError, Message: "Card-entry request failed", Retryable: ctx.Err() == nil}
 	}
 	defer res.Body.Close()
 	answer := io.LimitReader(res.Body, maxCardEntryResponse)
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return out, cardEntryError(res, answer)
+		return cardEntryError(res, answer)
 	}
-	if decodeErr := json.NewDecoder(answer).Decode(&out); decodeErr != nil || out.CardTokenID == "" {
-		return TokenizeCustomerDisbursementCardResponse{}, &Error{Type: APIError, Code: "invalid_response", Message: "Card-entry response could not be read", Retryable: false}
+	if decodeErr := json.NewDecoder(answer).Decode(out); decodeErr != nil {
+		return unreadableCardEntryResponse()
 	}
-	return out, nil
+	return nil
 }
 
 // cardEntryError keeps only the error type and a well-formed code of the response.

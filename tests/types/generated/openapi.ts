@@ -220,6 +220,41 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/card-entry/server-payment": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send a payment card from your server
+     * @description Step 2 of paying with a card your server collected, after
+     *     `POST /payments/{id}/card-entry-ticket` with a secret key. Only for
+     *     merchants that handle card data themselves and are in PCI DSS scope; in
+     *     every other case collect the card with Arc Pay Hosted Fields or Elements.
+     *
+     *     Server-only: a request with an `Origin` header is refused and no CORS
+     *     headers are sent. The body must contain exactly `pan`, `cvv`,
+     *     `expiry_month` and `expiry_year`. Authentication is the ticket; do not send
+     *     your API key to this host. In the live environment the request must come
+     *     from a network of your IP whitelist as it was when the ticket was issued.
+     *     One ticket accepts one card: the same card returns the same token, another
+     *     card is refused.
+     *
+     *     Use the returned `card_token_id` in `POST /payments/{id}/execute`, and send
+     *     the payer's browser data and `browser_info.ip_address` there. The 3-D Secure
+     *     method step still runs in the payer's browser.
+     */
+    post: operations["cardEntryServerPayment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/card-entry/transfer-pan": {
     parameters: {
       query?: never;
@@ -1957,21 +1992,35 @@ export interface paths {
     put?: never;
     /**
      * Issue a card-entry ticket for a payment
-     * @description Issues a short-lived ticket that authorizes one browser to send raw card
-     *     data (PAN, expiry, CVV) for this payment directly to the card-entry host
-     *     `cards.<domain>` (see `POST /card-entry/payment`). This request carries no
-     *     card data. Send an empty JSON object as the body.
+     * @description Issues a short-lived ticket that authorizes sending raw card data (PAN,
+     *     expiry, CVV) for this payment to the card-entry host `cards.<domain>`.
+     *     This request carries no card data. Send an empty JSON object as the body.
      *
-     *     Valid for payments of method `bank_card`, a card-class catalog method, or
-     *     `apple_pay` / `google_pay`; other methods answer HTTP 409
-     *     `tokenize_requires_card_payment`. For `apple_pay` and `google_pay` the ticket
-     *     authorizes `POST /card-entry/wallet-token` instead of `POST /card-entry/payment`
-     *     (the returned `card_entry_url` points to it); when wallet payments are not
-     *     configured the answer is HTTP 503 `wallet_not_configured`.
+     *     The key decides who sends the card:
      *
-     *     Requires a publishable API key (`pk_*`) and a browser `Origin` header; the
-     *     ticket is bound to that origin, the payment, the key environment and the
-     *     ticket kind, and is valid for 10 minutes.
+     *     - A publishable key (`pk_*`) with a browser `Origin` header: one browser
+     *       sends the card (see `POST /card-entry/payment`). Used by Arc Pay
+     *       Elements. The ticket is bound to that origin.
+     *     - A secret key (`sk_*`) without an `Origin` header: your server sends the
+     *       card (see `POST /card-entry/server-payment`). This is for merchants that
+     *       handle card data themselves and are in PCI DSS scope. In the live
+     *       environment Arc Pay must enable it for your merchant, otherwise the
+     *       answer is HTTP 403 `server_card_entry_not_enabled`; the card is accepted
+     *       only from the networks of your IP whitelist. The sandbox is open to every
+     *       merchant. The key needs the `payments.write` permission. `apple_pay` and
+     *       `google_pay` payments are not accepted on this path.
+     *
+     *     `card_entry_url` of the answer is the address to send the card to. The
+     *     ticket is bound to the payment, the key environment and the ticket kind,
+     *     and is valid for 10 minutes.
+     *
+     *     Valid for payments of method `bank_card`, a card-class catalog method, or,
+     *     for a publishable key, `apple_pay` / `google_pay`; other methods answer
+     *     HTTP 409 `tokenize_requires_card_payment`. For `apple_pay` and `google_pay`
+     *     the ticket authorizes `POST /card-entry/wallet-token` instead of
+     *     `POST /card-entry/payment` (the returned `card_entry_url` points to it);
+     *     when wallet payments are not configured the answer is HTTP 503
+     *     `wallet_not_configured`.
      *
      *     Replaces the removed `POST /payments/{id}/tokenize`.
      */
@@ -3898,7 +3947,8 @@ export interface components {
      *     `interactions` is only `redirect` is paid on a provider page: execute it
      *     without `card_token_id` (a token is refused with `card_entry_not_supported`).
      *     The card is collected only by Arc Pay Hosted Fields or Elements
-     *     (`elements.tokenize()` gives a `card_token_id`), never by your server. Create the payment with
+     *     (`elements.tokenize()` gives a `card_token_id`); a server sends the card
+     *     itself only as `POST /card-entry/server-payment` describes. Create the payment with
      *     `customer_email` (or send it on execute when the payment has none), then execute
      *     it with `card_token_id` and the other buyer fields listed here. A missing field is refused with `payment_missing_buyer_field`
      *     and a missing token with `missing_card_token_id`. Absent for every other method.
@@ -3979,8 +4029,9 @@ export interface components {
        * @description Browser fingerprint for 3DS 2.x device identification of a charge made while the buyer is present (not for merchant-initiated charges). Every field is optional: Arc Pay fills defaults and normalizes
        *     the values server-side, so a missing or out-of-range value of the documented
        *     type never rejects the request; an unknown property or a value of another
-       *     JSON type does. The customer IP is server-detected and must not be supplied in
-       *     the JSON body.
+       *     JSON type does. The customer IP is server-detected. A server that
+       *     sends cards itself (see `POST /card-entry/server-payment`) reports the
+       *     payer's address in `ip_address`.
        *
        *     Normalization rules (applied once in payment-service for every card bank):
        *
@@ -4000,6 +4051,11 @@ export interface components {
         accept_header?: string;
         /** @description Screen color depth in bits. The EMV values are 1, 4, 8, 15, 16, 24, 32 and 48; any other integer is accepted and snapped to the nearest of them. Defaults to 24. */
         color_depth?: number;
+        /**
+         * @description Public IP address of the payer. Used only for a secret-key request of a merchant that may send card data from its own server; ignored from every other caller, and a private or unparsable value is ignored.
+         * @example 203.0.113.50
+         */
+        ip_address?: string;
         /** @description Whether the browser reports Java support. Defaults to `false`. */
         java_enabled?: boolean;
         /** @description BCP-47 browser language, for example `ru-RU`. Defaults to `ru-RU`. */
@@ -4436,8 +4492,9 @@ export interface components {
        * @description Browser fingerprint for 3DS 2.x finalization. Every field is optional: Arc Pay fills defaults and normalizes
        *     the values server-side, so a missing or out-of-range value of the documented
        *     type never rejects the request; an unknown property or a value of another
-       *     JSON type does. The customer IP is server-detected and must not be supplied in
-       *     the JSON body.
+       *     JSON type does. The customer IP is server-detected. A server that
+       *     sends the card itself (see `POST /card-entry/server-payment`) reports the
+       *     payer's address in `ip_address`.
        *
        *     Normalization rules (applied once in payment-service for every card bank):
        *
@@ -4457,6 +4514,11 @@ export interface components {
         accept_header?: string;
         /** @description Screen color depth in bits. The EMV values are 1, 4, 8, 15, 16, 24, 32 and 48; any other integer is accepted and snapped to the nearest of them. Defaults to 24. */
         color_depth?: number;
+        /**
+         * @description Public IP address of the payer. Used only for a secret-key request of a merchant that may send card data from its own server; ignored from every other caller, and a private or unparsable value is ignored.
+         * @example 203.0.113.50
+         */
+        ip_address?: string;
         /** @description Whether the browser reports Java support. Defaults to `false`. */
         java_enabled?: boolean;
         /** @description BCP-47 browser language, for example `ru-RU`. Defaults to `ru-RU`. */
@@ -8657,8 +8719,9 @@ export interface components {
        * @description Browser fingerprint for card 3DS 2.x device identification, used by `bank_card`. Every field is optional: Arc Pay fills defaults and normalizes
        *     the values server-side, so a missing or out-of-range value of the documented
        *     type never rejects the request; an unknown property or a value of another
-       *     JSON type does. The customer IP is server-detected and must not be supplied in
-       *     the JSON body.
+       *     JSON type does. The customer IP is server-detected. A server that
+       *     sends the card itself (see `POST /card-entry/server-payment`) reports the
+       *     payer's address in `ip_address`.
        *
        *     Normalization rules (applied once in payment-service for every card bank):
        *
@@ -8678,6 +8741,11 @@ export interface components {
         accept_header?: string;
         /** @description Screen color depth in bits. The EMV values are 1, 4, 8, 15, 16, 24, 32 and 48; any other integer is accepted and snapped to the nearest of them. Defaults to 24. */
         color_depth?: number;
+        /**
+         * @description Public IP address of the payer. Used only for a secret-key request of a merchant that may send card data from its own server; ignored from every other caller, and a private or unparsable value is ignored.
+         * @example 203.0.113.50
+         */
+        ip_address?: string;
         /** @description Whether the browser reports Java support. Defaults to `false`. */
         java_enabled?: boolean;
         /** @description BCP-47 browser language, for example `ru-RU`. Defaults to `ru-RU`. */
@@ -13939,6 +14007,98 @@ export interface operations {
       };
     };
   };
+  cardEntryServerPayment: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Ticket returned by a `card-entry-ticket` endpoint of the public API. Valid until its `expires_at` (at most 10 minutes), bound to its kind, tenant environment, payment, session or customer reference, and, for browser tickets, the browser origin. */
+        "X-Card-Entry-Ticket": components["parameters"]["CardEntryTicketHeader"];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CardEntryPaymentRequest"];
+      };
+    };
+    responses: {
+      /** @description Card tokenized */
+      200: {
+        headers: {
+          /** @description Always `no-store`; the response carries a card token and must not be cached. */
+          "Cache-Control"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["tokenize-card-response"];
+        };
+      };
+      /** @description `invalid_card_number`, `invalid_expiry`, `invalid_cvv`, or `invalid_request` for malformed JSON, unknown fields and non-string card values */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /** @description `ticket_invalid` */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /** @description `origin_denied`: the request carried an `Origin` header. `ip_not_whitelisted`: the sender address is not in the IP whitelist the ticket carries. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /** @description `ticket_already_used`: this ticket already carried another card; request a new ticket. `invalid_request` with `error.type` `state_error`: the tokenization outcome needs owner metadata recovery; do not retry with the same card, request a new ticket and contact support if it repeats. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /** @description The request body exceeds the size limit of the card-entry host. The body is the plain-text line `Payload Too Large`, not a JSON error. Card data is never this large; do not retry unchanged. */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/plain": string;
+        };
+      };
+      /** @description `tokenization_failed` */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+      /** @description Unexpected error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
+    };
+  };
   cardEntryTransferPan: {
     parameters: {
       query?: never;
@@ -18332,7 +18492,7 @@ export interface operations {
           "application/json": components["schemas"]["CardEntryTicket"];
         };
       };
-      /** @description `unauthorized` when the API key is missing or invalid, `invalid_key_type` when a secret key (`sk_*`) is used instead of a publishable key */
+      /** @description `unauthorized` when the API key is missing or invalid, `invalid_key_type` when a secret key (`sk_*`) is sent with a browser `Origin` header */
       401: {
         headers: {
           [name: string]: unknown;
@@ -18341,7 +18501,7 @@ export interface operations {
           "application/json": components["schemas"]["error"];
         };
       };
-      /** @description `origin_required` (no single `Origin` header) or `origin_not_allowed` (the origin is not registered for this merchant) */
+      /** @description Publishable key: `origin_required` (no single `Origin` header) or `origin_not_allowed` (the origin is not registered for this merchant). Secret key: `server_card_entry_not_enabled`, `forbidden` (no `payments.write` permission) or `ip_not_whitelisted` */
       403: {
         headers: {
           [name: string]: unknown;
