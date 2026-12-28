@@ -58,9 +58,12 @@ type CustomerTransferPayer struct {
 
 type CreateCustomerTransferSessionRequest struct {
 	// Amount is in minor units.
-	Amount            int64                  `json:"amount"`
-	Currency          Currency               `json:"currency"`
-	ExternalReference string                 `json:"external_reference"`
+	Amount   int64    `json:"amount"`
+	Currency Currency `json:"currency"`
+	// ExternalID is your order reference. Send it or ExternalReference.
+	ExternalID string `json:"external_id,omitempty"`
+	// Deprecated: use ExternalID. The API accepts both.
+	ExternalReference string                 `json:"external_reference,omitempty"`
 	PurposeCode       string                 `json:"purpose_code,omitempty"`
 	CustomerReference string                 `json:"customer_reference,omitempty"`
 	Description       string                 `json:"description,omitempty"`
@@ -84,16 +87,18 @@ type CustomerTransferSessionCard struct {
 // CustomerTransferSession is a hosted payout session. Its status fields are open:
 // unknown values can appear later.
 type CustomerTransferSession struct {
-	SessionID                    string                       `json:"session_id"`
-	Amount                       int64                        `json:"amount"`
-	SourceDebit                  int64                        `json:"source_debit"`
-	Fee                          int64                        `json:"fee"`
-	Currency                     Currency                     `json:"currency"`
-	PurposeCode                  string                       `json:"purpose_code"`
-	Status                       string                       `json:"status"`
-	Environment                  string                       `json:"environment"`
-	ExpiresAt                    string                       `json:"expires_at"`
-	HostedURL                    string                       `json:"hosted_url,omitempty"`
+	SessionID   string   `json:"session_id"`
+	Amount      int64    `json:"amount"`
+	SourceDebit int64    `json:"source_debit"`
+	Fee         int64    `json:"fee"`
+	Currency    Currency `json:"currency"`
+	PurposeCode string   `json:"purpose_code"`
+	Status      string   `json:"status"`
+	Environment string   `json:"environment"`
+	ExpiresAt   string   `json:"expires_at"`
+	HostedURL   string   `json:"hosted_url,omitempty"`
+	ExternalID  string   `json:"external_id,omitempty"`
+	// Deprecated: use ExternalID.
 	ExternalReference            string                       `json:"external_reference,omitempty"`
 	CustomerReference            string                       `json:"customer_reference,omitempty"`
 	DisbursementID               string                       `json:"disbursement_id,omitempty"`
@@ -126,7 +131,9 @@ type CreateCustomerDisbursementRequest struct {
 	Currency    Currency `json:"currency"`
 	PurposeCode string   `json:"purpose_code,omitempty"`
 	// CardTokenID is a payout recipient token, never a PAN.
-	CardTokenID       string              `json:"card_token_id"`
+	CardTokenID string `json:"card_token_id"`
+	ExternalID  string `json:"external_id,omitempty"`
+	// Deprecated: use ExternalID. The API accepts both.
 	ExternalReference string              `json:"external_reference,omitempty"`
 	CustomerReference string              `json:"customer_reference,omitempty"`
 	Description       string              `json:"description,omitempty"`
@@ -150,8 +157,10 @@ type CreateCustomerSbpDisbursementRequest struct {
 	// RecipientPAM is the masked recipient name as the bank shows it. Optional: a transfer is paid without
 	// it. When sent it is checked against the mask the bank returns for the phone, and a mismatch refuses
 	// the transfer before any money moves. The transfer carries the bank's mask as RecipientPAM.
-	RecipientPAM      string              `json:"recipient_pam,omitempty"`
-	PurposeCode       string              `json:"purpose_code,omitempty"`
+	RecipientPAM string `json:"recipient_pam,omitempty"`
+	PurposeCode  string `json:"purpose_code,omitempty"`
+	ExternalID   string `json:"external_id,omitempty"`
+	// Deprecated: use ExternalID. The API accepts both.
 	ExternalReference string              `json:"external_reference,omitempty"`
 	CustomerReference string              `json:"customer_reference,omitempty"`
 	Description       string              `json:"description,omitempty"`
@@ -181,8 +190,10 @@ type CancelCustomerDisbursementRequest struct {
 }
 
 type CustomerDisbursement struct {
-	DisbursementID    string                 `json:"disbursement_id"`
-	Version           int64                  `json:"version,omitempty"`
+	DisbursementID string `json:"disbursement_id"`
+	Version        int64  `json:"version,omitempty"`
+	ExternalID     string `json:"external_id,omitempty"`
+	// Deprecated: use ExternalID.
 	ExternalReference string                 `json:"external_reference,omitempty"`
 	CustomerReference string                 `json:"customer_reference,omitempty"`
 	RecipientRef      string                 `json:"recipient_reference,omitempty"`
@@ -196,6 +207,15 @@ type CustomerDisbursement struct {
 	Rail              CustomerTransferRail   `json:"rail"`
 	ProviderOpID      string                 `json:"provider_operation_id,omitempty"`
 	FailedReason      string                 `json:"failed_reason,omitempty"`
+	// DeclineCode is the machine-readable reason of a failed or returned transfer,
+	// from the payment decline_code vocabulary; treat an unknown value as a generic
+	// refusal.
+	DeclineCode string `json:"decline_code,omitempty"`
+	// ReplacedByDisbursementID is set on a canceled transfer that a session replaced:
+	// the payout continues in that transfer.
+	ReplacedByDisbursementID string `json:"replaced_by_disbursement_id,omitempty"`
+	// BankBackref is the bank_backref sent when the transfer was created.
+	BankBackref string `json:"bank_backref,omitempty"`
 	// RetryPolicy is do_not_retry, retry_later, change_details, contact_support or
 	// reconcile_first.
 	RetryPolicy                  string `json:"retry_policy,omitempty"`

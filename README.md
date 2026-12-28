@@ -856,11 +856,22 @@ Branch on `code`, never on the message. Every one is an `ArcPayError` from the s
 | 409 | `payment_void_not_supported` | the payment is not an authorized card hold | for a pending payment use `cancelPayment` |
 | 409 | `partial_refund_not_supported`, `partial_capture_not_supported`, `payment_already_captured` | see above | |
 
-### Go: payout card entry host
+### Go: card entry host
 
-`SubmitCustomerDisbursementCard` sends a card only to the card host of the client's
-API base (`api.<domain>` gives `cards.<domain>`). With a custom API base, set
-`ClientOptions.CardEntryHosts`.
+`SubmitCustomerDisbursementCard` and `SubmitPaymentCard` send a card only to the
+card host of the client's API base (`api.<domain>` gives `cards.<domain>`). With a custom API base, or when
+your shop has a brand card host, set `ClientOptions.CardEntryHosts`. The list
+replaces the default, so name both hosts; the API may answer with either:
+
+```go
+client, err := arcpay.NewClient(arcpay.ClientOptions{
+	SecretKey:      secretKey,
+	CardEntryHosts: []string{"cards.arcpay.space", "cards.brand.example"},
+})
+```
+
+Write the names in your configuration. Never take them from the ticket: the list
+is what stops a tampered ticket from receiving a card number.
 
 ### Upgrading to 0.2.0: type changes and payment list filters
 
@@ -1121,7 +1132,7 @@ await client.createCustomerTransferSession(
   {
     amount: 1000,
     currency: "RUB",
-    external_reference: "order-123",
+    external_id: "order-123",
     description: "Payout for order 123",
     recipient_email: "recipient@example.test",
     recipient_profile: { first_name: "Ada", last_name: "Lovelace" },

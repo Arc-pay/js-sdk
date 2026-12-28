@@ -114,7 +114,7 @@ func (c *Client) cardEntryTarget(ticket, cardEntryURL, path string) (*url.URL, e
 		return nil, &Error{Type: ValidationError, Code: "invalid_card_entry_url", Message: "card_entry_url must be an absolute https URL", Param: "card_entry_url", Retryable: false}
 	}
 	if target.Path != path || target.RawQuery != "" || !slices.Contains(c.cardEntryHosts, strings.ToLower(target.Hostname())) {
-		return nil, &Error{Type: ValidationError, Code: "invalid_card_entry_url", Message: "card_entry_url is not the card-entry host of this API", Param: "card_entry_url", Retryable: false}
+		return nil, &Error{Type: ValidationError, Code: "invalid_card_entry_url", Message: "card_entry_url is not an allowed card-entry host; list a brand card host in ClientOptions.CardEntryHosts", Param: "card_entry_url", Retryable: false}
 	}
 	return target, nil
 }

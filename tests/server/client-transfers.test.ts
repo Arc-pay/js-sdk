@@ -42,7 +42,7 @@ describe("server ArcPayClient", () => {
       {
         amount: 100,
         currency: "RUB",
-        external_reference: "order",
+        external_id: "order",
         allowed_rails: ["card_oct"],
         payer: { payer_account: "bank-issued-account" },
         recipient_email: "recipient@example.test",

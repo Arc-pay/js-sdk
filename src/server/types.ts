@@ -858,6 +858,7 @@ export interface CreateLinkRequest {
    */
   amount: number;
   currency: Currency;
+  /** @deprecated The API refuses a non-blank value with `invalid_request`; Arc Pay writes the text. */
   description?: string;
   environment?: "live" | "sandbox";
   max_uses?: number;
@@ -867,6 +868,9 @@ export interface CreateLinkRequest {
   customer_email?: string;
   due_date?: string;
   redirect_url?: string;
+  /** Webhook endpoint of payments created from this link. */
+  callback_url?: string;
+  /** @deprecated Use `callback_url`; the API accepts both. */
   webhook_url?: string;
   external_order_id?: string;
   metadata?: Record<string, string>;
@@ -918,6 +922,8 @@ export interface Link {
     display_name?: string;
   }[];
   redirect_url?: string;
+  callback_url?: string;
+  /** @deprecated Use `callback_url`. */
   webhook_url?: string;
   items?: {
     name?: string;
