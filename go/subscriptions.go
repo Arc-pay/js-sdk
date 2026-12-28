@@ -17,7 +17,8 @@ const (
 	SubscriptionPastDue  SubscriptionStatus = "past_due"
 	SubscriptionPaused   SubscriptionStatus = "paused"
 	SubscriptionCanceled SubscriptionStatus = "canceled"
-	SubscriptionExpired  SubscriptionStatus = "expired"
+	// Deprecated: the API has no expired subscription status; an ended subscription is canceled.
+	SubscriptionExpired SubscriptionStatus = "expired"
 )
 
 // ReceiptItem is a receipt line of a payment link or subscription. Every field is

@@ -1,5 +1,6 @@
 import type { Currency, PaymentMethod, ReceiptItem } from "./types";
 
+/** `expired` is deprecated: the API never returns it; an ended subscription is `canceled`. */
 export type SubscriptionStatus =
   "trial" | "active" | "past_due" | "paused" | "canceled" | "expired";
 export type SubscriptionPaymentMethod = Extract<PaymentMethod, "bank_card" | "sbp">;

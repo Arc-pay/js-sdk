@@ -168,8 +168,13 @@ export type ReadSavedCards = Assert<Reads<Ok<"/cards", "get">, Sdk.SavedCardList
 export type SavedCardsQuery = Assert<NoExtraKeys<Sdk.SavedCardsQuery, Query<"/cards", "get">>>;
 
 // Customer transfers
+// The spec lists `external_reference` as required; the API renames `external_id` to it before
+// validation, so the SDK type leaves both optional.
 export type CreateTransferSession = Assert<
-  Sends<Transfers.CreateCustomerTransferSessionRequest, Body<"/customer-transfer-sessions", "post">>
+  Sends<
+    Transfers.CreateCustomerTransferSessionRequest & { external_reference: string },
+    Body<"/customer-transfer-sessions", "post">
+  >
 >;
 // Known drift: the spec added the international rails `mobile_wallet` and
 // `bank_transfer`; the SDK `CustomerTransferRail` is a closed union without them.

@@ -13,7 +13,10 @@ const disbursement: CustomerDisbursement = {
   currency: "RUB",
   rail: "card_oct",
   status: "completed",
-  external_reference: "order-1",
+  external_id: "order-1",
+  replaced_by_disbursement_id: "d2",
+  decline_code: "limit_exceeded",
+  bank_backref: "https://merchant.example/return",
   customer_reference: "cust-1",
   recipient_reference: "rcp-1",
   purpose_code: "refund",
@@ -34,10 +37,11 @@ const incomplete: CustomerDisbursement = {
 };
 
 // Known session states autocomplete, an unknown future value still type-checks.
-const session: Pick<
-  CustomerTransferSession,
-  "status" | "otp_status" | "reservation_status"
-> = { status: "otp_pending", otp_status: "locked", reservation_status: "some_future_state" };
+const session: Pick<CustomerTransferSession, "status" | "otp_status" | "reservation_status"> = {
+  status: "otp_pending",
+  otp_status: "locked",
+  reservation_status: "some_future_state",
+};
 const futureStatus: CustomerTransferSession["status"] = "some_future_state";
 
 const recurring: ChargeSavedCardRequest = {

@@ -41,9 +41,12 @@ type ClientOptions struct {
 	Timeout           time.Duration
 	MaxNetworkRetries *int
 	RetryDelay        RetryDelayFunc
-	// CardEntryHosts replaces the hosts SubmitCustomerDisbursementCard may send a
-	// card to. Empty means the card host that matches APIBase: api.<domain> gives
-	// cards.<domain> (dev-api gives dev-cards). Set it only for a custom APIBase.
+	// CardEntryHosts replaces the hosts SubmitCustomerDisbursementCard and
+	// SubmitPaymentCard may send a card to. Empty means the card host that matches APIBase: api.<domain> gives
+	// cards.<domain> (dev-api gives dev-cards). Set it for a custom APIBase, or when
+	// your shop has a brand card host: the list replaces the default, so name both the
+	// brand host and the platform one, which the API may still answer with. Never fill
+	// it from a ticket or other request data.
 	CardEntryHosts []string
 }
 

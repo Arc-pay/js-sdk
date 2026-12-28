@@ -749,17 +749,21 @@ type CreateLinkRequest struct {
 	// Amount is in minor units. Zero lets the buyer of a one_time or reusable link
 	// enter it; an invoice link takes it from Items. A recurring link and an invoice
 	// link without items need a positive amount.
-	Amount             int64               `json:"amount"`
-	Currency           Currency            `json:"currency"`
-	Description        string              `json:"description,omitempty"`
-	Environment        string              `json:"environment,omitempty"`
-	MaxUses            *int                `json:"max_uses,omitempty"`
-	ExpiresAt          string              `json:"expires_at,omitempty"`
-	CustomerName       string              `json:"customer_name,omitempty"`
-	CustomerID         string              `json:"customer_id,omitempty"`
-	CustomerEmail      string              `json:"customer_email,omitempty"`
-	DueDate            string              `json:"due_date,omitempty"`
-	RedirectURL        string              `json:"redirect_url,omitempty"`
+	Amount   int64    `json:"amount"`
+	Currency Currency `json:"currency"`
+	// Deprecated: the API refuses a non-blank value with invalid_request; Arc Pay writes the text.
+	Description   string `json:"description,omitempty"`
+	Environment   string `json:"environment,omitempty"`
+	MaxUses       *int   `json:"max_uses,omitempty"`
+	ExpiresAt     string `json:"expires_at,omitempty"`
+	CustomerName  string `json:"customer_name,omitempty"`
+	CustomerID    string `json:"customer_id,omitempty"`
+	CustomerEmail string `json:"customer_email,omitempty"`
+	DueDate       string `json:"due_date,omitempty"`
+	RedirectURL   string `json:"redirect_url,omitempty"`
+	// CallbackURL is the webhook endpoint of payments created from this link.
+	CallbackURL string `json:"callback_url,omitempty"`
+	// Deprecated: use CallbackURL. The API accepts both.
 	WebhookURL         string              `json:"webhook_url,omitempty"`
 	ExternalOrderID    string              `json:"external_order_id,omitempty"`
 	Metadata           map[string]string   `json:"metadata,omitempty"`
@@ -796,37 +800,39 @@ type LinkItem struct {
 }
 
 type Link struct {
-	ID                 string              `json:"id"`
-	TenantID           string              `json:"tenant_id,omitempty"`
-	OrganizationID     string              `json:"organization_id,omitempty"`
-	ShortCode          string              `json:"short_code"`
-	LinkType           string              `json:"link_type"`
-	Status             string              `json:"status"`
-	Environment        string              `json:"environment"`
-	Amount             int64               `json:"amount"`
-	Currency           Currency            `json:"currency"`
-	CreatedAt          string              `json:"created_at,omitempty"`
-	UpdatedAt          string              `json:"updated_at,omitempty"`
-	Description        string              `json:"description,omitempty"`
-	URL                string              `json:"url"`
-	MaxUses            *int                `json:"max_uses,omitempty"`
-	UsesCount          int                 `json:"uses_count,omitempty"`
-	ExpiresAt          string              `json:"expires_at,omitempty"`
-	CustomerName       string              `json:"customer_name,omitempty"`
-	CustomerID         string              `json:"customer_id,omitempty"`
-	CustomerEmail      string              `json:"customer_email,omitempty"`
-	DueDate            string              `json:"due_date,omitempty"`
-	ExternalOrderID    string              `json:"external_order_id,omitempty"`
-	PaymentMethods     []LinkPaymentMethod `json:"payment_methods"`
-	RedirectURL        string              `json:"redirect_url,omitempty"`
-	WebhookURL         string              `json:"webhook_url,omitempty"`
-	Items              []LinkItem          `json:"items,omitempty"`
-	TrialItems         []LinkItem          `json:"trial_items,omitempty"`
-	BillingConfig      *BillingConfig      `json:"billing_config,omitempty"`
-	Metadata           map[string]string   `json:"metadata,omitempty"`
-	CaptureMode        CaptureMode         `json:"capture_mode"`
-	AutocompletionDate string              `json:"autocompletion_date,omitempty"`
-	Locale             string              `json:"locale,omitempty"`
+	ID              string              `json:"id"`
+	TenantID        string              `json:"tenant_id,omitempty"`
+	OrganizationID  string              `json:"organization_id,omitempty"`
+	ShortCode       string              `json:"short_code"`
+	LinkType        string              `json:"link_type"`
+	Status          string              `json:"status"`
+	Environment     string              `json:"environment"`
+	Amount          int64               `json:"amount"`
+	Currency        Currency            `json:"currency"`
+	CreatedAt       string              `json:"created_at,omitempty"`
+	UpdatedAt       string              `json:"updated_at,omitempty"`
+	Description     string              `json:"description,omitempty"`
+	URL             string              `json:"url"`
+	MaxUses         *int                `json:"max_uses,omitempty"`
+	UsesCount       int                 `json:"uses_count,omitempty"`
+	ExpiresAt       string              `json:"expires_at,omitempty"`
+	CustomerName    string              `json:"customer_name,omitempty"`
+	CustomerID      string              `json:"customer_id,omitempty"`
+	CustomerEmail   string              `json:"customer_email,omitempty"`
+	DueDate         string              `json:"due_date,omitempty"`
+	ExternalOrderID string              `json:"external_order_id,omitempty"`
+	PaymentMethods  []LinkPaymentMethod `json:"payment_methods"`
+	RedirectURL     string              `json:"redirect_url,omitempty"`
+	CallbackURL     string              `json:"callback_url,omitempty"`
+	// Deprecated: use CallbackURL.
+	WebhookURL         string            `json:"webhook_url,omitempty"`
+	Items              []LinkItem        `json:"items,omitempty"`
+	TrialItems         []LinkItem        `json:"trial_items,omitempty"`
+	BillingConfig      *BillingConfig    `json:"billing_config,omitempty"`
+	Metadata           map[string]string `json:"metadata,omitempty"`
+	CaptureMode        CaptureMode       `json:"capture_mode"`
+	AutocompletionDate string            `json:"autocompletion_date,omitempty"`
+	Locale             string            `json:"locale,omitempty"`
 }
 
 type CreateCheckoutSessionRequest struct {
