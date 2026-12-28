@@ -416,7 +416,10 @@ type CardBrowserInfo struct {
 	TimezoneOffsetMinutes int    `json:"timezone_offset_minutes,omitempty"`
 	JavaEnabled           *bool  `json:"java_enabled,omitempty"`
 	UserAgent             string `json:"user_agent,omitempty"`
-	WindowSize            string `json:"window_size,omitempty"`
+	// IPAddress is the payer's public address. Only a server that sends the card
+	// itself (SubmitPaymentCard) reports it; it is ignored from everyone else.
+	IPAddress  string `json:"ip_address,omitempty"`
+	WindowSize string `json:"window_size,omitempty"`
 }
 
 // WalletInteraction is the merchant's choice for a wallet/APM execution. Every field is
