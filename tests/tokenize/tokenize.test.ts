@@ -33,7 +33,7 @@ describe("raw tokenize transport", () => {
     expires_in: 300,
     expires_at: "2026-05-08T00:05:00Z",
   };
-  const CARD_ENTRY = "https://cards.example.test/v1/card-entry/payment";
+  const CARD_ENTRY = "https://cards.arcpay.space/v1/card-entry/payment";
   const ticketResponse = (ticket: string) =>
     ok({ ticket, card_entry_url: CARD_ENTRY, expires_at: "2026-05-08T00:05:00Z" });
   const newClient = () =>
@@ -117,7 +117,13 @@ describe("raw tokenize transport", () => {
       ok({ ticket: "t", card_entry_url: "https://api.example.test/v1/payments/x/tokenize" }),
     );
     globalThis.fetch = fetchMock;
-    await expect(tokenize(newClient(), VALID)).rejects.toMatchObject({
+    // Also with the API host named as a card host: that check is separate from the allowlist.
+    const client = createClient({
+      apiBase: "https://api.example.test",
+      publishableKey: "pk_test_x",
+      cardEntryHosts: ["api.example.test"],
+    });
+    await expect(tokenize(client, VALID)).rejects.toMatchObject({
       code: "invalid_card_entry_url",
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);

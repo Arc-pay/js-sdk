@@ -1,3 +1,4 @@
+import { invalidCardEntryUrl, parseCardEntryUrl } from "./card-entry-url";
 import { ArcPayError } from "./errors";
 import { isIdempotencyKey } from "./idempotency";
 
@@ -6,6 +7,8 @@ export const API_VERSION = "2026-05-06";
 interface ClientConfig {
   apiBase: string;
   publishableKey?: string;
+  /** Card-entry host names to accept instead of the Arc Pay ones (own White Label host). */
+  cardEntryHosts?: readonly string[];
 }
 
 interface RequestOptions {
@@ -19,7 +22,7 @@ export interface Client {
   /**
    * POSTs raw card data to the CDE-only card-entry URL named by a signed
    * ticket response. It never carries the API key or an idempotency key and
-   * refuses any URL that is not a TLS host other than the API host.
+   * refuses any URL that is not https on an allowed card-entry host.
    */
   postCardEntry<T = unknown>(
     cardEntryUrl: string,
@@ -87,14 +90,6 @@ const parseRetryAfterSeconds = (value: string | null): number | undefined => {
   }
   return undefined;
 };
-
-export const invalidCardEntryUrl = (): ArcPayError =>
-  new ArcPayError({
-    type: "api_error",
-    code: "invalid_card_entry_url",
-    message: "Invalid card entry endpoint",
-    retryable: false,
-  });
 
 const fetchOrThrow = async (url: string, init: RequestInit): Promise<Response> => {
   try {
@@ -170,22 +165,8 @@ export const createClient = (config: ClientConfig): Client => {
     body: unknown,
     opts?: Pick<RequestOptions, "signal">,
   ): Promise<T> => {
-    let url: URL;
-    try {
-      url = new URL(cardEntryUrl);
-    } catch {
-      url = new URL("about:blank");
-    }
-    if (
-      url.protocol !== "https:" ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash ||
-      url.origin === new URL(config.apiBase).origin
-    ) {
-      throw invalidCardEntryUrl();
-    }
+    const url = parseCardEntryUrl(cardEntryUrl, config.cardEntryHosts);
+    if (url.origin === new URL(config.apiBase).origin) throw invalidCardEntryUrl();
     const res = await fetchOrThrow(url.toString(), {
       method: "POST",
       headers: {
@@ -194,6 +175,8 @@ export const createClient = (config: ClientConfig): Client => {
         "X-Card-Entry-Ticket": ticket,
       },
       body: JSON.stringify(body),
+      // A redirect would resend the card outside the allowlist.
+      redirect: "error",
       signal: opts?.signal,
     });
     if (!res.ok) throw await parseErrorResponse(res);
