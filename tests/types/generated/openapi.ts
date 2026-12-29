@@ -666,6 +666,11 @@ export interface paths {
      *     server-to-server call: it needs no browser `Origin` header, unlike the
      *     payment, HPP and transfer-session tickets.
      *
+     *     In live, the merchant needs permission from Arc Pay to send card data from
+     *     its own servers (it requires PCI DSS compliance); without it the answer is
+     *     `403 server_card_entry_not_enabled`. Sandbox is open. A transfer page,
+     *     where the recipient enters the card, needs no permission.
+     *
      *     Required API key permission: `customer_transfers.create`.
      */
     post: operations["issueCustomerDisbursementCardEntryTicket"];
@@ -2133,16 +2138,10 @@ export interface paths {
      *     `payer_country`) and decides the interaction. When it is card entry, pass the `card_token_id`
      *     that `elements.tokenize()` of the JS SDK Hosted Fields returned (a missing token is refused with
      *     `400 missing_card_token_id`); `browser_info` is optional and normalized server-side. When it is a
-     *     provider-page route, send no card data and no token: Arc Pay answers `status=pending`
-     *     with `redirect_url` (the same address is in `wallet_action.url`) exactly as described below for card
-     *     methods offered by a provider, and the buyer returns through `GET /v1/3ds-callback`. On such a
-     *     route `next_action` is absent (the provider page runs 3-D Secure), the payment is always one
-     *     stage (`two_stage` is refused with `payment_not_routable`, cause `two_stage_not_supported`) and
-     *     refunds answer `409 refund_not_supported`. A declined card or a failed 3-D Secure step keeps the
-     *     payment `pending` and the buyer can retry on the same provider page; without a successful attempt
-     *     the payment becomes `declined` after about 60 minutes, `decline_code` `do_not_honor`
-     *     (`merchant_canceled` when a cancel was requested), event `payment.declined`. Of the buyer fields
-     *     only `required_payer_fields` matter on such a route. Buyer fields
+     *     hosted page (of a provider or of the bank), send no card data and no token: Arc Pay answers
+     *     `status=pending` with `redirect_url`, and the buyer returns through `GET /v1/3ds-callback`. On
+     *     such a route `next_action` is absent (the page runs 3-D Secure); what else differs is described
+     *     below. Of the buyer fields only `required_payer_fields` matter on such a route. Buyer fields
      *     (`customer_name`, `customer_phone`, `billing_address`, and `customer_email` when the payment was created without
      *     it) are required for `bank_card`
      *     only when the resolved route needs them; discovery (`payer_input`, `capabilities.interactions`,
@@ -2164,20 +2163,49 @@ export interface paths {
      *
      *     Card payments always use `payment_method: "bank_card"`; provider card routes are routes of
      *     `bank_card`, not separate methods. Discovery (`capabilities.interactions`) tells how the
-     *     resolved route is completed. A route with a `redirect` interaction is paid on the provider's
-     *     page: no card data passes through the merchant and `card_token_id` is not sent. Send
+     *     matching routes are completed. A route with a `redirect` interaction is paid on a hosted page,
+     *     of a payment provider or of the bank: no card data passes through the merchant. Send
      *     `payment_method: "bank_card"` without `card_token_id`; Arc Pay answers `status=pending` with
-     *     `redirect_url` and `wallet_action.action: "redirect"`. A global provider route needs
-     *     `payer_country` (on create or execute); a local one serves its own country only. The provider
-     *     page stays valid for 25 minutes; a payment not paid by then ends as `timeout`, and a card
-     *     declined on the provider page may not be reported before that.
+     *     `redirect_url`: send the buyer's browser there. A provider's page also comes with
+     *     `wallet_action` (`action: "redirect"`, `url` the same address); a bank's page can come with
+     *     `redirect_url` only. A global provider route needs `payer_country` (on create or execute); a
+     *     local one serves its own country only.
+     *
+     *     When `capabilities.interactions` lists both `card_entry` and `redirect`, the execute request
+     *     chooses: send `card_token_id` to pay by card entry, omit it to pay on the hosted page. A
+     *     payment created with `save_card` needs the token.
+     *
+     *     What a `redirect` route can do depends on the route:
+     *
+     *     - `two_stage` is accepted only where the route can hold funds, otherwise it is refused with
+     *       `payment_not_routable`, cause `two_stage_not_supported` (`capabilities.two_stage`).
+     *     - Refunds depend on the route (`capabilities.refund`, `capabilities.partial_refund`); a
+     *       payment whose provider has no refunds answers `409 refund_not_supported`.
+     *     - The page does not stay open for a fixed time. Read `expires_at` of the payment; some
+     *       provider card pages last at most 25 minutes. A payment still without a result then moves to
+     *       `timeout`, which is not final.
+     *     - A declined card or a failed 3-D Secure step on the page can end the payment as `declined`,
+     *       or may not be reported while the page is open. Do not rely on the buyer retrying on the
+     *       same page. A decline without a stated reason that arrives an hour or more after execute has
+     *       `decline_code` `payment_expired`.
      *
      *     A route with a `card_entry` interaction is paid as follows: tokenize the card with Hosted Fields and pass
      *     `card_token_id`, never `wallet_interaction`. Send the buyer fields the resolved route
      *     declares (discovery `capabilities.required_payer_fields`): `customer_name`, `customer_phone` (unless the payment
      *     has one), `billing_address` and `customer_email` (from the payment, or from this request when the
-     *     payment was created without it) are required only when the route lists them. Arc Pay answers `status=pending` with `redirect_url` (the same
-     *     address is in `wallet_action.url`): send the buyer's browser there to complete the
+     *     payment was created without it) are required only when the route lists them.
+     *
+     *     What a `card_entry` execute answers depends on the route, so branch on the returned fields:
+     *
+     *     - A bank's card route asks for 3-D Secure in `next_action`, with `status=pending_3ds` (see the
+     *       3DS branch rules below).
+     *     - Some banks run 3-D Secure on their own page for a given card: `status=pending_3ds` with
+     *       `redirect_url` and no `next_action`.
+     *     - A payment provider's card route answers `status=pending` with `redirect_url` and
+     *       `wallet_action` (`action: "redirect"`, `url` the same address).
+     *     - With nothing left for the payer to do, the answer has neither: read `status`.
+     *
+     *     When the answer has `redirect_url`, send the buyer's browser there to complete the
      *     card action. When the buyer returns, Arc Pay itself receives the browser at
      *     `GET /v1/3ds-callback` on the API host (an Arc Pay-owned return address that Arc Pay
      *     supplies to the provider; merchants never call it), checks the payment state with the
@@ -4029,9 +4057,9 @@ export interface components {
        * @description Browser fingerprint for 3DS 2.x device identification of a charge made while the buyer is present (not for merchant-initiated charges). Every field is optional: Arc Pay fills defaults and normalizes
        *     the values server-side, so a missing or out-of-range value of the documented
        *     type never rejects the request; an unknown property or a value of another
-       *     JSON type does. The customer IP is server-detected. A server that
-       *     sends cards itself (see `POST /card-entry/server-payment`) reports the
-       *     payer's address in `ip_address`.
+       *     JSON type does. The address of a browser that calls
+       *     with a publishable key is detected. A merchant server reports the payer's
+       *     address in `ip_address` and the payer's browser in `user_agent`.
        *
        *     Normalization rules (applied once in payment-service for every card bank):
        *
@@ -4052,7 +4080,7 @@ export interface components {
         /** @description Screen color depth in bits. The EMV values are 1, 4, 8, 15, 16, 24, 32 and 48; any other integer is accepted and snapped to the nearest of them. Defaults to 24. */
         color_depth?: number;
         /**
-         * @description Public IP address of the payer. Used only for a secret-key request of a merchant that may send card data from its own server; ignored from every other caller, and a private or unparsable value is ignored.
+         * @description Public IP address of the payer, read from requests made with a secret key. Send it when you call from your server, for every payment method, so that antifraud sees the payer. Without it the payer's address is unknown. Ignored with a publishable key; a private or unparsable value is ignored too.
          * @example 203.0.113.50
          */
         ip_address?: string;
@@ -4492,9 +4520,9 @@ export interface components {
        * @description Browser fingerprint for 3DS 2.x finalization. Every field is optional: Arc Pay fills defaults and normalizes
        *     the values server-side, so a missing or out-of-range value of the documented
        *     type never rejects the request; an unknown property or a value of another
-       *     JSON type does. The customer IP is server-detected. A server that
-       *     sends the card itself (see `POST /card-entry/server-payment`) reports the
-       *     payer's address in `ip_address`.
+       *     JSON type does. The address of a browser that calls
+       *     with a publishable key is detected. A merchant server reports the payer's
+       *     address in `ip_address` and the payer's browser in `user_agent`.
        *
        *     Normalization rules (applied once in payment-service for every card bank):
        *
@@ -4515,7 +4543,7 @@ export interface components {
         /** @description Screen color depth in bits. The EMV values are 1, 4, 8, 15, 16, 24, 32 and 48; any other integer is accepted and snapped to the nearest of them. Defaults to 24. */
         color_depth?: number;
         /**
-         * @description Public IP address of the payer. Used only for a secret-key request of a merchant that may send card data from its own server; ignored from every other caller, and a private or unparsable value is ignored.
+         * @description Public IP address of the payer, read from requests made with a secret key. Send it when you call from your server, for every payment method, so that antifraud sees the payer. Without it the payer's address is unknown. Ignored with a publishable key; a private or unparsable value is ignored too.
          * @example 203.0.113.50
          */
         ip_address?: string;
@@ -4645,7 +4673,7 @@ export interface components {
        * @description Customer email address for this payment or subscription; not an authentication credential.
        */
       customer_email?: string;
-      /** @description Merchant's stable customer identifier for card-on-file storage and lookup. Required when the session can save a card. */
+      /** @description Merchant's stable customer identifier for card-on-file storage and lookup. Send the same value for every payment of one customer, so that customer analytics can link them. Required when the session can save a card. */
       customer_id?: string;
       /**
        * @description Optional payer name, first and last name of two or more characters each. A name that cannot be used is
@@ -4902,7 +4930,7 @@ export interface components {
        * @description Customer email address for this payment or subscription; not an authentication credential.
        */
       customer_email?: string;
-      /** @description Merchant's stable customer identifier. Required for recurring links so card tokens can be saved and billed later. */
+      /** @description Merchant's stable customer identifier. Send the same value for every payment of one customer, so that customer analytics can link them. Do not set it on a reusable link that different customers pay. Required for recurring links so card tokens can be saved and billed later. */
       customer_id?: string;
       /**
        * @description Customer display name supplied by the merchant. Where the hosted page pays on a provider page with buyer
@@ -5179,7 +5207,7 @@ export interface components {
        * @description Customer email address for this payment or subscription; not an authentication credential.
        */
       customer_email?: string;
-      /** @description Merchant's stable customer identifier for customer-scoped payment flows. Required when `save_card` is `true`. Card-on-file setup without a charge uses `POST /cards/setup`. */
+      /** @description Merchant's stable customer identifier for customer-scoped payment flows. Send the same value for every payment of one customer, so that customer analytics can link them. Required when `save_card` is `true`. Card-on-file setup without a charge uses `POST /cards/setup`. */
       customer_id?: string;
       /**
        * @description Buyer phone in international E.164 format: `+`, the country code and the number. Spaces,
@@ -7974,6 +8002,7 @@ export interface components {
          * @description Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
          */
         split_payment_id?: string;
+        /** @description Earlier name of `payment_flow_id` on this event. It is not the bank terminal. */
         terminal_id?: string;
         /** Format: int64 */
         total_refunded: number;
@@ -8716,12 +8745,12 @@ export interface components {
         state?: string;
       };
       /**
-       * @description Browser fingerprint for card 3DS 2.x device identification, used by `bank_card`. Every field is optional: Arc Pay fills defaults and normalizes
+       * @description Browser fingerprint for card 3DS 2.x device identification. Other methods use only `ip_address` and `user_agent`. Every field is optional: Arc Pay fills defaults and normalizes
        *     the values server-side, so a missing or out-of-range value of the documented
        *     type never rejects the request; an unknown property or a value of another
-       *     JSON type does. The customer IP is server-detected. A server that
-       *     sends the card itself (see `POST /card-entry/server-payment`) reports the
-       *     payer's address in `ip_address`.
+       *     JSON type does. The address of a browser that calls
+       *     with a publishable key is detected. A merchant server reports the payer's
+       *     address in `ip_address` and the payer's browser in `user_agent`.
        *
        *     Normalization rules (applied once in payment-service for every card bank):
        *
@@ -8742,7 +8771,7 @@ export interface components {
         /** @description Screen color depth in bits. The EMV values are 1, 4, 8, 15, 16, 24, 32 and 48; any other integer is accepted and snapped to the nearest of them. Defaults to 24. */
         color_depth?: number;
         /**
-         * @description Public IP address of the payer. Used only for a secret-key request of a merchant that may send card data from its own server; ignored from every other caller, and a private or unparsable value is ignored.
+         * @description Public IP address of the payer, read from requests made with a secret key. Send it when you call from your server, for every payment method, so that antifraud sees the payer. Without it the payer's address is unknown. Ignored with a publishable key; a private or unparsable value is ignored too.
          * @example 203.0.113.50
          */
         ip_address?: string;
@@ -8930,7 +8959,8 @@ export interface components {
        * @description Only on the response of `POST /payments/{id}/complete-3ds-method`: the completion indicator
        *     Arc Pay actually sent to the bank. It differs from your `completion_indicator` when Arc Pay
        *     downgraded `Y` to `N` because the issuer's Method notification did not arrive. Absent when
-       *     no indicator was sent by this call (for example a repeated call after the payment moved on).
+       *     no indicator was sent by this call (for example a repeated call after the payment moved on,
+       *     or a bank whose method step takes no indicator).
        * @enum {string}
        */
       applied_completion_indicator?: "Y" | "N" | "U";
@@ -12778,7 +12808,7 @@ export interface components {
          * @description Arc Pay subscription identifier for the billing schedule associated with this resource.
          */
         subscription_id?: string;
-        /** @description Terminal of the refunded payment. */
+        /** @description Earlier name of `payment_flow_id` on `payment.refunded`. It is not the bank terminal. */
         terminal_id?: string;
         /**
          * Format: int64
@@ -15135,7 +15165,15 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
+      /** @description `server_card_entry_not_enabled`, `forbidden` (no `customer_transfers.create` permission) or `ip_not_whitelisted` */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["error"];
+        };
+      };
       429: components["responses"]["TooManyRequests"];
       503: components["responses"]["ServiceUnavailable"];
       /** @description Unexpected error */
@@ -19182,7 +19220,7 @@ export interface operations {
          * @example {
          *       "amount": 150000,
          *       "currency": "RUB",
-         *       "card_token_id": "3f1c2f0e-8f46-4a9b-9a63-0d5a0b7c9e11",
+         *       "card_token_id": "00000000-0000-4000-8000-000000000001",
          *       "customer_id": "customer-17",
          *       "external_id": "order-1043"
          *     }

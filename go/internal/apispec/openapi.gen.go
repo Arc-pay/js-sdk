@@ -7280,9 +7280,9 @@ type ChargeSavedCardRequest struct {
 	// BrowserInfo Browser fingerprint for 3DS 2.x device identification of a charge made while the buyer is present (not for merchant-initiated charges). Every field is optional: Arc Pay fills defaults and normalizes
 	// the values server-side, so a missing or out-of-range value of the documented
 	// type never rejects the request; an unknown property or a value of another
-	// JSON type does. The customer IP is server-detected. A server that
-	// sends cards itself (see `POST /card-entry/server-payment`) reports the
-	// payer's address in `ip_address`.
+	// JSON type does. The address of a browser that calls
+	// with a publishable key is detected. A merchant server reports the payer's
+	// address in `ip_address` and the payer's browser in `user_agent`.
 	//
 	// Normalization rules (applied once in payment-service for every card bank):
 	//
@@ -7303,7 +7303,7 @@ type ChargeSavedCardRequest struct {
 		// ColorDepth Screen color depth in bits. The EMV values are 1, 4, 8, 15, 16, 24, 32 and 48; any other integer is accepted and snapped to the nearest of them. Defaults to 24.
 		ColorDepth *int `json:"color_depth,omitempty"`
 
-		// IpAddress Public IP address of the payer. Used only for a secret-key request of a merchant that may send card data from its own server; ignored from every other caller, and a private or unparsable value is ignored.
+		// IpAddress Public IP address of the payer, read from requests made with a secret key. Send it when you call from your server, for every payment method, so that antifraud sees the payer. Without it the payer's address is unknown. Ignored with a publishable key; a private or unparsable value is ignored too.
 		//
 		// Example: 203.0.113.50
 		IpAddress *string `json:"ip_address,omitempty"`
@@ -7934,9 +7934,9 @@ type Complete3dsMethodRequest struct {
 	// BrowserInfo Browser fingerprint for 3DS 2.x finalization. Every field is optional: Arc Pay fills defaults and normalizes
 	// the values server-side, so a missing or out-of-range value of the documented
 	// type never rejects the request; an unknown property or a value of another
-	// JSON type does. The customer IP is server-detected. A server that
-	// sends the card itself (see `POST /card-entry/server-payment`) reports the
-	// payer's address in `ip_address`.
+	// JSON type does. The address of a browser that calls
+	// with a publishable key is detected. A merchant server reports the payer's
+	// address in `ip_address` and the payer's browser in `user_agent`.
 	//
 	// Normalization rules (applied once in payment-service for every card bank):
 	//
@@ -7957,7 +7957,7 @@ type Complete3dsMethodRequest struct {
 		// ColorDepth Screen color depth in bits. The EMV values are 1, 4, 8, 15, 16, 24, 32 and 48; any other integer is accepted and snapped to the nearest of them. Defaults to 24.
 		ColorDepth *int `json:"color_depth,omitempty"`
 
-		// IpAddress Public IP address of the payer. Used only for a secret-key request of a merchant that may send card data from its own server; ignored from every other caller, and a private or unparsable value is ignored.
+		// IpAddress Public IP address of the payer, read from requests made with a secret key. Send it when you call from your server, for every payment method, so that antifraud sees the payer. Without it the payer's address is unknown. Ignored with a publishable key; a private or unparsable value is ignored too.
 		//
 		// Example: 203.0.113.50
 		IpAddress *string `json:"ip_address,omitempty"`
@@ -8091,7 +8091,7 @@ type CreateCheckoutSessionRequest struct {
 	// CustomerEmail Customer email address for this payment or subscription; not an authentication credential.
 	CustomerEmail *string `json:"customer_email,omitempty"`
 
-	// CustomerId Merchant's stable customer identifier for card-on-file storage and lookup. Required when the session can save a card.
+	// CustomerId Merchant's stable customer identifier for card-on-file storage and lookup. Send the same value for every payment of one customer, so that customer analytics can link them. Required when the session can save a card.
 	CustomerId *string `json:"customer_id,omitempty"`
 
 	// CustomerName Optional payer name, first and last name of two or more characters each. A name that cannot be used is
@@ -8370,7 +8370,7 @@ type CreateLinkRequest struct {
 	// CustomerEmail Customer email address for this payment or subscription; not an authentication credential.
 	CustomerEmail *string `json:"customer_email,omitempty"`
 
-	// CustomerId Merchant's stable customer identifier. Required for recurring links so card tokens can be saved and billed later.
+	// CustomerId Merchant's stable customer identifier. Send the same value for every payment of one customer, so that customer analytics can link them. Do not set it on a reusable link that different customers pay. Required for recurring links so card tokens can be saved and billed later.
 	CustomerId *string `json:"customer_id,omitempty"`
 
 	// CustomerName Customer display name supplied by the merchant. Where the hosted page pays on a provider page with buyer
@@ -8716,7 +8716,7 @@ type CreatePaymentRequest struct {
 	// CustomerEmail Customer email address for this payment or subscription; not an authentication credential.
 	CustomerEmail *string `json:"customer_email,omitempty"`
 
-	// CustomerId Merchant's stable customer identifier for customer-scoped payment flows. Required when `save_card` is `true`. Card-on-file setup without a charge uses `POST /cards/setup`.
+	// CustomerId Merchant's stable customer identifier for customer-scoped payment flows. Send the same value for every payment of one customer, so that customer analytics can link them. Required when `save_card` is `true`. Card-on-file setup without a charge uses `POST /cards/setup`.
 	CustomerId *string `json:"customer_id,omitempty"`
 
 	// CustomerPhone Buyer phone in international E.164 format: `+`, the country code and the number. Spaces,
@@ -11126,8 +11126,10 @@ type EventPaymentRefunded struct {
 
 		// SplitPaymentId Split payment (one order paid by several payers) this payment is a share of; absent for other payments.
 		SplitPaymentId *string `json:"split_payment_id,omitempty"`
-		TerminalId     *string `json:"terminal_id,omitempty"`
-		TotalRefunded  int64   `json:"total_refunded"`
+
+		// TerminalId Earlier name of `payment_flow_id` on this event. It is not the bank terminal.
+		TerminalId    *string `json:"terminal_id,omitempty"`
+		TotalRefunded int64   `json:"total_refunded"`
 	} `json:"data"`
 
 	// Environment Environment of the event. Keep sandbox and live processing and credentials separate.
@@ -12668,12 +12670,12 @@ type ExecutePaymentRequest struct {
 		State *string `json:"state,omitempty"`
 	} `json:"billing_address,omitempty"`
 
-	// BrowserInfo Browser fingerprint for card 3DS 2.x device identification, used by `bank_card`. Every field is optional: Arc Pay fills defaults and normalizes
+	// BrowserInfo Browser fingerprint for card 3DS 2.x device identification. Other methods use only `ip_address` and `user_agent`. Every field is optional: Arc Pay fills defaults and normalizes
 	// the values server-side, so a missing or out-of-range value of the documented
 	// type never rejects the request; an unknown property or a value of another
-	// JSON type does. The customer IP is server-detected. A server that
-	// sends the card itself (see `POST /card-entry/server-payment`) reports the
-	// payer's address in `ip_address`.
+	// JSON type does. The address of a browser that calls
+	// with a publishable key is detected. A merchant server reports the payer's
+	// address in `ip_address` and the payer's browser in `user_agent`.
 	//
 	// Normalization rules (applied once in payment-service for every card bank):
 	//
@@ -12694,7 +12696,7 @@ type ExecutePaymentRequest struct {
 		// ColorDepth Screen color depth in bits. The EMV values are 1, 4, 8, 15, 16, 24, 32 and 48; any other integer is accepted and snapped to the nearest of them. Defaults to 24.
 		ColorDepth *int `json:"color_depth,omitempty"`
 
-		// IpAddress Public IP address of the payer. Used only for a secret-key request of a merchant that may send card data from its own server; ignored from every other caller, and a private or unparsable value is ignored.
+		// IpAddress Public IP address of the payer, read from requests made with a secret key. Send it when you call from your server, for every payment method, so that antifraud sees the payer. Without it the payer's address is unknown. Ignored with a publishable key; a private or unparsable value is ignored too.
 		//
 		// Example: 203.0.113.50
 		IpAddress *string `json:"ip_address,omitempty"`
@@ -12936,7 +12938,8 @@ type ExecutePaymentResponse struct {
 	// AppliedCompletionIndicator Only on the response of `POST /payments/{id}/complete-3ds-method`: the completion indicator
 	// Arc Pay actually sent to the bank. It differs from your `completion_indicator` when Arc Pay
 	// downgraded `Y` to `N` because the issuer's Method notification did not arrive. Absent when
-	// no indicator was sent by this call (for example a repeated call after the payment moved on).
+	// no indicator was sent by this call (for example a repeated call after the payment moved on,
+	// or a bank whose method step takes no indicator).
 	AppliedCompletionIndicator *ExecutePaymentResponseAppliedCompletionIndicator `json:"applied_completion_indicator,omitempty"`
 
 	// AuthorizedAmount Amount placed on hold in minor units of the payment currency. Populated for two-stage payments.
@@ -13056,7 +13059,8 @@ type ExecutePaymentResponse struct {
 // ExecutePaymentResponseAppliedCompletionIndicator Only on the response of `POST /payments/{id}/complete-3ds-method`: the completion indicator
 // Arc Pay actually sent to the bank. It differs from your `completion_indicator` when Arc Pay
 // downgraded `Y` to `N` because the issuer's Method notification did not arrive. Absent when
-// no indicator was sent by this call (for example a repeated call after the payment moved on).
+// no indicator was sent by this call (for example a repeated call after the payment moved on,
+// or a bank whose method step takes no indicator).
 type ExecutePaymentResponseAppliedCompletionIndicator string
 
 // ExecutePaymentResponseFailureReason Optional machine-readable sub-reason of a failed 3-D Secure step, in addition to
@@ -16503,7 +16507,7 @@ type WebhookEvent struct {
 		// SubscriptionId Arc Pay subscription identifier for the billing schedule associated with this resource.
 		SubscriptionId *string `json:"subscription_id,omitempty"`
 
-		// TerminalId Terminal of the refunded payment.
+		// TerminalId Earlier name of `payment_flow_id` on `payment.refunded`. It is not the bank terminal.
 		TerminalId *string `json:"terminal_id,omitempty"`
 
 		// TopUpAmount Amount of the top-up payment in minor units.

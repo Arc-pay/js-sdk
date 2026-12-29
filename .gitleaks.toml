@@ -26,3 +26,11 @@ paths = [
   '''(?:^|/)(?:tests|src)/.*\.test\.ts$''',
 ]
 regexes = ['''^pk_test_[a-z0-9]{1,16}$''']
+
+[[allowlists]]
+description = "Example card_token_id (an opaque identifier, not a credential) of the saved-card charge in the vendored OpenAPI spec, one historical sync commit; the spec now uses a placeholder"
+targetRules = ["generic-api-key"]
+condition = "AND"
+commits = ["8e2231be3dabad93753ac298c285b76108b2c87d"]
+regexTarget = "secret"
+regexes = ['''^3f1c2f0e-8f46-4a9b-9a63-0d5a0b7c9e11$''']
