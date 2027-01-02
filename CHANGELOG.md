@@ -1,8 +1,9 @@
 # Changelog
 
-## 0.4.1
+## 0.4.2
 
-0.4.0 was tagged for Go only and never published to npm; 0.4.1 carries its changes.
+0.4.0 and 0.4.1 were tagged for Go only and never published to npm; 0.4.2 carries their
+changes and updates the development dependencies js-yaml and minimatch.
 
 - **Security, breaking for branded card hosts:** the browser
   `createCustomerTransferSessionClient().tokenizeCard` sends a card only to
