@@ -428,7 +428,7 @@ contains `card_token_id`. Later merchant-initiated charges use
 ## Subscriptions and stored cards
 
 Subscription methods call `/v1/subscriptions`. Releases 0.3.2 and earlier call
-`/v1/subscriptions-v2`, which the API no longer serves: upgrade to 0.4.1 to keep
+`/v1/subscriptions-v2`, which the API no longer serves: upgrade to 0.4.2 to keep
 subscription calls working.
 
 ```ts
@@ -962,7 +962,7 @@ Go, `WalletExecutePaymentRequest.WalletInteraction` keeps its type: a zero value
 sent (`omitzero`), and empty `Provider`, `Surface` and `Action` are omitted instead of
 being sent as `""`.
 
-### Upgrading to 0.4.1: payment_mode removed
+### Upgrading to 0.4.2: payment_mode removed
 
 **BREAKING (types).** `payment_mode` is gone from the public API, so the SDK drops it:
 the `PaymentFlowMode` type (Go: `PaymentFlowMode`, `H2H`, `Redirect`) and every
