@@ -59,7 +59,7 @@ export type {
   WaitForPaymentTerminalRequest,
   WalletNextAction,
 } from "./three-ds";
-export const SDK_VERSION = "0.4.0";
+export const SDK_VERSION = "0.4.1";
 
 export type { FieldType } from "./elements/postmessage";
 export type { ElementOptions, ElementEvent } from "./elements/element";
