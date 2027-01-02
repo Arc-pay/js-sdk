@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.4.0 (not yet published)
+## 0.4.1
+
+0.4.0 was tagged for Go only and never published to npm; 0.4.1 carries its changes.
 
 - **Security, breaking for branded card hosts:** the browser
   `createCustomerTransferSessionClient().tokenizeCard` sends a card only to
