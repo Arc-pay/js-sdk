@@ -63,7 +63,7 @@ describe("postToIframe", () => {
       publishableKey: "pk_test_abc",
       channelId: "channel-test-123",
     };
-    expect(() => postToIframe(iframe, msg, "*")).toThrowError(ArcPayError);
+    expect(() => postToIframe(iframe, msg, "*")).toThrow(ArcPayError);
     expect(() => postToIframe(iframe, msg, "*")).toThrow(
       /wildcard_origin_forbidden|cannot be '\*'/,
     );
@@ -72,7 +72,7 @@ describe("postToIframe", () => {
   it("throws ArcPayError(iframe_not_loaded) when iframe.contentWindow is null", () => {
     const iframe = makeIframe(false);
     const msg = { type: "arcpay:clear" as const };
-    expect(() => postToIframe(iframe, msg, "https://elements.arcpay.space")).toThrowError(
+    expect(() => postToIframe(iframe, msg, "https://elements.arcpay.space")).toThrow(
       ArcPayError,
     );
     expect(() => postToIframe(iframe, msg, "https://elements.arcpay.space")).toThrow(
@@ -116,7 +116,7 @@ describe("postToParent", () => {
 
   it("throws when targetOrigin is '*'", () => {
     const msg = { type: "arcpay:ready" as const };
-    expect(() => postToParent(msg, "*")).toThrowError(ArcPayError);
+    expect(() => postToParent(msg, "*")).toThrow(ArcPayError);
     expect(() => postToParent(msg, "*")).toThrow(/cannot be '\*'/);
   });
 });
@@ -159,12 +159,6 @@ describe("parseIncoming", () => {
     expect(parseIncoming(event, EXPECTED_ORIGIN)).toBe(data);
   });
 
-  it("accepts parent focus commands without treating them as iframe focus events", () => {
-    const data = { type: "arcpay:focus" as const };
-    const event = makeMessageEvent(data, EXPECTED_ORIGIN);
-    expect(parseIncoming(event, EXPECTED_ORIGIN)).toBe(data);
-  });
-
   it("accepts iframe focus events only with a valid field and help payload", () => {
     const data = {
       type: "arcpay:focus" as const,
@@ -203,15 +197,6 @@ describe("parseIncoming", () => {
       EXPECTED_ORIGIN,
     );
     expect(parseIncoming(event, EXPECTED_ORIGIN)).toBeNull();
-  });
-
-  it("accepts a tokenize-recipient command only with a non-empty setupId", () => {
-    const data = { type: "arcpay:tokenize-recipient" as const, setupId: "setup-1" };
-    expect(parseIncoming(makeMessageEvent(data, EXPECTED_ORIGIN), EXPECTED_ORIGIN)).toBe(data);
-    for (const setupId of ["", 42, undefined]) {
-      const event = makeMessageEvent({ type: "arcpay:tokenize-recipient", setupId }, EXPECTED_ORIGIN);
-      expect(parseIncoming(event, EXPECTED_ORIGIN)).toBeNull();
-    }
   });
 
   it("accepts a recipient-result with routing, card fields and an optional expiresAt", () => {

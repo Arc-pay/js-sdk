@@ -9,12 +9,20 @@ interface CardEntryTicketResponse {
   payment_id?: string;
 }
 
-const isTicketResponse = (v: unknown): v is CardEntryTicketResponse =>
+export const isTicketResponse = (v: unknown): v is CardEntryTicketResponse =>
   typeof v === "object" &&
   v !== null &&
   typeof (v as CardEntryTicketResponse).ticket === "string" &&
   (v as CardEntryTicketResponse).ticket.length > 0 &&
   typeof (v as CardEntryTicketResponse).card_entry_url === "string";
+
+export const invalidTicket = (): ArcPayError =>
+  new ArcPayError({
+    type: "api_error",
+    code: "invalid_card_entry_ticket",
+    message: "Invalid card entry ticket response",
+    retryable: false,
+  });
 
 /**
  * Two-step card entry: ask the API for a short-lived signed ticket (no card
@@ -29,14 +37,9 @@ export const submitCardToCardEntry = async <T>(
   card: unknown,
 ): Promise<T> => {
   for (let attempt = 0; ; attempt++) {
-    const ticket = await client.post<unknown>(ticketPath, ticketBody);
+    const ticket = await client.post(ticketPath, ticketBody);
     if (!isTicketResponse(ticket)) {
-      throw new ArcPayError({
-        type: "api_error",
-        code: "invalid_card_entry_ticket",
-        message: "Invalid card entry ticket response",
-        retryable: false,
-      });
+      throw invalidTicket();
     }
     try {
       return await client.postCardEntry<T>(ticket.card_entry_url, ticket.ticket, card);

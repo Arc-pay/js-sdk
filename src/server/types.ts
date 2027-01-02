@@ -18,8 +18,8 @@ export type KnownPaymentMethod =
   | "alfapay"
   | "dolyami"
   | "mirpay"
-  | "applepay"
-  | "googlepay";
+  | "apple_pay"
+  | "google_pay";
 
 /**
  * Payment method code: 2-64 lowercase letters, digits and `_`, starting with a
@@ -32,12 +32,23 @@ export type KnownPaymentMethod =
 export type PaymentMethod = KnownPaymentMethod | (string & {});
 
 export type CaptureMode = "one_stage" | "two_stage";
-/**
- * @deprecated Payment modes no longer exist. Responses always carry `h2h`; payment link and
- * checkout session requests accept either value and ignore it.
- */
-export type PaymentFlowMode = "h2h" | "redirect";
-export type Locale = "ru" | "en";
+export type Locale =
+  | "ru"
+  | "en"
+  | "kk"
+  | "uz"
+  | "az"
+  | "ky"
+  | "tg"
+  | "hy"
+  | "ka"
+  | "tr"
+  | "es"
+  | "pt"
+  | "de"
+  | "fr"
+  | "zh"
+  | "ar";
 
 export type PaymentStatus =
   | "created"
@@ -97,13 +108,84 @@ export type TerminalPaymentStatus =
   | "declined"
   | "failed";
 
+/** Payee details of a pending bank transfer. Show them to the payer; do not log them. */
+export interface PaymentBankTransferInstructions {
+  account_number: string;
+  account_name?: string;
+  bank_name?: string;
+  /** Amount to transfer in minor units of `currency`, with `amount_exponent`. */
+  amount?: number;
+  amount_exponent?: number;
+  /** The provider's own text of the amount. */
+  amount_display?: string;
+  currency?: string;
+  /** RFC 3339 deadline of the transfer; absent when the provider gave none. */
+  expires_at?: string;
+}
+
+/** A payment QR code: one of `qr_url`, `image_base64` (with `content_type`) or `raw_data` is present. */
+export interface PaymentQRInstructions {
+  qr_url?: string;
+  image_base64?: string;
+  content_type?: string;
+  raw_data?: string;
+  /** Text the payer may paste into a banking app instead of scanning. */
+  copy_code?: string;
+  expires_at?: string;
+}
+
+/** Where the payer sends the crypto asset of a `crypto` payment. Send exactly the quoted `payer_asset.payer_amount` on that network. */
+export interface PaymentCryptoTransferInstructions {
+  /** Deposit address on the network of the payer asset. */
+  address: string;
+  /** Memo or destination tag when the network needs one; send it with the transfer. */
+  tag?: string;
+  /** Payment URI (for example a wallet deep link) when the provider gave one. */
+  payment_uri?: string;
+  /** RFC 3339 deadline of the transfer; absent when the provider gave none. */
+  expires_at?: string;
+}
+
+/**
+ * The token and network the payer pays with in a `crypto` payment. Descriptive only: it is not
+ * money in Arc Pay and is never added to an amount. `payer_amount` and `rate` are the provider's
+ * quote as decimal strings for display: do not parse them into minor units.
+ */
+export interface PaymentPayerAsset {
+  /** Token code, for example `USDT`. */
+  code: string;
+  /** Network of the token, for example `tron`; absent when none was chosen. */
+  network?: string;
+  /** Amount the payer pays as the provider quoted it; absent until quoted. */
+  payer_amount?: string;
+  /** Tokens per 1 unit of the order currency; display only; absent when none was quoted. */
+  rate?: string;
+}
+
+/** `payer_asset` of a create-payment request: accepted only for `payment_method` `crypto`. */
+export interface PayerAssetRequest {
+  /** Token code, for example `USDT`. */
+  code: string;
+  /** Network of the token, for example `tron`. Omit when the terminal has one network for the token. */
+  network?: string;
+}
+
 export interface PaymentPendingAction {
-  /** `redirect`, `phone_push` or a wallet action name; unknown values can appear later. */
+  /**
+   * `redirect`, `phone_push`, `bank_transfer`, `qr`, `crypto_transfer`, or the wallet action name
+   * of the method (`deeplink`, `sdk`); unknown values can appear later (wait for the webhook).
+   */
   type: string;
   /** Secret payer link of a `redirect` action: give it to the payer only, never log it. */
   redirect_url?: string;
   provider?: string;
   hint?: string;
+  /** Present for a `bank_transfer` action. */
+  bank_transfer?: PaymentBankTransferInstructions;
+  /** Present for a `qr` action. */
+  qr?: PaymentQRInstructions;
+  /** Present for a `crypto_transfer` action; read it together with the payment's `payer_asset`. */
+  crypto_transfer?: PaymentCryptoTransferInstructions;
 }
 
 export interface PaymentWarning {
@@ -151,8 +233,6 @@ export interface Payment {
    * payments and never a 3-D Secure page. A visit to it is not proof of payment.
    */
   bank_page_url?: string;
-  /** @deprecated Always `h2h` once the payment has been executed, absent before that. */
-  payment_mode?: PaymentFlowMode;
   capture_mode?: CaptureMode;
   preparation_error?: PaymentPreparationError;
   /**
@@ -160,6 +240,8 @@ export interface Payment {
    * payer link when the execute response was lost. Absent once the payment is final or canceled.
    */
   pending_action?: PaymentPendingAction;
+  /** The token and network of a `crypto` payment; absent when the payer pays in the order currency. */
+  payer_asset?: PaymentPayerAsset;
   /**
    * While the payment waits for the result of its execution (`pending`, `pending_3ds`): the time
    * after which Arc Pay moves it to `timeout` if no final result has arrived. It stays on a payment
@@ -256,6 +338,12 @@ export interface CreatePaymentRequest {
    * known: country-restricted payment methods are routed only for an allowed country.
    */
   payer_country?: string;
+  /**
+   * The crypto token and network the payer pays with. Accepted only for `payment_method` `crypto`
+   * (any other method is refused with `invalid_request`). Descriptive: `currency` stays the fiat
+   * order currency.
+   */
+  payer_asset?: PayerAssetRequest;
   merchant_inn?: string;
   metadata?: Record<string, string>;
   fiscal_items?: FiscalItem[];
@@ -281,11 +369,7 @@ export interface CaptureRequest {
 }
 
 export type PaymentCancellationReason =
-  | "requested_by_customer"
-  | "abandoned"
-  | "switch_payment_method"
-  | "duplicate"
-  | "other";
+  "requested_by_customer" | "abandoned" | "switch_payment_method" | "duplicate" | "other";
 
 export interface CancelPaymentRequest {
   reason?: PaymentCancellationReason;
@@ -326,10 +410,17 @@ export interface Refund {
 export type WalletInteractionAction = "redirect" | "deeplink" | "qr" | "sdk" | "phone_push";
 export type WalletInteractionSurface = "merchant_web" | "merchant_app" | "native_app";
 
+/**
+ * Optional for `executePayment()`: whether a route needs one is the server's decision. An absent
+ * field takes the server default (`provider` = `payment_method`, `surface: "merchant_web"`,
+ * `action: "redirect"`); a sent `provider` must match `payment_method`. A provider wallet method
+ * whose route needs a merchant choice is refused with `invalid_request` when the object or a field
+ * it needs is missing.
+ */
 export interface WalletInteraction {
-  provider: PaymentMethod;
-  surface: WalletInteractionSurface;
-  action: WalletInteractionAction;
+  provider?: PaymentMethod;
+  surface?: WalletInteractionSurface;
+  action?: WalletInteractionAction;
   back_url?: string;
   app_deep_link?: string;
   phone?: string;
@@ -346,10 +437,11 @@ export interface WalletInteraction {
 
 /**
  * `action` of a returned wallet action: the interaction names plus `bank_transfer` (pay by
- * transfer: render `params`). Open union: unknown values can appear later, render `params`/`url`
+ * transfer: render `params`) and `crypto_transfer` (send the payer asset to `params.address`). Open union: unknown values can appear later, render `params`/`url`
  * if present and otherwise wait for the webhook.
  */
-export type WalletActionType = WalletInteractionAction | "bank_transfer" | (string & {});
+export type WalletActionType =
+  WalletInteractionAction | "bank_transfer" | "crypto_transfer" | (string & {});
 
 export interface WalletAction {
   provider: PaymentMethod;
@@ -398,43 +490,66 @@ export interface CardBillingAddress {
 }
 
 /**
- * Card execution: `bank_card`, or a card payment method of a payment provider (for example
- * `card_direct_az`). Tokenize the card with a card-entry ticket and pass `card_token_id`; never
- * `wallet_interaction`. A provider card method usually answers `pending` with `redirect_url`.
+ * Card execution with `bank_card`. Provider card routes are routes of `bank_card`, not separate
+ * methods. Tokenize the card with a card-entry ticket and pass `card_token_id`; never
+ * `wallet_interaction`. A provider card route can answer `pending` with `redirect_url`.
  */
 export interface CardExecutePaymentRequest {
-  /** `bank_card` or a provider card method returned by `listAvailablePaymentMethods()`. */
-  payment_method: PaymentMethod;
+  payment_method: "bank_card";
   card_token_id: string;
-  /** @deprecated Omit it. The only accepted value is `h2h`. */
-  payment_mode?: "h2h";
   browser_info?: CardBrowserInfo;
   /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
   payer_country?: string;
   /**
-   * Cardholder full name, for a provider card method that requires it (a missing value is refused
+   * Cardholder full name, for a provider card route that requires it (a missing value is refused
    * with `payment_missing_buyer_field`). Not accepted for other methods.
    */
   customer_name?: string;
-  /** Buyer phone in international format; overrides the payment's `customer_phone`. Provider card methods only. */
+  /** Buyer phone in international format; overrides the payment's `customer_phone`. Provider card routes only. */
   customer_phone?: string;
-  /** Cardholder billing address, for a provider card method that requires it. */
+  /** Cardholder billing address, for a provider card route that requires it. */
   billing?: CardBillingAddress;
   wallet_interaction?: never;
+  wallet_token_id?: never;
 }
 
 /** Wallet or APM execution (`sbp`, `sberpay`, provider methods such as `airtel_gh`). */
 export interface WalletExecutePaymentRequest {
   payment_method: Exclude<PaymentMethod, "bank_card">;
-  /** @deprecated Omit it. The only accepted value is `h2h`. */
-  payment_mode?: "h2h";
-  wallet_interaction: WalletInteraction;
+  /** Optional: omit it when the method's route needs no merchant choice (see {@link WalletInteraction}). */
+  wallet_interaction?: WalletInteraction;
   /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
   payer_country?: string;
   card_token_id?: never;
+  wallet_token_id?: never;
 }
 
-export type ExecutePaymentRequest = CardExecutePaymentRequest | WalletExecutePaymentRequest;
+/** Apple Pay and Google Pay: one method each. A wallet token is optional for them. */
+export type WalletTokenPaymentMethod = "apple_pay" | "google_pay";
+
+/**
+ * Apple Pay / Google Pay execution. The payer authorizes in the wallet in the browser, the
+ * encrypted token goes to card-entry with `submitWalletToken()`, and only the opaque
+ * `wallet_token_id` it returns is sent here (the `wallet_token` route). Without a token the
+ * payment asks for the provider's payment page (`redirect` interaction: `redirect_url`), and is
+ * refused with `wallet_token_required` when the merchant has no such route. Never `card_token_id`
+ * or `wallet_interaction`. The token is single-use and short-lived (`wallet_token_invalid`, `wallet_token_expired`);
+ * a merchant without wallet keys gets `wallet_not_configured`.
+ */
+export interface WalletTokenExecutePaymentRequest {
+  payment_method: WalletTokenPaymentMethod;
+  /** `wallet_token_id` of `submitWalletToken()`; omit it for the provider payment page. */
+  wallet_token_id?: string;
+  /** Payer country (upper-case ISO alpha-2); replaces the payment's own value. */
+  payer_country?: string;
+  /** Cardholder name from the payment sheet: the bank requires it for a wallet payment. */
+  customer_name?: string;
+  card_token_id?: never;
+  wallet_interaction?: never;
+}
+
+export type ExecutePaymentRequest =
+  CardExecutePaymentRequest | WalletExecutePaymentRequest | WalletTokenExecutePaymentRequest;
 
 /**
  * `bank_card` execution when the route may be a provider-hosted page. `card_token_id` is optional:
@@ -448,8 +563,6 @@ export type ExecutePaymentRequest = CardExecutePaymentRequest | WalletExecutePay
  */
 export interface BankCardRouteExecutePaymentRequest {
   payment_method: "bank_card";
-  /** @deprecated Omit it. The only accepted value is `h2h`. */
-  payment_mode?: "h2h";
   /** Only for a `card_entry` route (from a card-entry ticket); omit for a provider page. */
   card_token_id?: string;
   browser_info?: CardBrowserInfo;
@@ -459,6 +572,7 @@ export interface BankCardRouteExecutePaymentRequest {
   customer_phone?: string;
   billing?: CardBillingAddress;
   wallet_interaction?: never;
+  wallet_token_id?: never;
 }
 
 export interface ExecutePaymentResponse {
@@ -467,8 +581,6 @@ export interface ExecutePaymentResponse {
   payment_method?: PaymentMethod;
   status: "authorized" | "captured" | "pending" | "pending_3ds" | "failed" | "declined" | "timeout";
   authorized_amount?: number;
-  /** @deprecated Always `h2h`. */
-  payment_mode?: PaymentFlowMode;
   liability_shifted?: boolean;
   card_token_id?: string;
   /**
@@ -513,6 +625,12 @@ export interface ChargeSavedCardRequest {
   currency: Currency;
   card_token_id: string;
   customer_id: string;
+  /**
+   * `one_stage` (default) debits at once. `two_stage` only holds the amount:
+   * the payment is `authorized` until `capture` or `void`; an uncaptured hold is
+   * voided by Arc Pay 72 hours after authorization.
+   */
+  capture_mode?: CaptureMode;
   external_id?: string;
   description?: string;
   metadata?: Record<string, string>;
@@ -569,7 +687,7 @@ export interface AmountLimit {
 }
 
 /**
- * Route support of a capability behind a method/mode pair: `all` routes, `some` routes or `none`.
+ * Route support of a capability behind a method: `all` routes, `some` routes or `none`.
  * Open union: treat an unknown value as absent.
  */
 export type CapabilitySupport = "all" | "some" | "none" | (string & {});
@@ -581,6 +699,8 @@ export type MethodInteraction =
   | "payer_input"
   | "instructions"
   | "qr_code"
+  | "app_redirect"
+  | "wallet_token"
   | (string & {});
 
 /** Buyer field a route can require. Open union: treat an unknown value as absent. */
@@ -601,7 +721,7 @@ export type MethodThreeDS = "embedded" | "redirect" | (string & {});
 export type ReturnUrlPolicy = "required" | "optional" | "unsupported" | (string & {});
 
 /**
- * What the routes behind a method/mode pair can do. Every field is optional and omitted when
+ * What the routes behind a method can do. Every field is optional and omitted when
  * unknown (absent is not `none`). A discovery hint: the request is still validated when it is
  * created, refunded or captured. Aggregates cover the routes matching the discovery filters.
  */
@@ -638,8 +758,6 @@ export interface MethodCapabilities {
 
 export interface AvailablePaymentMethod {
   method: PaymentMethod;
-  /** @deprecated Always `h2h`; each method appears once. */
-  payment_mode: PaymentFlowMode;
   display_name: string;
   is_active: boolean;
   unavailable_reason?: string;
@@ -652,11 +770,11 @@ export interface AvailablePaymentMethod {
    */
   supported_currencies?: Currency[];
   /** Payer-country coverage per supported currency. */
-  currency_coverage?: Array<{
+  currency_coverage?: {
     currency: Currency;
     supported_countries: string[];
     any_country: boolean;
-  }>;
+  }[];
   /**
    * Payer countries (ISO 3166-1 alpha-2, upper case, sorted) served by the country-restricted
    * routes of this method. Read it together with `any_country`.
@@ -740,6 +858,7 @@ export interface CreateLinkRequest {
    */
   amount: number;
   currency: Currency;
+  /** @deprecated The API refuses a non-blank value with `invalid_request`; Arc Pay writes the text. */
   description?: string;
   environment?: "live" | "sandbox";
   max_uses?: number;
@@ -749,6 +868,9 @@ export interface CreateLinkRequest {
   customer_email?: string;
   due_date?: string;
   redirect_url?: string;
+  /** Webhook endpoint of payments created from this link. */
+  callback_url?: string;
+  /** @deprecated Use `callback_url`; the API accepts both. */
   webhook_url?: string;
   external_order_id?: string;
   metadata?: Record<string, string>;
@@ -757,8 +879,6 @@ export interface CreateLinkRequest {
   locale?: Locale;
   payment_methods: {
     method: PaymentMethod;
-    /** @deprecated Ignored by the API; omit it. */
-    payment_mode?: PaymentFlowMode;
   }[];
   /**
    * Receipt lines. An invoice link takes its amount from them, so each of its items needs a
@@ -799,11 +919,11 @@ export interface Link {
   external_order_id?: string;
   payment_methods: {
     method: PaymentMethod;
-    /** @deprecated Always `h2h`. */
-    payment_mode: PaymentFlowMode;
     display_name?: string;
   }[];
   redirect_url?: string;
+  callback_url?: string;
+  /** @deprecated Use `callback_url`. */
   webhook_url?: string;
   items?: {
     name?: string;
@@ -835,8 +955,6 @@ export interface CreateCheckoutSessionRequest {
   /** Omit to offer every available method. An empty list is rejected. */
   payment_methods?: {
     method: PaymentMethod;
-    /** @deprecated Ignored by the API; omit it. */
-    payment_mode?: PaymentFlowMode;
   }[];
   capture_mode: CaptureMode;
   success_url?: string;
@@ -861,13 +979,19 @@ export interface CheckoutSession {
 
 /** Lifecycle of a hosted checkout session. Open union: treat an unknown value as in progress. */
 export type CheckoutSessionStatus =
-  | "pending"
-  | "processing"
-  | "requires_3ds"
-  | "completed"
-  | "failed"
-  | "canceled"
-  | (string & {});
+  "pending" | "processing" | "requires_3ds" | "completed" | "failed" | "canceled" | (string & {});
+
+/** One payment of a hosted checkout session. */
+export interface CheckoutSessionPayment {
+  id: string;
+  /** Attempt number within the session, from 1. */
+  attempt?: number;
+  status: PaymentStatus;
+  /** Minor units of `currency`. */
+  amount: number;
+  currency: Currency;
+  created_at: string;
+}
 
 /**
  * Result of `GET /checkout/sessions/{id}`: what you sent when creating the session plus its
@@ -885,9 +1009,14 @@ export interface CheckoutSessionDetails {
   success_url?: string;
   fail_url?: string;
   cancel_url?: string;
-  locale?: "ru" | "en";
+  locale?: Locale;
   /** Latest payment of the session; absent until the buyer starts a payment attempt. */
   payment_id?: string;
+  /**
+   * Every payment of the session, oldest first. Empty before the first attempt; absent when the
+   * list could not be read at that moment.
+   */
+  payments?: CheckoutSessionPayment[];
   /** Status of `payment_id` as last seen by Arc Pay; `getPayment` is authoritative. */
   payment_status?: PaymentStatus;
   metadata?: Record<string, string>;
@@ -935,8 +1064,6 @@ export interface ListAvailablePaymentMethodsQuery {
 
 export interface PaymentMethodsSummaryMethod {
   method: PaymentMethod;
-  /** @deprecated Always `h2h`. */
-  payment_mode: PaymentFlowMode;
   display_name: string;
   is_active: boolean;
   /** How the payer completes the method; absent when unknown. Fields and limits are in `listAvailablePaymentMethods()`. */
@@ -979,227 +1106,4 @@ export interface PaymentMethodsSummary {
   };
 }
 
-export type SubscriptionStatus =
-  "trial" | "active" | "past_due" | "paused" | "canceled" | "expired";
-export type SubscriptionPaymentMethod = Extract<PaymentMethod, "bank_card" | "sbp">;
-export type BillingIntervalType = "day" | "week" | "month" | "year";
-
-/** Receipt line of a subscription created without `link_id`. The bank decides what it needs. */
-export type SubscriptionReceiptItem = ReceiptItem;
-
-export interface CreateSubscriptionRequest {
-  /** Recurring payment link template. Omit for a direct subscription. */
-  link_id?: string;
-  customer_id: string;
-  customer_email?: string;
-  /** Required when `link_id` is omitted, as are `currency` and `billing_interval_*`. */
-  amount?: number;
-  currency?: Currency;
-  billing_interval_type?: BillingIntervalType;
-  billing_interval_count?: number;
-  billing_trial_days?: number;
-  billing_trial_price?: number;
-  payment_method: SubscriptionPaymentMethod;
-  /**
-   * Captured payment (created with `save_card: true`) that pays the first period. Direct subscriptions
-   * only. Without it the first period is not charged.
-   */
-  initial_payment_id?: string;
-  /** Reusable saved-card token, required for `bank_card` unless `initial_payment_id` is given. */
-  card_token_id?: string;
-  sbp_subscription_id?: string;
-  sbp_member_id?: string;
-  sbp_bank_code?: string;
-  sbp_bank_terminal_id?: string;
-  external_id?: string;
-  metadata?: Record<string, string>;
-  /** Days between consecutive charge attempts of a failed cycle, for example `[2, 3]`. */
-  retry_schedule?: number[];
-  /** Receipt lines of the full-amount charges. Only without `link_id`. */
-  items?: SubscriptionReceiptItem[];
-  /** Receipt lines of the paid trial. Only without `link_id`. */
-  trial_items?: SubscriptionReceiptItem[];
-}
-
-export interface Subscription {
-  id: string;
-  link_id?: string;
-  tenant_id: string;
-  organization_id: string;
-  status: SubscriptionStatus;
-  environment: "live" | "sandbox";
-  customer_id: string;
-  /** Empty string when the subscription has no buyer email. */
-  customer_email: string;
-  amount: number;
-  currency: Currency;
-  interval_type: BillingIntervalType;
-  interval_count: number;
-  billing_day: number;
-  created_at: string;
-  current_period_start?: string;
-  current_period_end?: string;
-  /** Omitted while a cancellation is scheduled. */
-  next_billing_date?: string;
-  trial_days?: number;
-  trial_price?: number;
-  trial_end_date?: string;
-  retry_count?: number;
-  max_retries?: number;
-  next_retry_at?: string;
-  paused_at?: string;
-  pause_until?: string;
-  canceled_at?: string;
-  cancel_reason?: string;
-  canceled_by?: string;
-  external_id?: string;
-  metadata?: Record<string, string>;
-  payment_method: SubscriptionPaymentMethod;
-  card_token_id?: string;
-  retry_schedule?: number[];
-  cancel_at_period_end?: boolean;
-  /** Grows with every change; apply a webhook or a read only when it is greater than yours. */
-  version?: number;
-  billing_hold?: BillingHold;
-  pending_update?: PendingSubscriptionUpdate;
-}
-
-/** Stops automatic charges of a subscription while you collect a payment for it. */
-export interface BillingHold {
-  id: string;
-  created_at: string;
-  /** Ignored while a payment is bound. */
-  expires_at: string;
-  payment_id?: string;
-}
-
-/** Change of price and/or payment method that waits for the next period. Only changed fields are present. */
-export interface PendingSubscriptionUpdate {
-  amount?: number;
-  payment_method?: SubscriptionPaymentMethod;
-  card_mask?: string;
-  effective_at: string;
-  created_at: string;
-}
-
-export interface CreateBillingHoldRequest {
-  /** Seconds an unbound hold stops charges, 60 to 10800. Default 1800. */
-  expires_in?: number;
-}
-
-export interface BindBillingHoldPaymentRequest {
-  hold_id: string;
-  payment_id: string;
-}
-
-export interface PaySubscriptionRequest {
-  payment_id: string;
-}
-
-export interface UpdateSubscriptionTermsRequest {
-  apply: "now" | "next_period";
-  amount?: number;
-  payment_method?: SubscriptionPaymentMethod;
-  /** A saved card of the customer. Send either this or `mandate_payment_id`. */
-  card_token_id?: string;
-  /** Captured `sbp` payment made with `save_card: true`; its mandate becomes the instrument. */
-  mandate_payment_id?: string;
-  /** Captured top-up payment for a price increase with `apply: "now"`. Send with `top_up_amount` and `expected_current_period_end`. */
-  payment_id?: string;
-  top_up_amount?: number;
-  expected_current_period_end?: string;
-}
-
-export type SubscriptionUpdateChange = "accepted" | "applied" | "canceled";
-
-/** `data` of the `subscription.updated` webhook event. */
-export interface SubscriptionUpdatedEventData {
-  subscription_id: string;
-  organization_id?: string;
-  change: SubscriptionUpdateChange;
-  apply: "now" | "next_period";
-  amount?: number;
-  currency?: Currency;
-  payment_method?: SubscriptionPaymentMethod;
-  card_mask?: string;
-  effective_at?: string;
-  payment_id?: string;
-  top_up_amount?: number;
-  external_id?: string;
-  metadata?: Record<string, string>;
-  occurred_at?: string;
-  version?: number;
-}
-
-export interface SubscriptionList {
-  subscriptions: Subscription[];
-  total_count: number;
-  next_cursor?: string;
-}
-
-export interface ListSubscriptionsQuery {
-  link_id?: string;
-  status?: SubscriptionStatus;
-  /** Exact merchant reference. It is not unique. */
-  external_id?: string;
-  limit?: number;
-  cursor?: string;
-}
-
-export interface CancelSubscriptionRequest {
-  cancel_reason?: string;
-  /** `true` cancels at the end of the paid period; the default cancels at once. */
-  cancel_at_period_end?: boolean;
-}
-
-export interface PauseSubscriptionRequest {
-  /** Automatic resume time, RFC 3339. */
-  pause_until?: string;
-}
-
-export interface BillingCycle {
-  id: string;
-  subscription_id: string;
-  status: "pending" | "paid" | "failed" | "waived";
-  amount: number;
-  currency: Currency;
-  period_start: string;
-  period_end: string;
-  created_at: string;
-  payment_id?: string;
-  attempts: number;
-  last_decline_code?: string;
-}
-
-export interface BillingCycleList {
-  cycles: BillingCycle[];
-  total_count: number;
-  next_cursor?: string;
-}
-
-export interface ListBillingCyclesQuery {
-  limit?: number;
-  cursor?: string;
-}
-
-export interface SavedCard {
-  card_token_id: string;
-  card_mask: string;
-  card_scheme: string;
-  expiry_month?: number;
-  expiry_year?: number;
-  bank_code: string;
-  /** An inactive card stays listed, but a charge with it is refused. */
-  is_active: boolean;
-  created_at: string;
-  last_used_at?: string;
-}
-
-export interface SavedCardList {
-  cards: SavedCard[];
-}
-
-export interface SavedCardsQuery {
-  /** Customer identifier the card was saved for. */
-  customer_id: string;
-}
+export * from "./subscription-types";

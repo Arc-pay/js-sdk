@@ -15,6 +15,14 @@ export type { ArcPayErrorType } from "./core/errors";
 export type { Environment } from "./core/env";
 export { isIdempotencyKey, newIdempotencyKey } from "./core/idempotency";
 export type { TokenizeResult } from "./tokenize/tokenize";
+export { submitWalletToken } from "./tokenize/wallet-token";
+export type {
+  SubmitWalletTokenOptions,
+  WalletCardEntryTicket,
+  WalletTokenProvider,
+  WalletTokenRequest,
+  WalletTokenResponse,
+} from "./tokenize/wallet-token";
 export type { CardScheme } from "./tokenize/scheme";
 export {
   buildThreeDSAutoSubmitHtml,
@@ -51,7 +59,7 @@ export type {
   WaitForPaymentTerminalRequest,
   WalletNextAction,
 } from "./three-ds";
-export const SDK_VERSION = "0.3.2";
+export const SDK_VERSION = "0.4.0";
 
 export type { FieldType } from "./elements/postmessage";
 export type { ElementOptions, ElementEvent } from "./elements/element";
@@ -84,6 +92,7 @@ export { createCustomerTransferSessionClient } from "./customer-transfers";
 export type {
   CustomerTransferCardInput,
   CustomerTransferCardToken,
+  CustomerTransferSessionClientOptions,
   PayoutPartyProfile,
 } from "./customer-transfers";
 export type {

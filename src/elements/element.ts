@@ -1,4 +1,4 @@
-import { validationError } from "../core/errors";
+import { validationError, describeInput } from "../core/errors";
 import {
   type FieldType,
   type ParentToIframe,
@@ -52,8 +52,20 @@ export type ElementEvent =
     }
   | { type: "focus"; field: FieldType; help: HostedFieldHelp | null }
   | { type: "blur"; field: FieldType; issue: HostedFieldIssue | null }
-  | { type: "error"; field: FieldType; code: string; reason: string; retryable: boolean }
-  | { type: "loaderror"; field: FieldType; code: string; reason: string; retryable: boolean };
+  | {
+      type: "error";
+      field: FieldType;
+      code: string;
+      reason: string;
+      retryable: boolean;
+    }
+  | {
+      type: "loaderror";
+      field: FieldType;
+      code: string;
+      reason: string;
+      retryable: boolean;
+    };
 
 type Listener = (event: ElementEvent) => void;
 type ElementEventName = ElementEvent["type"];
@@ -69,11 +81,14 @@ const MOUNT_TIMEOUT_MS = 10000;
 const MIN_MOUNT_TIMEOUT_MS = 3000;
 const MAX_MOUNT_TIMEOUT_MS = 120000;
 const HELLO_RETRY_INTERVAL_MS = 250;
-const FIELD_MIN_HEIGHT: Record<FieldType, string> = {
-  card: "44px",
-  cardNumber: "44px",
-  cardExpiry: "44px",
-  cardCvv: "44px",
+const FIELD_MIN_HEIGHT = "44px";
+
+// Older browsers have no reportError.
+const reportListenerError = (
+  error: unknown,
+  scope: { reportError?: (error: unknown) => void } = globalThis,
+): void => {
+  (scope.reportError ?? console.error)(error);
 };
 
 // A throwing listener must not break SDK state.
@@ -82,14 +97,17 @@ export function emitSafely<E>(listeners: Iterable<(event: E) => void>, event: E)
     try {
       listener(event);
     } catch (error) {
-      (globalThis.reportError ?? console.error)(error);
+      reportListenerError(error);
     }
   }
 }
 
 function assertMinHeight(value: string | undefined): void {
   if (value === undefined || MIN_HEIGHT.test(value.trim())) return;
-  throw validationError("invalid_hosted_fields_option", "minHeight must be a number with px, rem, em, vh, svh or dvh");
+  throw validationError(
+    "invalid_hosted_fields_option",
+    "minHeight must be a number with px, rem, em, vh, svh or dvh",
+  );
 }
 
 function assertMountTimeout(value: number | undefined): void {
@@ -99,7 +117,10 @@ function assertMountTimeout(value: number | undefined): void {
   ) {
     return;
   }
-  throw validationError("invalid_hosted_fields_option", `mountTimeoutMs must be an integer between ${MIN_MOUNT_TIMEOUT_MS} and ${MAX_MOUNT_TIMEOUT_MS}`);
+  throw validationError(
+    "invalid_hosted_fields_option",
+    `mountTimeoutMs must be an integer between ${MIN_MOUNT_TIMEOUT_MS} and ${MAX_MOUNT_TIMEOUT_MS}`,
+  );
 }
 
 function runtimeOptionsOf(options: object): HostedFieldsRuntimeOptions {
@@ -115,6 +136,35 @@ export interface ElementContext {
   publishableKey: string;
   channelId: string;
 }
+
+/** The element event of an iframe message about this field; other messages give none. */
+const fieldEventOf = (data: IframeToParent, field: FieldType): ElementEvent | undefined => {
+  if (!("field" in data) || data.field !== field) return undefined;
+  switch (data.type) {
+    case "arcpay:focus":
+      return { type: "focus", field, help: data.help };
+    case "arcpay:submit":
+      return { type: "submit", field };
+    case "arcpay:escape":
+      return { type: "escape", field };
+    case "arcpay:blur":
+      return { type: "blur", field, issue: data.issue };
+    case "arcpay:change":
+      return {
+        type: "change",
+        field,
+        isValid: data.isValid,
+        isEmpty: data.isEmpty,
+        isComplete: data.isComplete,
+        brand: data.brand,
+        lastFour: data.lastFour,
+        issue: data.issue,
+        help: data.help,
+      };
+    default:
+      return undefined;
+  }
+};
 
 export class Element {
   private iframe: HTMLIFrameElement | null = null;
@@ -158,7 +208,10 @@ export class Element {
     }
     const container = typeof target === "string" ? document.querySelector(target) : target;
     if (!(container instanceof HTMLElement)) {
-      throw validationError("mount_target_not_found", `mount target not found: ${String(target)}`);
+      throw validationError(
+        "mount_target_not_found",
+        `mount target not found: ${describeInput(target)}`,
+      );
     }
 
     const iframe = document.createElement("iframe");
@@ -166,7 +219,7 @@ export class Element {
     iframeURL.searchParams.set("parent_origin", window.location.origin);
     iframeURL.searchParams.set("publishable_key", this.context.publishableKey);
     iframe.src = iframeURL.toString();
-    iframe.style.cssText = `border:0;width:100%;height:100%;min-height:${this.options.minHeight?.trim() ?? FIELD_MIN_HEIGHT[this.field]};display:block;`;
+    iframe.style.cssText = `border:0;width:100%;height:100%;min-height:${this.options.minHeight?.trim() ?? FIELD_MIN_HEIGHT};display:block;`;
     iframe.setAttribute("allow", "payment");
     iframe.setAttribute("data-arcpay-element", this.field);
     iframe.setAttribute("title", accessibleLabel(this.field, this.options));
@@ -189,7 +242,7 @@ export class Element {
 
     this.messageHandler = (event: MessageEvent) => {
       // C4: use parseIncoming for origin + arcpay: prefix guard.
-      const data = parseIncoming<IframeToParent>(event, expectedOrigin);
+      const data = parseIncoming(event, expectedOrigin);
       if (!data) return;
       if (!this.acceptsIframeMessage(event, data)) return;
       this.handleMessage(data);
@@ -246,26 +299,9 @@ export class Element {
         reason: data.reason,
         retryable: data.retryable ?? false,
       });
-    } else if (data.type === "arcpay:focus" && data.field === this.field) {
-      this.emit({ type: "focus", field: this.field, help: data.help });
-    } else if (data.type === "arcpay:submit" && data.field === this.field) {
-      this.emit({ type: "submit", field: this.field });
-    } else if (data.type === "arcpay:escape" && data.field === this.field) {
-      this.emit({ type: "escape", field: this.field });
-    } else if (data.type === "arcpay:blur" && data.field === this.field) {
-      this.emit({ type: "blur", field: this.field, issue: data.issue });
-    } else if (data.type === "arcpay:change" && data.field === this.field) {
-      this.emit({
-        type: "change",
-        field: this.field,
-        isValid: data.isValid,
-        isEmpty: data.isEmpty,
-        isComplete: data.isComplete,
-        brand: data.brand,
-        lastFour: data.lastFour,
-        issue: data.issue,
-        help: data.help,
-      });
+    } else {
+      const event = fieldEventOf(data, this.field);
+      if (event) this.emit(event);
     }
     // arcpay:tokenize-result / arcpay:tokenize-error handled by Elements factory (Task 9).
   }
@@ -273,10 +309,11 @@ export class Element {
   update(options: Partial<ElementOptions>): void {
     assertMinHeight(options.minHeight);
     assertMountTimeout(options.mountTimeoutMs);
-    const style = "appearance" in options ? buildStyleFromAppearance(options.appearance) : undefined;
+    const style =
+      "appearance" in options ? buildStyleFromAppearance(options.appearance) : undefined;
     const runtimeUpdate = runtimeOptionsOf(options);
     if (style || "placeholder" in options || Object.keys(runtimeUpdate).length) {
-      this.assertMounted();
+      this.mountedIframe();
     }
     this.options = { ...this.options, ...options };
     if (this.iframe && options.minHeight !== undefined) {
@@ -361,14 +398,14 @@ export class Element {
 
   /** Internal: used by Elements factory to send tokenize commands. */
   send(message: ParentToIframe, transfer?: Transferable[]): void {
-    this.assertMounted();
-    postToIframe(this.iframe!, message, new URL(this.context.iframeBase).origin, transfer);
+    postToIframe(this.mountedIframe(), message, new URL(this.context.iframeBase).origin, transfer);
   }
 
-  private assertMounted(): void {
+  private mountedIframe(): HTMLIFrameElement {
     if (!this.iframe) {
       throw validationError("not_mounted", `Element ${this.field} is not mounted`);
     }
+    return this.iframe;
   }
 
   private emit(event: ElementEvent): void {

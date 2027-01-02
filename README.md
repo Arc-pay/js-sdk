@@ -55,14 +55,9 @@ and API connections to `https://api.arcpay.space`. If your Content Security
 Policy also governs telemetry, allow connections to your configured Sentry ingest
 host or disable browser telemetry at your application layer.
 
-Card data never goes to the API host. When card data is posted straight from the
-page (for example the customer-transfer session client), the page must also
-allow the card-entry origin in `connect-src`. The host comes from the
-`card_entry_url` in the ticket response: `https://cards.arcpay.space` in
-production, `https://dev-cards.arcpay.space:30444` on dev and
-`https://debug-cards.arcpay.space:30444` on debug. Hosted Fields keep card data
-inside the `https://sdk.arcpay.space` iframe, so the merchant page needs only
-the `frame-src` and API `connect-src` entries above.
+Hosted Fields keep card data inside the `https://sdk.arcpay.space` iframe, so the
+merchant page needs only the `frame-src` and API `connect-src` entries above. You do
+not call the card host yourself and do not set an `Origin` header: the browser does.
 
 Hosted Fields performs a browser settings check against Arc Pay API before
 mounting fields. That check is internal to the SDK; merchants should configure
@@ -70,12 +65,8 @@ CSP for the public origins above, not call the settings endpoint directly.
 Client-side validation can reject a card before any request with the local
 codes `invalid_card_number`, `invalid_cvv`, `invalid_expiry` and `card_expired`
 (expiry month already past); these are raised by the SDK, not returned by the API.
-Tokenization is two requests from `https://sdk.arcpay.space`: a ticket request to the
-public API (`POST /payments/{id}/card-entry-ticket`, no card data, with the
-publishable key in `X-Api-Key` and the `X-Arc-Pay-API-Version` header), then the
-card itself straight to the card-entry endpoint named in the ticket response
-(`X-Card-Entry-Ticket` and `Content-Type` headers only). Card data never reaches
-the public API host or the merchant page.
+The iframe sends the card to Arc Pay itself. Your page receives only the result of
+`elements.tokenize()`; card data never reaches the merchant page or the public API host.
 
 Hosted Fields formats buyer input inside the secure iframe: card numbers are
 grouped with spaces and expiry dates are displayed as `MM/YY`. The tokenization
@@ -205,7 +196,7 @@ and can be changed later with `element.update({...})`. Invalid values throw an
 
 | Option | Default | Effect |
 | --- | --- | --- |
-| `locale` | `"auto"` | `"ru"`, `"en"` (region tags such as `ru-RU` are accepted) or the browser language for default texts, errors and help. |
+| `locale` | `"auto"` | `"ru"`, `"en"`, `"kk"`, `"uz"`, `"az"`, `"ky"`, `"tg"`, `"hy"`, `"ka"`, `"tr"`, `"es"`, `"pt"`, `"de"`, `"fr"`, `"zh"`, `"ar"` (right to left; card inputs stay left to right). Region tags such as `pt-BR` are accepted. `"auto"` follows the browser language for default texts, errors and help. |
 | `texts.placeholders` / `texts.labels` | localized | Per input: `cardNumber`, `cardExpiry`, `cardCvv`. |
 | `texts.errors` | localized | `issue.message` and the screen-reader error by issue code (`HOSTED_FIELD_ISSUE_CODES`). |
 | `layout` | `10px / 74px / 64px` | Composite `card` only: `gap`, `expiryWidth`, `cvvWidth` (`0` or px, rem, em, %). |
@@ -308,9 +299,13 @@ open for hours. Create another payment for the same order only when
 `getCheckoutSession(sessionId)` reads a hosted checkout session of the API key's tenant
 and environment (`GET /checkout/sessions/{id}`, permission `links.read`): the amount, return
 URLs, `external_id` and `metadata` you sent, the session `status`, the latest `payment_id` and
-`payment_status`, and `created_at` / `expires_at`. A session lives 6 hours; an unknown,
-expired or foreign id is `404`. The session status is not a payment status: confirm money with
-`payment_status`, `getPayment` and webhooks.
+`payment_status`, every payment in `payments`, and `created_at` / `expires_at`. A session lives
+6 hours; an unknown, expired or foreign id is `404`.
+
+A session and a payment are not one-to-one: a session has up to 5 payments, one per attempt, and
+webhooks carry `checkout_session_id` and `checkout_attempt`. A declined payment does not end your
+order while the session is still `pending`. `completed` means a payment succeeded; `failed` means
+the session ended without one. Confirm money with `getPayment` and webhooks.
 
 `createPayment` may return `warnings` (`PaymentWarning[]`): the payment is created
 anyway. `callback_url_not_approved` means the host of `callback_url` is not an
@@ -431,6 +426,10 @@ contains `card_token_id`. Later merchant-initiated charges use
 `chargeSavedCard()`.
 
 ## Subscriptions and stored cards
+
+Subscription methods call `/v1/subscriptions`. Releases 0.3.2 and earlier call
+`/v1/subscriptions-v2`, which the API no longer serves: upgrade to 0.4.0 to keep
+subscription calls working.
 
 ```ts
 const subscription = await client.createSubscription(
@@ -567,7 +566,7 @@ configured for SBP at the acquiring bank.
 
 ## Provider methods: discovery, card and wallet execution
 
-`PaymentMethod` is an open string: `KnownPaymentMethod` lists the nine built-in codes for autocomplete, and provider methods such as `pix`, `airtel_gh` or `card_direct_az` are accepted too. New codes can appear without an API version change, so tolerate unknown values in responses and webhooks, and send only a method returned by `listAvailablePaymentMethods()`. Show a method by its `display_name`.
+`PaymentMethod` is an open string: `KnownPaymentMethod` lists the nine built-in codes for autocomplete, and provider methods such as `pix` or `airtel_gh` are accepted too. New codes can appear without an API version change, so tolerate unknown values in responses and webhooks, and send only a method returned by `listAvailablePaymentMethods()`. Show a method by its `display_name`.
 
 Ask discovery for the payer's country and currency, then execute the method in
 the shape of its class. `supported_countries` and `any_country` say which payer
@@ -611,21 +610,21 @@ wallet action name. Use it to recover the payer step when the execute response w
 lost; executing again with a new idempotency key answers `409 invalid_state`.
 `redirect_url` is a secret payer link: hand it to the payer only and never log it.
 
-### Card methods of a provider (Hosted Fields)
+### Provider card routes of `bank_card` (Hosted Fields)
 
-When `listAvailablePaymentMethods()` returns `card_entry` for a method (for example `card_direct_az`, EUR, payer country `AZ`), pay it like `bank_card`: tokenize the card with Hosted Fields, then call `executePayment()` with `card_token_id` and the buyer fields listed in `card_entry.required_buyer_fields` (`customer_name`, `customer_phone`, `billing`; `customer_email` goes on the payment). Never send `wallet_interaction`. The result is `captured`, `declined` or `pending` with `redirect_url` for 3-D Secure. The browser helper `confirmPayment()` runs `bank_card` with a card token only: it cannot set `payment_method`, buyer fields or `payer_country`, and it does not follow `redirect_url`; for these methods call `executePayment()` yourself and send the buyer's browser to `redirect_url`. Missing token: `missing_card_token_id`; missing buyer field: `payment_missing_buyer_field`. Read `capabilities` first: a provider card method usually reports `refund: "none"` and `two_stage: "none"`.
+Card payments use only `bank_card`; provider card routes are routes of `bank_card`, not separate methods. When `listAvailablePaymentMethods()` returns a `card_entry` for `bank_card` (for example EUR, payer country `AZ`), tokenize the card with Hosted Fields, then call `executePayment()` with `card_token_id` and the buyer fields listed in `card_entry.required_buyer_fields` (`customer_name`, `customer_phone`, `billing`; `customer_email` goes on the payment). Never send `wallet_interaction`. The result is `captured`, `declined` or `pending` with `redirect_url` for 3-D Secure. In the browser, `confirmPayment()` can run it for you: pass `cardTokenId` and the buyer fields (`customerName`, `customerPhone`, `billing`, `payerCountry`; each is sent only when set), and `followRedirect: true` to send the browser to `redirect_url` (see [Provider pages with confirmPayment](#provider-pages-with-confirmpayment)). Missing token: `missing_card_token_id`; missing buyer field: `payment_missing_buyer_field`. Read `capabilities` first: a provider card route usually reports `refund: "none"` and `two_stage: "none"`.
 
-1. Backend: `createPayment` with `payment_method: "card_direct_az"`, `currency: "EUR"`, `payer_country: "AZ"`, `customer_email`, `capture_mode: "one_stage"` and `success_url` / `fail_url` (the method needs a return address).
-2. Browser: mount Hosted Fields with the publishable key from an allowed origin and call `elements.tokenize(paymentId, idempotencyKey)`. The ticket request is made for you (publishable key plus the page `Origin`); the card goes only to the card-entry host.
+1. Backend: `createPayment` with `payment_method: "bank_card"`, `currency: "EUR"`, `payer_country: "AZ"`, `customer_email`, `capture_mode: "one_stage"` and `success_url` / `fail_url` (the route needs a return address).
+2. Browser: mount Hosted Fields with the publishable key from an allowed origin and call `elements.tokenize(paymentId, idempotencyKey)`. The iframe sends the card to Arc Pay; you get a `cardTokenId`.
 3. Backend: `executePayment` with the token and buyer data; send the buyer's browser to `redirect_url` when the answer is `pending`.
 
 ```ts
 // 1. Backend
 const payment = await client.createPayment(
   {
-    amount: 100, // 1.00 EUR; the minimum of this method is 0.50 EUR
+    amount: 100, // 1.00 EUR; the minimum of this route is 0.50 EUR
     currency: "EUR",
-    payment_method: "card_direct_az",
+    payment_method: "bank_card",
     payer_country: "AZ",
     customer_email: "buyer@example.com",
     external_id: "order-124",
@@ -642,7 +641,7 @@ const payment = await client.createPayment(
 const result = await client.executePayment(
   payment.id,
   {
-    payment_method: "card_direct_az",
+    payment_method: "bank_card",
     card_token_id: cardTokenId,
     customer_name: "Aysel Mammadova",
     customer_phone: "+994501234567",
@@ -677,8 +676,13 @@ A bank-transfer method that takes `payer_input` answers `pending` with `wallet_a
 
 The values are personal data: do not log them. Arc Pay checks them against the method's rules and does not echo them back (`payment_method_input_invalid`).
 
-Wallet and APM methods (`sbp`, `airtel_gh`, ...) keep `wallet_interaction`
-(`WalletExecutePaymentRequest`). `payer_country` is optional on `createPayment`
+Wallet and APM methods (`sbp`, `airtel_gh`, ...) use `WalletExecutePaymentRequest`.
+Its `wallet_interaction` and every field in it are optional: the SDK sends only what you
+set, and the server decides whether the method's route needs a merchant choice. An absent
+field takes the server default (`provider` = `payment_method`, `surface: "merchant_web"`,
+`action: "redirect"`); a route that needs one (for example `phone_push` with
+`payment_method_data`) refuses a request without it with `invalid_request`. A `provider`
+that is sent must equal `payment_method`. `payer_country` is optional on `createPayment`
 and `executePayment`; an execute value replaces the payment's own.
 
 ### Route capabilities
@@ -688,7 +692,7 @@ Each method from `listAvailablePaymentMethods()` may carry `capabilities`
 `partial_capture`, `save_card` and `saved_card_charge` are `"all"`, `"some"` or
 `"none"` over the routes that match your `currency` and `payer_country`
 filters; `interaction` (`card_entry`, `redirect`, `payer_input`,
-`instructions`, `qr_code`), `three_ds` (`embedded`, `redirect`) and
+`instructions`, `qr_code`, `app_redirect`, `wallet_token`), `three_ds` (`embedded`, `redirect`) and
 `return_url_policy` (`required`, `optional`, `unsupported`) describe the payer
 step. Every field is optional: absent means unknown, not `none`. The unions
 are open, so treat an unknown future value as absent. `some` for `two_stage`
@@ -755,6 +759,42 @@ const result = await client.executePayment(
 if (result.status === "pending" && result.redirect_url) redirectBuyer(result.redirect_url);
 ```
 
+### Provider pages with confirmPayment
+
+`confirmPayment()` handles both `bank_card` provider routes in the browser: a
+card-entry route (`cardTokenId` and buyer fields) and a provider-page route
+(leave `cardTokenId` out). Following the page is
+opt-in:
+
+```ts
+const result = await confirmPayment({
+  paymentId,
+  paymentMethod: "bank_card", // default; may be omitted
+  cardTokenId, // omit for a provider-page bank_card route
+  customerName,
+  customerPhone,
+  billing,
+  followRedirect: true,
+  executePayment, // your backend execute proxy, as above
+});
+// The browser is now leaving for result.redirectedTo; the outcome comes by webhook.
+```
+
+- Without `followRedirect` nothing changes: a `pending` answer with `redirect_url`
+  is a `non_terminal` result and `response.redirect_url` is yours to handle.
+- With `followRedirect: true`, a `pending` answer with `redirect_url` and no 3DS
+  `next_action` sends the browser there with `window.location.assign` (or your
+  `navigate(url)`, for example a router) and returns `non_terminal`
+  (`awaiting_webhook`) with `redirectedTo`, without polling. A 3DS `next_action`
+  still runs first; other statuses never navigate. No popup is opened.
+- Only an absolute `https:` URL is followed; any other value (`http:`,
+  `javascript:`, relative) throws before navigation.
+- `redirectedTo` is the secret payer link: do not log it. The return to your
+  `success_url` is not proof of payment: read the status.
+
+`handleNextAction()` accepts the same `followRedirect` and `navigate` options for
+a response you executed yourself.
+
 `BankCardRouteExecutePaymentRequest` (Go: `BankCardRouteExecutePaymentRequest`)
 is accepted by `executePayment()` next to `ExecutePaymentRequest`; the exported
 `ExecutePaymentRequest` union is unchanged, so code that narrows it on
@@ -763,12 +803,28 @@ entry is refused with `missing_card_token_id`; a token on a redirect-only route
 with `payment_not_routable`, cause `card_entry_not_supported`. A route that needs a
 payer country refuses a payment without one with cause `payer_country_required`.
 
+### Apple Pay / Google Pay
+
+`apple_pay` and `google_pay` are one public method each (the old `applepay` / `googlepay` codes are
+retired and refused with 422). There are two ways to accept them:
+
+- **Hosted checkout or a payment link.** The Arc Pay page shows the wallet button and handles the
+  token; you write no wallet code.
+- **Provider page.** Call `executePayment()` with `payment_method` only. The answer is
+  `status: "pending"` with `redirect_url`: send the payer there. Without such a route the API answers
+  `400 wallet_token_required`.
+
+You cannot embed an Apple Pay or Google Pay button in your own page: Arc Pay accepts a wallet token
+only from its own pages. `submitWalletToken` and `wallet_token_id` exist for those pages; a call from
+a merchant page is refused with `401 ticket_invalid`. Never send `card_token_id` or
+`wallet_interaction` for these two methods.
+
 ### Payment mode and bank pages
 
-There are no payment modes. `payment_mode` is deprecated: leave it out of execute,
-payment link and checkout session requests. Responses still carry
-`payment_mode: "h2h"`, with one entry per method. The SDK fills `h2h` into a
-request that omits it, so it also works with an API that still requires the field.
+There are no payment modes: `payment_mode` is not part of the API. Do not send it in
+execute, payment link or checkout session requests. Older SDK releases (0.3.x and
+earlier) still send `payment_mode: "h2h"`; the API accepts and ignores it, so those
+integrations keep working until they upgrade. Responses no longer carry it.
 
 Arc Pay does not offer a bank-hosted card page as a choice. Take card payments
 with the direct (H2H) API, Hosted Fields or the Arc Pay hosted payment page. A
@@ -800,11 +856,22 @@ Branch on `code`, never on the message. Every one is an `ArcPayError` from the s
 | 409 | `payment_void_not_supported` | the payment is not an authorized card hold | for a pending payment use `cancelPayment` |
 | 409 | `partial_refund_not_supported`, `partial_capture_not_supported`, `payment_already_captured` | see above | |
 
-### Go: payout card entry host
+### Go: card entry host
 
-`SubmitCustomerDisbursementCard` sends a card only to the card host of the client's
-API base (`api.<domain>` gives `cards.<domain>`). With a custom API base, set
-`ClientOptions.CardEntryHosts`.
+`SubmitCustomerDisbursementCard` and `SubmitPaymentCard` send a card only to the
+card host of the client's API base (`api.<domain>` gives `cards.<domain>`). With a custom API base, or when
+your shop has a brand card host, set `ClientOptions.CardEntryHosts`. The list
+replaces the default, so name both hosts; the API may answer with either:
+
+```go
+client, err := arcpay.NewClient(arcpay.ClientOptions{
+	SecretKey:      secretKey,
+	CardEntryHosts: []string{"cards.arcpay.space", "cards.brand.example"},
+})
+```
+
+Write the names in your configuration. Never take them from the ticket: the list
+is what stops a tampered ticket from receiving a card number.
 
 ### Upgrading to 0.2.0: type changes and payment list filters
 
@@ -821,6 +888,27 @@ that sends it keeps working. `executePayment()` still refuses any value other
 than `h2h` with `invalid_payment_mode`. `PaymentFlowMode` (Go: `H2H`,
 `Redirect`) is deprecated. `Payment` and `ExecutePaymentResponse` gain
 `bank_page_url` (Go: `BankPageURL`).
+
+### Direct SBP transfer to a phone number
+
+`listCustomerSbpBanks` (Go: `ListCustomerSbpBanks`) returns the banks the SBP payout
+route of your account can pay to; pass the `member_id` of the chosen bank as
+`recipient_bank_member_id` to `createCustomerSbpDisbursement` (Go:
+`CreateCustomerSbpDisbursement`), together with `amount` in kopecks, `currency: "RUB"`
+and `recipient_phone` in E.164 form. An `Idempotency-Key` is required.
+
+```ts
+const { banks } = await client.listCustomerSbpBanks();
+const transfer = await client.createCustomerSbpDisbursement(
+  { amount: 10_000, currency: "RUB", recipient_bank_member_id: banks[0].member_id, recipient_phone: "+79011234567" },
+  { idempotencyKey },
+);
+```
+
+`recipient_pam` is optional and never an extra step: a transfer is paid without it. If
+you send it, it is checked against the mask the bank returns for the phone and a
+mismatch refuses the transfer before any money moves. The transfer carries the mask the
+bank returned as `recipient_pam`, for information.
 
 ### Upgrading to 0.3.0: tokenize removal and payment warnings
 
@@ -863,12 +951,37 @@ request per value.
 percent; `trial_items` is available on links. `CreatePaymentRequest` gains
 `split_execution_mode`, `split_template_id` and `split_rules`.
 
+### Upgrading: optional wallet_interaction
+
+`WalletExecutePaymentRequest.wallet_interaction` and the `provider`, `surface` and
+`action` fields of `WalletInteraction` are optional, as in the API; the SDK no longer
+refuses a wallet execute without them and leaves that decision to the server.
+`ConfirmWalletPaymentOptions.walletInteraction` is optional too. Code that reads
+`request.wallet_interaction.action` from a request now gets `string | undefined`. In
+Go, `WalletExecutePaymentRequest.WalletInteraction` keeps its type: a zero value is not
+sent (`omitzero`), and empty `Provider`, `Surface` and `Action` are omitted instead of
+being sent as `""`.
+
+### Upgrading to 0.4.0: payment_mode removed
+
+**BREAKING (types).** `payment_mode` is gone from the public API, so the SDK drops it:
+the `PaymentFlowMode` type (Go: `PaymentFlowMode`, `H2H`, `Redirect`) and every
+`payment_mode` / `PaymentMode` field, in requests (`CardExecutePaymentRequest`,
+`BankCardRouteExecutePaymentRequest`, `WalletExecutePaymentRequest`, the `payment_methods`
+entries of link and checkout session requests) and in responses (`Payment`,
+`ExecutePaymentResponse`, `AvailablePaymentMethod`, `PaymentMethodsSummaryMethod`, checkout
+session methods). The client no longer fills `h2h` into requests and no longer refuses other
+values locally (`invalid_payment_mode` is not returned by the SDK or the API); `confirmPayment()`
+and `confirmWalletPayment()` stop sending it. Remove the field and the type import from your code;
+the API still accepts and ignores `payment_mode` from older clients, so an integration that
+has not upgraded yet does not break; it is only a type error in your code after the upgrade.
+
 ### Upgrading to 0.1.61
 
-`CardExecutePaymentRequest` now covers every card method, not only
-`bank_card`: `payment_method` is an open `PaymentMethod`, so
-`card_direct_az` and other provider card methods type-check with
-`card_token_id`, `customer_name`, `customer_phone` and `billing`. As a result,
+`CardExecutePaymentRequest` (`payment_method: "bank_card"`) carries
+`card_token_id`, `customer_name`, `customer_phone` and `billing` for provider
+card routes of `bank_card`; provider card routes are not separate methods. As the
+wallet request keeps an open `PaymentMethod`,
 neither `'card_token_id' in request` nor `payment_method === "bank_card"`
 narrows an `ExecutePaymentRequest` to the card shape any more. Branch on
 `wallet_interaction` instead:
@@ -971,7 +1084,7 @@ The Go client covers the same server operations as the TypeScript server client.
 | Discovery, links, checkout | `ListAvailablePaymentMethods`, `GetPaymentMethodsSummary`, `CreateLink`, `GetLink`, `CancelLink`, `CreateCheckoutSession` |
 | Saved cards | `CreateCardSetup`, `ListSavedCards`, `DeleteSavedCard` |
 | Subscriptions | `CreateSubscription`, `GetSubscription`, `ListSubscriptions`, `CancelSubscription`, `UncancelSubscription`, `PauseSubscription`, `ResumeSubscription`, `RetrySubscriptionBilling`, `CreateBillingHold`, `BindBillingHoldPayment`, `ReleaseBillingHold`, `PaySubscription`, `UpdateSubscriptionTerms`, `CancelPendingSubscriptionUpdate`, `ListSubscriptionBillingCycles` |
-| Customer transfers | `CreateCustomerTransferSession`, `CreateCustomerDisbursement`, `GetCustomerDisbursement`, `ListCustomerDisbursements`, `RefreshCustomerDisbursement`, `CancelCustomerDisbursement` |
+| Customer transfers | `CreateCustomerTransferSession`, `CreateCustomerDisbursement`, `CreateCustomerSbpDisbursement`, `ListCustomerSbpBanks`, `GetCustomerDisbursement`, `ListCustomerDisbursements`, `RefreshCustomerDisbursement`, `CancelCustomerDisbursement` |
 | Payout recipient cards | `CreateCustomerDisbursementCardEntryTicket`, `SubmitCustomerDisbursementCard`, `ListCustomerTransferCards`, `GetCustomerTransferCard`, `CreateCustomerTransferCardSetup`, `GetCustomerTransferCardSetup` |
 
 Methods that take `IdempotencyOptions` require a UUID key and are retried on
@@ -1019,7 +1132,7 @@ await client.createCustomerTransferSession(
   {
     amount: 1000,
     currency: "RUB",
-    external_reference: "order-123",
+    external_id: "order-123",
     description: "Payout for order 123",
     recipient_email: "recipient@example.test",
     recipient_profile: { first_name: "Ada", last_name: "Lovelace" },
@@ -1103,6 +1216,18 @@ above); the API receives just the token id and the metadata. The card-entry host
 only accepts platform origins: the Arc Pay hosted page, the SDK iframe or
 Elements, and White Label hosts attested by the HPP ticket. Hosted Fields work
 from a merchant page because the card is entered inside the SDK iframe. The
+session client's `tokenizeCard` accepts only the Arc Pay card-entry hosts
+(`cards.arcpay.space`, `dev-cards.arcpay.space`, `debug-cards.arcpay.space`). With
+branded domains you must name your card host, from your own configuration:
+
+```ts
+createCustomerTransferSessionClient(sessionId, "https://api.example.com", {
+  cardEntryHosts: ["cards.example.com"],
+});
+```
+
+The list replaces the Arc Pay hosts (the same option as in `submitWalletToken`);
+any other host fails with `invalid_card_entry_url` before card data is sent. The
 session client's `tokenizeCard` posts from the page itself, so it works only on
 a platform-origin page (the hosted session URL) and not from a merchant-owned
 origin; from a merchant origin, redirect the recipient to the hosted URL for

@@ -23,7 +23,9 @@ export default defineConfig(
           "src/server/browser.ts",
         ],
         format: ["esm", "cjs"],
-        dts: true,
+        // The .d.ts bundle runs on TypeScript 6 (the `typescript` alias; 7.0 has no JS API).
+        // tsup 8 always passes the deprecated `baseUrl` to it, which TypeScript 6 rejects.
+        dts: { compilerOptions: { ignoreDeprecations: "6.0" } },
         clean: true,
         sourcemap: true,
         treeshake: true,

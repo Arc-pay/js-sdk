@@ -2,14 +2,20 @@ packages:
   - "."
 
 overrides:
-  minimatch: "11.0.8"
+  minimatch: "11.0.10"
   brace-expansion: "5.0.12"
-  vite: "8.1.6"
+  vite: "8.1.7"
   esbuild: "0.28.1"
-  cross-spawn: "7.1.0"
+  cross-spawn: "7.1.1"
   js-yaml: "4.3.2"
   source-map-js: "1.2.2"
   undici: "8.12.2"
 
 allowBuilds:
   esbuild: true
+
+# openapi-typescript declares typescript ^5 as its peer; it runs on the
+# TypeScript 6 alias used for builds (generation only, no compiler API drift).
+peerDependencyRules:
+  allowedVersions:
+    openapi-typescript>typescript: "6"

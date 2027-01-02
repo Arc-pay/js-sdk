@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ArcPayError } from "../../src/core/errors";
 import { Elements } from "../../src/elements/elements";
 
+type PostMessage = (message: Record<string, unknown>, ...rest: unknown[]) => void;
+
 const IFRAME_BASE = "https://localhost";
 const IFRAME_ORIGIN = "https://localhost";
 const PK = "pk_test_elements";
@@ -26,10 +28,10 @@ function channelIdFromElements(elements: Elements): string {
   return (elements as unknown as { channelId: string }).channelId;
 }
 
-function mockIframeContentWindow(selector = "iframe"): { postMessage: ReturnType<typeof vi.fn> } {
-  const iframe = document.querySelector(selector) as HTMLIFrameElement | null;
+function mockIframeContentWindow(selector = "iframe"): { postMessage: ReturnType<typeof vi.fn<PostMessage>> } {
+  const iframe = document.querySelector<HTMLIFrameElement>(selector);
   if (!iframe) throw new Error("No iframe found");
-  const mock = { postMessage: vi.fn() };
+  const mock = { postMessage: vi.fn<PostMessage>() };
   Object.defineProperty(iframe, "contentWindow", {
     configurable: true,
     get: () => mock,
@@ -121,12 +123,12 @@ describe("Elements.create", () => {
   it("rejects mixing composite and split Hosted Fields modes", () => {
     const els = makeElements();
     els.create("card");
-    expect(() => els.create("cardNumber")).toThrowError(ArcPayError);
+    expect(() => els.create("cardNumber")).toThrow(ArcPayError);
     els.destroy();
 
     const split = makeElements();
     split.create("cardNumber");
-    expect(() => split.create("card")).toThrowError(ArcPayError);
+    expect(() => split.create("card")).toThrow(ArcPayError);
     split.destroy();
   });
 
@@ -367,7 +369,7 @@ describe("Elements.tokenize", () => {
         expiresIn: 300,
         expiresAt: "2030-01-01T00:00:00Z",
       },
-      { postMessage: vi.fn() },
+      { postMessage: vi.fn<PostMessage>() },
     );
 
     dispatchFromIframe(
@@ -489,7 +491,7 @@ function mountCardNumberOnly(els: Elements): HTMLElement {
   return container;
 }
 
-function readyCardNumber(els: Elements): { postMessage: ReturnType<typeof vi.fn> } {
+function readyCardNumber(els: Elements): { postMessage: ReturnType<typeof vi.fn<PostMessage>> } {
   mountCardNumberOnly(els);
   const mock = mockIframeContentWindow('[data-arcpay-element="cardNumber"]');
   simulateReady(els, mock, "cardNumber");
@@ -632,7 +634,7 @@ describe("Elements.tokenizeRecipientCard", () => {
         origin: "https://evil.example.com",
       }),
     );
-    dispatchFromIframe({ ...RECIPIENT_RESULT, cardTokenId: "tok_source" }, { postMessage: vi.fn() }, channelIdFromElements(els));
+    dispatchFromIframe({ ...RECIPIENT_RESULT, cardTokenId: "tok_source" }, { postMessage: vi.fn<PostMessage>() }, channelIdFromElements(els));
     dispatchFromIframe({ ...RECIPIENT_RESULT, cardTokenId: "tok_channel", channelId: "other" }, numberMock);
     dispatchFromIframe({ ...RECIPIENT_RESULT, cardTokenId: "tok_setup", setupId: "setup_2" }, numberMock);
     dispatchFromIframe(

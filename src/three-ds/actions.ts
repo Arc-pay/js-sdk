@@ -1,4 +1,6 @@
 import type {
+  BankCardRouteExecutePaymentRequest,
+  CardBillingAddress,
   CardBrowserInfo,
   ExecutePaymentRequest,
   ExecutePaymentResponse,
@@ -105,14 +107,34 @@ export interface HandleNextActionOptions extends RunThreeDSBrowserFlowOptions {
     signal?: AbortSignal;
   }) => Promise<PaymentStatusSnapshot | ExecutePaymentResponse | void>;
   terminalStatuses?: readonly TerminalPaymentStatus[];
+  /**
+   * Opt-in. When the response is `pending` with `redirect_url` and no 3DS `next_action` (a
+   * provider card page or a provider-page `bank_card` route), send the browser there and return
+   * `non_terminal` with `redirectedTo`, without polling. Off by default: such a response stays a
+   * plain `non_terminal` result. Only an absolute HTTPS URL is followed; anything else throws.
+   */
+  followRedirect?: boolean;
+  /** Navigation used by `followRedirect`; defaults to `window.location.assign`. */
+  navigate?: (url: string) => void;
 }
 
 export interface ConfirmPaymentOptions extends Omit<HandleNextActionOptions, "response"> {
   paymentId: string;
-  cardTokenId: string;
+  /** Hosted Fields card token. Omit it only for a `bank_card` route served by a provider page. */
+  cardTokenId?: string;
+  /** `bank_card` (default); provider card routes are routes of `bank_card`. */
+  paymentMethod?: "bank_card";
+  /** The buyer fields below are sent only when set; see `card_entry.required_buyer_fields`. */
+  payerCountry?: string;
+  customerName?: string;
+  customerPhone?: string;
+  billing?: CardBillingAddress;
   browserAcceptHeader?: string;
   browserInfo?: BrowserInfo;
-  executePayment: (request: ExecutePaymentRequest) => Promise<ExecutePaymentResponse>;
+  // Method syntax keeps a callback typed `(request: ExecutePaymentRequest) => ...` assignable.
+  executePayment(
+    request: ExecutePaymentRequest | BankCardRouteExecutePaymentRequest,
+  ): Promise<ExecutePaymentResponse>;
 }
 
 export interface WalletNextAction {
@@ -132,7 +154,8 @@ export interface WalletNextAction {
 export interface ConfirmWalletPaymentOptions {
   paymentId: string;
   paymentMethod: Exclude<PaymentMethod, "bank_card">;
-  walletInteraction: WalletInteraction;
+  /** Optional: omit it when the method's route needs no merchant choice. */
+  walletInteraction?: WalletInteraction;
   executePayment: (request: ExecutePaymentRequest) => Promise<ExecutePaymentResponse>;
   waitForPaymentTerminal?: (
     request: WaitForPaymentTerminalRequest,
@@ -168,6 +191,8 @@ export type ConfirmPaymentResult =
       response?: ExecutePaymentResponse;
       threeDS?: ThreeDSBrowserFlowResult;
       reason: ConfirmPaymentNonTerminalReason;
+      /** Set only with `followRedirect`: the HTTPS page the browser was sent to. Secret, do not log. */
+      redirectedTo?: string;
     };
 
 export type ConfirmWalletPaymentResult =
@@ -323,16 +348,17 @@ export const buildThreeDSBrowserForm = (nextAction: PaymentNextAction): BrowserP
   fields: nextAction.three_ds.submit.fields,
 });
 
-const assertHTTPSActionURL = (action: string): void => {
+const assertHTTPSActionURL = (action: string, label = "3DS form action"): URL => {
   let parsed: URL;
   try {
     parsed = new URL(action);
   } catch {
-    throw new Error("3DS form action must be an absolute HTTPS URL");
+    throw new Error(label + " must be an absolute HTTPS URL");
   }
   if (parsed.protocol !== "https:") {
-    throw new Error("3DS form action must use HTTPS");
+    throw new Error(label + " must use HTTPS");
   }
+  return parsed;
 };
 
 export const buildThreeDSBrowserStep = (
@@ -521,87 +547,113 @@ export const runThreeDSBrowserFlow = async (
   }
 };
 
+/** Navigates to a provider page when the caller asked for it; `undefined` when there is none. */
+const followRedirectURL = (options: HandleNextActionOptions): ConfirmPaymentResult | undefined => {
+  const { status, redirect_url: redirectURL } = options.response;
+  if (
+    !options.followRedirect ||
+    !redirectURL ||
+    (status !== "pending" && status !== "pending_3ds")
+  ) {
+    return undefined;
+  }
+  const redirectedTo = assertHTTPSActionURL(redirectURL, "redirect_url").href;
+  (options.navigate ?? ((url: string) => window.location.assign(url)))(redirectedTo);
+  return {
+    status: "non_terminal",
+    paymentId: options.paymentId,
+    paymentStatus: status,
+    response: options.response,
+    reason: "awaiting_webhook",
+    redirectedTo,
+  };
+};
+
+const resultWithoutNextAction = async (
+  options: HandleNextActionOptions,
+  terminalStatuses: NonNullable<HandleNextActionOptions["terminalStatuses"]>,
+): Promise<ConfirmPaymentResult> => {
+  const fromResponse = (reason?: "poll_timeout"): ConfirmPaymentResult =>
+    resultFromStatus(options.paymentId, options.response, {
+      response: options.response,
+      terminalStatuses,
+      ...(reason ? { reason } : {}),
+    });
+  if (isTerminalStatus(options.response.status, terminalStatuses)) return fromResponse();
+  const redirected = followRedirectURL(options);
+  if (redirected) return redirected;
+  if (!options.waitForPaymentTerminal) return fromResponse();
+  try {
+    const payment = await options.waitForPaymentTerminal({
+      paymentId: options.paymentId,
+      signal: options.signal,
+    });
+    return resultFromStatus(options.paymentId, payment, {
+      response: options.response,
+      terminalStatuses,
+    });
+  } catch {
+    return fromResponse("poll_timeout");
+  }
+};
+
+/** Result of a submitted ACS challenge: the caller's hook, then the poll, else still the payer's. */
+const resultAfterChallenge = async (
+  options: HandleNextActionOptions,
+  threeDS: Extract<ThreeDSBrowserFlowResult, { status: "challenge_submitted" }>,
+  terminalStatuses: NonNullable<HandleNextActionOptions["terminalStatuses"]>,
+): Promise<ConfirmPaymentResult> => {
+  const challengeResult = await options.onChallengeSubmitted?.({
+    paymentId: options.paymentId,
+    action: threeDS.action,
+    mounted: threeDS.mounted,
+    response: threeDS.response,
+    methodResult: threeDS.methodResult,
+    signal: options.signal,
+  });
+  if (challengeResult) {
+    return resultFromStatus(options.paymentId, challengeResult, {
+      response: threeDS.response ?? options.response,
+      threeDS,
+      terminalStatuses,
+    });
+  }
+  if (options.waitForPaymentTerminal) {
+    try {
+      const payment = await options.waitForPaymentTerminal({
+        paymentId: options.paymentId,
+        signal: options.signal,
+      });
+      return resultFromStatus(options.paymentId, payment, {
+        response: threeDS.response ?? options.response,
+        threeDS,
+        terminalStatuses,
+      });
+    } catch {
+      /* the challenge is still with the payer */
+    }
+  }
+  return {
+    status: "requires_action",
+    paymentId: options.paymentId,
+    nextAction: threeDS.action,
+    response: threeDS.response ?? options.response,
+    threeDS,
+  };
+};
+
 export const handleNextAction = async (
   options: HandleNextActionOptions,
 ): Promise<ConfirmPaymentResult> => {
   const terminalStatuses = options.terminalStatuses ?? DEFAULT_TERMINAL_STATUSES;
 
   if (!options.response.next_action) {
-    if (isTerminalStatus(options.response.status, terminalStatuses)) {
-      return resultFromStatus(options.paymentId, options.response, {
-        response: options.response,
-        terminalStatuses,
-      });
-    }
-    if (options.waitForPaymentTerminal) {
-      try {
-        const payment = await options.waitForPaymentTerminal({
-          paymentId: options.paymentId,
-          signal: options.signal,
-        });
-        return resultFromStatus(options.paymentId, payment, {
-          response: options.response,
-          terminalStatuses,
-        });
-      } catch {
-        return resultFromStatus(options.paymentId, options.response, {
-          response: options.response,
-          terminalStatuses,
-          reason: "poll_timeout",
-        });
-      }
-    }
-    return resultFromStatus(options.paymentId, options.response, {
-      response: options.response,
-      terminalStatuses,
-    });
+    return resultWithoutNextAction(options, terminalStatuses);
   }
 
   const threeDS = await runThreeDSBrowserFlow(options.response.next_action, options);
   if (threeDS.status === "challenge_submitted") {
-    const challengeResult = await options.onChallengeSubmitted?.({
-      paymentId: options.paymentId,
-      action: threeDS.action,
-      mounted: threeDS.mounted,
-      response: threeDS.response,
-      methodResult: threeDS.methodResult,
-      signal: options.signal,
-    });
-    if (challengeResult) {
-      return resultFromStatus(options.paymentId, challengeResult, {
-        response: threeDS.response ?? options.response,
-        threeDS,
-        terminalStatuses,
-      });
-    }
-    if (options.waitForPaymentTerminal) {
-      try {
-        const payment = await options.waitForPaymentTerminal({
-          paymentId: options.paymentId,
-          signal: options.signal,
-        });
-        return resultFromStatus(options.paymentId, payment, {
-          response: threeDS.response ?? options.response,
-          threeDS,
-          terminalStatuses,
-        });
-      } catch {
-        return {
-          status: "requires_action",
-          paymentId: options.paymentId,
-          nextAction: threeDS.action,
-          response: threeDS.response ?? options.response,
-          threeDS,
-        };
-      }
-    }
-    return {
-      status: "requires_action",
-      paymentId: options.paymentId,
-      nextAction: threeDS.action,
-      response: threeDS.response ?? options.response,
-      threeDS,
-    };
+    return resultAfterChallenge(options, threeDS, terminalStatuses);
   }
   if (threeDS.status === "method_completed") {
     return resultFromStatus(options.paymentId, threeDS.response, {
@@ -624,28 +676,42 @@ export const confirmPayment = async (
   options: ConfirmPaymentOptions,
 ): Promise<ConfirmPaymentResult> => {
   const browserInfo = options.browserInfo ?? collectBrowserInfo(options.browserAcceptHeader);
-  const response = await options.executePayment({
-    payment_method: "bank_card",
-    payment_mode: "h2h",
+  const fields: Record<string, unknown> = {
+    payment_method: options.paymentMethod ?? "bank_card",
     card_token_id: options.cardTokenId,
     browser_info: browserInfo,
-  });
+    payer_country: options.payerCountry,
+    customer_name: options.customerName,
+    customer_phone: options.customerPhone,
+    billing: options.billing,
+  };
+  const request: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined) request[key] = value;
+  }
+  const response = await options.executePayment(
+    request as unknown as ExecutePaymentRequest | BankCardRouteExecutePaymentRequest,
+  );
   return handleNextAction({ ...options, response, browserInfo });
 };
 
 export const confirmWalletPayment = async (
   options: ConfirmWalletPaymentOptions,
 ): Promise<ConfirmWalletPaymentResult> => {
-  if (options.walletInteraction.provider !== options.paymentMethod) {
+  const provider = options.walletInteraction?.provider;
+  if (provider !== undefined && provider !== options.paymentMethod) {
     throw new Error("walletInteraction.provider must match paymentMethod");
   }
 
   const terminalStatuses = options.terminalStatuses ?? DEFAULT_TERMINAL_STATUSES;
-  const response = await options.executePayment({
-    payment_method: options.paymentMethod,
-    payment_mode: "h2h",
-    wallet_interaction: options.walletInteraction,
-  });
+  const response = await options.executePayment(
+    options.walletInteraction === undefined
+      ? { payment_method: options.paymentMethod }
+      : {
+          payment_method: options.paymentMethod,
+          wallet_interaction: options.walletInteraction,
+        },
+  );
   const walletAction = normalizeWalletAction(response.wallet_action);
   if (walletAction) {
     return {
@@ -656,54 +722,32 @@ export const confirmWalletPayment = async (
       walletAction,
     };
   }
-  if (isTerminalStatus(response.status, terminalStatuses)) {
-    return {
-      status: "terminal",
+  const result = (
+    paymentStatus: PaymentStatus | ExecutePaymentResponse["status"],
+    reason: ConfirmPaymentNonTerminalReason,
+    payment?: PaymentStatusSnapshot,
+  ): ConfirmWalletPaymentResult => {
+    const base = {
       paymentId: options.paymentId,
-      paymentStatus: response.status,
+      ...(payment ? { payment } : {}),
       response,
     };
-  }
-  if (options.waitForPaymentTerminal) {
+    return isTerminalStatus(paymentStatus, terminalStatuses)
+      ? { status: "terminal", paymentStatus, ...base }
+      : { status: "non_terminal", paymentStatus, reason, ...base };
+  };
+  if (!isTerminalStatus(response.status, terminalStatuses) && options.waitForPaymentTerminal) {
     try {
       const payment = await options.waitForPaymentTerminal({
         paymentId: options.paymentId,
         signal: options.signal,
       });
-      if (isTerminalStatus(payment.status, terminalStatuses)) {
-        return {
-          status: "terminal",
-          paymentId: options.paymentId,
-          paymentStatus: payment.status,
-          payment,
-          response,
-        };
-      }
-      return {
-        status: "non_terminal",
-        paymentId: options.paymentId,
-        paymentStatus: payment.status,
-        payment,
-        response,
-        reason: "awaiting_webhook",
-      };
+      return result(payment.status, "awaiting_webhook", payment);
     } catch {
-      return {
-        status: "non_terminal",
-        paymentId: options.paymentId,
-        paymentStatus: response.status,
-        response,
-        reason: "poll_timeout",
-      };
+      return result(response.status, "poll_timeout");
     }
   }
-  return {
-    status: "non_terminal",
-    paymentId: options.paymentId,
-    paymentStatus: response.status,
-    response,
-    reason: "awaiting_webhook",
-  };
+  return result(response.status, "awaiting_webhook");
 };
 
 const htmlEscape = (value: string): string =>

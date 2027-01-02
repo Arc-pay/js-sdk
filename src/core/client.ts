@@ -1,14 +1,17 @@
+import { invalidCardEntryUrl, parseCardEntryUrl } from "./card-entry-url";
 import { ArcPayError } from "./errors";
 import { isIdempotencyKey } from "./idempotency";
 
-const API_VERSION = "2026-05-06";
+export const API_VERSION = "2026-05-06";
 
 interface ClientConfig {
   apiBase: string;
   publishableKey?: string;
+  /** Card-entry host names to accept instead of the Arc Pay ones (own White Label host). */
+  cardEntryHosts?: readonly string[];
 }
 
-export interface RequestOptions {
+interface RequestOptions {
   idempotencyKey?: string;
   signal?: AbortSignal;
 }
@@ -19,7 +22,7 @@ export interface Client {
   /**
    * POSTs raw card data to the CDE-only card-entry URL named by a signed
    * ticket response. It never carries the API key or an idempotency key and
-   * refuses any URL that is not a TLS host other than the API host.
+   * refuses any URL that is not https on an allowed card-entry host.
    */
   postCardEntry<T = unknown>(
     cardEntryUrl: string,
@@ -88,7 +91,19 @@ const parseRetryAfterSeconds = (value: string | null): number | undefined => {
   return undefined;
 };
 
-const parseErrorResponse = async (res: Response): Promise<ArcPayError> => {
+const fetchOrThrow = async (url: string, init: RequestInit): Promise<Response> => {
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    throw new ArcPayError({
+      type: "network_error",
+      message: e instanceof Error ? e.message : "Network request failed",
+      retryable: true,
+    });
+  }
+};
+
+export const parseErrorResponse = async (res: Response): Promise<ArcPayError> => {
   let body: ApiErrorBody = {};
   try {
     body = (await res.json()) as ApiErrorBody;
@@ -113,7 +128,7 @@ const parseErrorResponse = async (res: Response): Promise<ArcPayError> => {
   });
 };
 
-const parseSuccessResponse = async <T>(res: Response): Promise<T> => {
+export const parseSuccessResponse = async <T>(res: Response): Promise<T> => {
   if (res.status === 204 || res.headers.get("content-length") === "0") {
     return undefined as T;
   }
@@ -139,16 +154,7 @@ export const createClient = (config: ClientConfig): Client => {
     };
     if (body !== undefined) init.body = JSON.stringify(body);
 
-    let res: Response;
-    try {
-      res = await fetch(url, init);
-    } catch (e) {
-      throw new ArcPayError({
-        type: "network_error",
-        message: e instanceof Error ? e.message : "Network request failed",
-        retryable: true,
-      });
-    }
+    const res = await fetchOrThrow(url, init);
     if (!res.ok) throw await parseErrorResponse(res);
     return parseSuccessResponse<T>(res);
   };
@@ -159,46 +165,20 @@ export const createClient = (config: ClientConfig): Client => {
     body: unknown,
     opts?: Pick<RequestOptions, "signal">,
   ): Promise<T> => {
-    let url: URL;
-    try {
-      url = new URL(cardEntryUrl);
-    } catch {
-      url = new URL("about:blank");
-    }
-    if (
-      url.protocol !== "https:" ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash ||
-      url.origin === new URL(config.apiBase).origin
-    ) {
-      throw new ArcPayError({
-        type: "api_error",
-        code: "invalid_card_entry_url",
-        message: "Invalid card entry endpoint",
-        retryable: false,
-      });
-    }
-    let res: Response;
-    try {
-      res = await fetch(url.toString(), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Arc-Pay-API-Version": API_VERSION,
-          "X-Card-Entry-Ticket": ticket,
-        },
-        body: JSON.stringify(body),
-        signal: opts?.signal,
-      });
-    } catch (e) {
-      throw new ArcPayError({
-        type: "network_error",
-        message: e instanceof Error ? e.message : "Network request failed",
-        retryable: true,
-      });
-    }
+    const url = parseCardEntryUrl(cardEntryUrl, config.cardEntryHosts);
+    if (url.origin === new URL(config.apiBase).origin) throw invalidCardEntryUrl();
+    const res = await fetchOrThrow(url.toString(), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Arc-Pay-API-Version": API_VERSION,
+        "X-Card-Entry-Ticket": ticket,
+      },
+      body: JSON.stringify(body),
+      // A redirect would resend the card outside the allowlist.
+      redirect: "error",
+      signal: opts?.signal,
+    });
     if (!res.ok) throw await parseErrorResponse(res);
     return parseSuccessResponse<T>(res);
   };

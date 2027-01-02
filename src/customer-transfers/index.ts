@@ -4,6 +4,11 @@ import { submitCardToCardEntry } from "../tokenize/card-entry";
 import { luhnCheck } from "../tokenize/luhn";
 import type { CustomerTransferSession, CustomerDisbursement } from "../server/customer-transfers";
 
+export interface CustomerTransferSessionClientOptions {
+  /** Card-entry host names to accept instead of the Arc Pay ones (own White Label host). */
+  cardEntryHosts?: readonly string[];
+}
+
 export interface PayoutPartyProfile {
   first_name?: string;
   middle_name?: string;
@@ -45,12 +50,26 @@ export interface CustomerTransferCardToken {
   expires_at: string;
 }
 
+const OPTIONAL_PARTY_FIELDS = [
+  "recipient_first_name",
+  "recipient_last_name",
+  "recipient_middle_name",
+  "recipient_email",
+  "recipient_phone",
+  "sender_name",
+  "sender_address",
+  "sender_country",
+  "sender_city",
+] as const;
+
 function compactPayoutPartyProfile(
   profile: PayoutPartyProfile | undefined,
 ): PayoutPartyProfile | undefined {
   if (!profile) return undefined;
   const compact: PayoutPartyProfile = {};
-  for (const [key, value] of Object.entries(profile)) {
+  for (const [key, value] of Object.entries<string | undefined>({
+    ...profile,
+  })) {
     const trimmed = value?.trim();
     if (trimmed) compact[key as keyof PayoutPartyProfile] = trimmed;
   }
@@ -62,7 +81,9 @@ function compactPayoutPartyProfile(
  *
  * `tokenizeCard` posts the PAN straight to the card-entry host named in the
  * ticket response (`https://cards.arcpay.space` in production; the page's CSP
- * `connect-src` must allow it). That host only accepts platform origins (the
+ * `connect-src` must allow it). Only the Arc Pay card-entry hosts are accepted;
+ * a page on your own branded domains names its card host in
+ * `options.cardEntryHosts`, from its own configuration. That host only accepts platform origins (the
  * Arc Pay hosted session page, the SDK iframe/Elements and White Label hosts
  * attested by the ticket), so `tokenizeCard` cannot succeed from a
  * merchant-owned origin: use the hosted session URL for card entry there.
@@ -70,8 +91,9 @@ function compactPayoutPartyProfile(
 export function createCustomerTransferSessionClient(
   sessionId: string,
   apiBase = "https://api.arcpay.space",
+  options: CustomerTransferSessionClientOptions = {},
 ) {
-  const client = createClient({ apiBase });
+  const client = createClient({ apiBase, cardEntryHosts: options.cardEntryHosts });
   const path = `/v1/customer-transfer-sessions/${encodeURIComponent(sessionId)}`;
   return {
     get: () => client.get<CustomerTransferSession>(path),
@@ -87,19 +109,8 @@ export function createCustomerTransferSessionClient(
       // Optional party metadata is omitted when blank so the API and selected
       // adapter can distinguish absent fields from explicitly supplied data.
       const payload: Record<string, unknown> = {};
-      const optionalStrings: Record<string, string | undefined> = {
-        recipient_first_name: input.recipient_first_name,
-        recipient_last_name: input.recipient_last_name,
-        recipient_middle_name: input.recipient_middle_name,
-        recipient_email: input.recipient_email,
-        recipient_phone: input.recipient_phone,
-        sender_name: input.sender_name,
-        sender_address: input.sender_address,
-        sender_country: input.sender_country,
-        sender_city: input.sender_city,
-      };
-      for (const [key, value] of Object.entries(optionalStrings)) {
-        const trimmed = value?.trim();
+      for (const key of OPTIONAL_PARTY_FIELDS) {
+        const trimmed = input[key]?.trim();
         if (trimmed) payload[key] = trimmed;
       }
       const recipientProfile = compactPayoutPartyProfile(input.recipient_profile);
@@ -127,7 +138,9 @@ export function createCustomerTransferSessionClient(
         {},
       ),
     verifyOTP: (otpCode: string) =>
-      client.post<CustomerTransferSession>(`${path}/otp/verify`, { otp_code: otpCode }),
+      client.post<CustomerTransferSession>(`${path}/otp/verify`, {
+        otp_code: otpCode,
+      }),
     attachSBP: (input: {
       recipient_bank_member_id: string;
       recipient_phone: string;

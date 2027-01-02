@@ -13,35 +13,13 @@ import type {
   CustomerTransferCardSetup,
   CreateCustomerDisbursementCardEntryTicketRequest,
   CustomerDisbursementCardEntryTicket,
+  CreateCustomerSbpDisbursementRequest,
+  CustomerSbpBankList,
 } from "./customer-transfers";
-export type {
-  CreateCustomerTransferSessionRequest,
-  CustomerTransferSession,
-  CustomerDisbursement,
-  CustomerDisbursementList,
-  CustomerTransferRail,
-  CustomerTransferStatus,
-  CreateCustomerDisbursementRequest,
-  TokenizeCustomerDisbursementCardResponse,
-  CancelCustomerDisbursementRequest,
-  CustomerTransferCard,
-  CustomerTransferCardList,
-  CustomerTransferCardsQuery,
-  CreateCustomerTransferCardSetupRequest,
-  CustomerTransferCardSetup,
-  CustomerTransferCardSetupCard,
-  CustomerTransferCardSetupStatus,
-  CreateCustomerDisbursementCardEntryTicketRequest,
-  CustomerDisbursementCardEntryTicket,
-} from "./customer-transfers";
-import { ArcPayError, type ArcPayErrorType } from "../core/errors";
-import { isIdempotencyKey } from "../core/idempotency";
+import { ArcPayError } from "../core/errors";
 import type {
   AvailablePaymentMethod,
   CancelPaymentRequest,
-  BankCardRouteExecutePaymentRequest,
-  CardExecutePaymentRequest,
-  WalletExecutePaymentRequest,
   CaptureRequest,
   ChargeSavedCardRequest,
   CheckoutSession,
@@ -51,19 +29,15 @@ import type {
   CreateCardSetupRequest,
   CreateLinkRequest,
   CreatePaymentRequest,
-  FiscalItem,
   CreateRefundRequest,
-  ExecutePaymentRequest,
   ExecutePaymentResponse,
   Link,
   ListAvailablePaymentMethodsQuery,
   ListPaymentsQuery,
   Payment,
   PaymentMethodsSummary,
-  PaymentFlowMode,
   PaymentList,
   Refund,
-  TerminalPaymentStatus,
   VoidRequest,
   WaitForPaymentOptions,
   WaitForPaymentTerminalResult,
@@ -83,552 +57,44 @@ import type {
   PaySubscriptionRequest,
   UpdateSubscriptionTermsRequest,
 } from "./types";
-
-export type {
-  AvailablePaymentMethod,
-  CancelPaymentRequest,
-  CaptureRequest,
-  ChargeSavedCardRequest,
-  CheckoutSession,
-  CheckoutSessionDetails,
-  CheckoutSessionStatus,
-  CompleteThreeDSMethodRequest,
-  CreateCheckoutSessionRequest,
-  CreateLinkRequest,
-  SplitExecutionMode,
-  SplitRule,
-  CreatePaymentRequest,
-  CreateRefundRequest,
-  ExecutePaymentRequest,
-  ExecutePaymentResponse,
-  PaymentNextAction,
-  PaymentMethodsSummaryCurrency,
-  PaymentMethodsSummaryEmptyReason,
-  PaymentMethodsSummaryMethod,
-  Link,
-  ListAvailablePaymentMethodsQuery,
-  ListPaymentsQuery,
-  Payment,
-  PaymentMethodsSummary,
-  PaymentFlowMode,
-  PaymentList,
-  PaymentMethod,
-  KnownPaymentMethod,
-  PaymentStatus,
-  PaymentPreparationError,
-  PaymentCancellation,
-  PaymentCancellationReason,
-  Refund,
-  TerminalPaymentStatus,
-  VoidRequest,
-  WaitForPaymentOptions,
-  WaitForPaymentTerminalResult,
-  BillingCycle,
-  BillingCycleList,
-  BillingIntervalType,
-  CancelSubscriptionRequest,
-  CreateSubscriptionRequest,
-  ListBillingCyclesQuery,
-  ListSubscriptionsQuery,
-  PauseSubscriptionRequest,
-  SavedCard,
-  SavedCardList,
-  SavedCardsQuery,
-  Subscription,
-  SubscriptionList,
-  SubscriptionPaymentMethod,
-  ReceiptItem,
-  SubscriptionReceiptItem,
-  SubscriptionStatus,
-  BindBillingHoldPaymentRequest,
-  BillingHold,
-  CreateBillingHoldRequest,
-  PaySubscriptionRequest,
-  PendingSubscriptionUpdate,
-  SubscriptionUpdateChange,
-  SubscriptionUpdatedEventData,
-  UpdateSubscriptionTermsRequest,
-} from "./types";
-
-export interface ArcPayClientOptions {
-  secretKey: string;
-  apiBase?: string;
-  fetch?: typeof fetch;
-  timeoutMs?: number;
-  maxNetworkRetries?: number;
-  retryDelayMs?: number | ((attempt: number, error: ArcPayError) => number);
-}
-
-export interface IdempotencyOptions {
-  idempotencyKey: string;
-  signal?: AbortSignal;
-  timeoutMs?: number;
-}
-
-type RequestOptionsInput = RequestOptions | IdempotencyOptions | null | undefined;
-
-export interface RequestOptions {
-  signal?: AbortSignal;
-  timeoutMs?: number;
-}
+import {
+  normalizeRequestOptions,
+  requireIdempotencyKey,
+  type ExecutePaymentInput,
+  normalizeExecutePaymentRequest,
+  normalizeAmountRequest,
+  normalizeCaptureRequest,
+  normalizeCreateRefundRequest,
+  normalizeCreateLinkRequest,
+  normalizeCreateSubscriptionRequest,
+  requireNonBlankFilter,
+  requireCardOwner,
+  appendQuery,
+  normalizePositiveMs,
+  normalizeMaxRetries,
+} from "./requests";
+import { pollPayment } from "./polling";
+import {
+  isBrowserRuntime,
+  throwServerSDKBrowserError,
+  validateSecretKey,
+  normalizeBase,
+  type ArcPayClientOptions,
+  type IdempotencyOptions,
+  type RequestOptions,
+  type RequestOptionsInput,
+} from "./config";
+import { sleep, resolveRetryDelayMs, parseSuccessResponse, sendAttempt } from "./transport";
+export * from "./customer-transfers";
+export * from "./types";
+export type { ArcPayClientOptions, IdempotencyOptions, RequestOptions } from "./config";
 
 const DEFAULT_API_BASE = "https://api.arcpay.space/v1";
 const API_VERSION = "2026-05-06";
-const SERVER_SDK_VERSION = "0.3.2";
+const SERVER_SDK_VERSION = "0.4.0";
 const DEFAULT_TIMEOUT_MS = 30_000;
 // Cancel waits for the bank before answering.
 const CANCEL_MIN_TIMEOUT_MS = 60_000;
-const DEFAULT_MAX_NETWORK_RETRIES = 1;
-const DEFAULT_POLL_INTERVAL_MS = 1500;
-const DEFAULT_POLL_TIMEOUT_MS = 60_000;
-const DEFAULT_TERMINAL_PAYMENT_STATUSES: readonly TerminalPaymentStatus[] = [
-  "authorized",
-  "captured",
-  "settled",
-  "voided",
-  "expired",
-  "refunded",
-  "chargeback",
-  "declined",
-  "failed",
-];
-
-const isBrowserRuntime = (): boolean =>
-  typeof window !== "undefined" && typeof document !== "undefined";
-
-const throwServerSDKBrowserError = (): never => {
-  throw new ArcPayError({
-    type: "configuration_error",
-    code: "server_sdk_browser_runtime",
-    message:
-      "@thavguard/arc-pay/server cannot be used in browser bundles. Keep sk_* secret keys on your backend.",
-    retryable: false,
-  });
-};
-
-function validateSecretKey(key: unknown): asserts key is string {
-  if (typeof key !== "string" || key.length === 0) {
-    throw new ArcPayError({
-      type: "authentication_error",
-      code: "invalid_secret_key",
-      message: "Secret key must be a non-empty string",
-      retryable: false,
-    });
-  }
-  if (!key.startsWith("sk_test_") && !key.startsWith("sk_live_")) {
-    throw new ArcPayError({
-      type: "authentication_error",
-      code: "invalid_secret_key",
-      message:
-        "Secret key must start with sk_test_ or sk_live_. Publishable keys cannot call server APIs.",
-      retryable: false,
-    });
-  }
-}
-
-const normalizeBase = (base: string): string => {
-  let end = base.length;
-  while (end > 0 && base.charCodeAt(end - 1) === 47) {
-    end -= 1;
-  }
-  return base.slice(0, end);
-};
-
-interface RequestOptionsWithOptionalIdempotency extends RequestOptions {
-  idempotencyKey?: string;
-}
-
-const normalizeRequestOptions = (
-  opts: RequestOptionsInput,
-): RequestOptionsWithOptionalIdempotency => opts ?? {};
-
-const requireIdempotencyKey = (opts: RequestOptionsWithOptionalIdempotency): string => {
-  if (!opts.idempotencyKey) {
-    throw new ArcPayError({
-      type: "validation_error",
-      code: "missing_idempotency_key",
-      message: "idempotencyKey is required for this operation",
-      retryable: false,
-    });
-  }
-  if (!isIdempotencyKey(opts.idempotencyKey)) {
-    throw new ArcPayError({
-      type: "validation_error",
-      code: "invalid_idempotency_key",
-      message: "idempotencyKey must be a valid UUID",
-      retryable: false,
-    });
-  }
-  return opts.idempotencyKey;
-};
-
-type ExecutePaymentInput = ExecutePaymentRequest | BankCardRouteExecutePaymentRequest;
-
-const normalizeExecutePaymentRequest = (body: ExecutePaymentInput): ExecutePaymentInput => {
-  if (!body || !body.payment_method) {
-    throw new ArcPayError({
-      type: "validation_error",
-      code: "invalid_request",
-      message: "payment_method is required",
-      retryable: false,
-    });
-  }
-  // PaymentMethod is an open string, so the request union does not narrow on it. A provider card
-  // method (for example card_direct_az) is executed like bank_card: card_token_id, no wallet_interaction.
-  const card = body as CardExecutePaymentRequest;
-  const wallet = body as WalletExecutePaymentRequest;
-  const isCard =
-    body.payment_method === "bank_card" ||
-    (wallet.wallet_interaction === undefined && card.card_token_id !== undefined);
-  // A bank_card route can be a provider page: an omitted token is the server's decision
-  // (`missing_card_token_id` when the resolved route needs card entry); an empty one is a bug.
-  const tokenless = body.payment_method === "bank_card" && card.card_token_id === undefined;
-  if (isCard && !tokenless && !card.card_token_id) {
-    throw new ArcPayError({
-      type: "validation_error",
-      code: "missing_card_token_id",
-      message: "card_token_id is required for card executePayment",
-      retryable: false,
-    });
-  }
-  // payment_mode is deprecated and optional; the API still refuses any other value on execute.
-  if (body.payment_mode !== undefined && body.payment_mode !== "h2h") {
-    throw new ArcPayError({
-      type: "validation_error",
-      code: "invalid_payment_mode",
-      message: "payment_mode is deprecated: omit it or send h2h",
-      retryable: false,
-    });
-  }
-  if (!isCard) {
-    if (!wallet.wallet_interaction) {
-      throw new ArcPayError({
-        type: "validation_error",
-        code: "invalid_request",
-        message:
-          "wallet_interaction is required for wallet executePayment; card methods take card_token_id",
-        retryable: false,
-      });
-    }
-    if (wallet.wallet_interaction.provider !== wallet.payment_method) {
-      throw new ArcPayError({
-        type: "validation_error",
-        code: "invalid_request",
-        message: "wallet_interaction.provider must match payment_method",
-        retryable: false,
-      });
-    }
-  }
-  return withWireMode(body);
-};
-
-/**
- * Fills the deprecated `payment_mode` with `h2h` when the caller omits it: API deployments that
- * predate its removal still require the field, newer ones accept and ignore it.
- */
-const withWireMode = <T extends { payment_mode?: PaymentFlowMode }>(value: T): T =>
-  value.payment_mode ? value : { ...value, payment_mode: "h2h" };
-
-const withMethodWireModes = <T extends CreateLinkRequest | CreateCheckoutSessionRequest>(
-  body: T,
-): T =>
-  body.payment_methods
-    ? { ...body, payment_methods: body.payment_methods.map((entry) => withWireMode(entry)) }
-    : body;
-
-const requirePositiveMinorUnits = (value: unknown, param: string): number => {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
-    throw new ArcPayError({
-      type: "validation_error",
-      code: "invalid_amount",
-      message: `${param} must be a positive safe integer in minor units`,
-      param,
-      retryable: false,
-    });
-  }
-  return value;
-};
-
-const requireNonNegativeMinorUnits = (value: unknown, param: string): number => {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
-    throw new ArcPayError({
-      type: "validation_error",
-      code: "invalid_amount",
-      message: `${param} must be a non-negative safe integer in minor units`,
-      param,
-      retryable: false,
-    });
-  }
-  return value;
-};
-
-/** Receipt lines are optional in every field; a price that is sent must be zero or more. */
-const requireItemPrices = (
-  items: readonly { unit_price?: number }[] | undefined,
-  field: string,
-): void => {
-  items?.forEach((item, index) => {
-    if (item.unit_price !== undefined) {
-      requireNonNegativeMinorUnits(item.unit_price, `${field}.${index}.unit_price`);
-    }
-  });
-};
-
-/** Body with a positive `amount` and optional fiscal items. */
-const normalizeAmountRequest = <T extends { amount: number; fiscal_items?: FiscalItem[] }>(
-  body: T,
-): T => {
-  requirePositiveMinorUnits(body.amount, "amount");
-  requireItemPrices(body.fiscal_items, "fiscal_items");
-  return body;
-};
-
-const normalizeCaptureRequest = (body: CaptureRequest): CaptureRequest => {
-  if (body.amount === undefined) return body;
-  return { ...body, amount: requirePositiveMinorUnits(body.amount, "amount") };
-};
-
-const normalizeCreateRefundRequest = (body: CreateRefundRequest): CreateRefundRequest => ({
-  ...body,
-  amount: requirePositiveMinorUnits(body.amount, "amount"),
-});
-
-const normalizeCreateLinkRequest = (body: CreateLinkRequest): CreateLinkRequest => {
-  // Zero lets the buyer enter the amount (one_time, reusable) or leaves it to the invoice items.
-  const needsPositive =
-    body.link_type === "recurring" || (body.link_type === "invoice" && !body.items?.length);
-  const amount = (needsPositive ? requirePositiveMinorUnits : requireNonNegativeMinorUnits)(
-    body.amount,
-    "amount",
-  );
-  requireItemPrices(body.items, "items");
-  requireItemPrices(body.trial_items, "trial_items");
-  const billingConfig =
-    body.billing_config?.trial_price === undefined
-      ? body.billing_config
-      : {
-          ...body.billing_config,
-          trial_price: requireNonNegativeMinorUnits(
-            body.billing_config.trial_price,
-            "billing_config.trial_price",
-          ),
-        };
-  return withMethodWireModes({
-    ...body,
-    amount,
-    ...(billingConfig ? { billing_config: billingConfig } : {}),
-  });
-};
-
-const normalizeCreateSubscriptionRequest = (
-  body: CreateSubscriptionRequest,
-): CreateSubscriptionRequest => {
-  if (body.amount !== undefined) requirePositiveMinorUnits(body.amount, "amount");
-  if (body.billing_trial_price !== undefined) {
-    requireNonNegativeMinorUnits(body.billing_trial_price, "billing_trial_price");
-  }
-  requireItemPrices(body.items, "items");
-  requireItemPrices(body.trial_items, "trial_items");
-  return body;
-};
-
-/** appendQuery drops empty values, which would turn a blank filter into "list everything". */
-const requireNonBlankFilter = (value: string | undefined, param: string): void => {
-  if (value !== undefined && value.trim() === "") {
-    throw new ArcPayError({
-      type: "validation_error",
-      code: "invalid_request",
-      message: `${param} filter must not be blank`,
-      param,
-      retryable: false,
-    });
-  }
-};
-
-/** A card request is scoped to one owner: it is never sent without it. */
-const requireCardOwner = (value: string | undefined, param: string): void => {
-  requireNonBlankFilter(value ?? "", param);
-};
-
-const appendQuery = (path: string, query?: object): string => {
-  if (!query) return path;
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value === undefined || value === null || value === "") continue;
-    if (Array.isArray(value)) {
-      for (const item of value) {
-        if (item !== undefined && item !== null && item !== "") {
-          params.append(key, String(item));
-        }
-      }
-      continue;
-    }
-    params.set(key, String(value));
-  }
-  const encoded = params.toString();
-  return encoded ? `${path}?${encoded}` : path;
-};
-
-const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
-  new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(new DOMException("The operation was aborted", "AbortError"));
-      return;
-    }
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        reject(new DOMException("The operation was aborted", "AbortError"));
-      },
-      { once: true },
-    );
-  });
-
-const normalizePollMs = (value: number | undefined, fallback: number): number => {
-  if (value === undefined) return fallback;
-  if (!Number.isFinite(value) || value <= 0) {
-    throw new ArcPayError({
-      type: "validation_error",
-      code: "invalid_poll_options",
-      message: "Polling intervals and timeouts must be positive finite numbers",
-      retryable: false,
-    });
-  }
-  return value;
-};
-
-const normalizePositiveMs = (
-  value: number | undefined,
-  fallback: number,
-  code: string,
-  message: string,
-): number => {
-  if (value === undefined) return fallback;
-  if (!Number.isFinite(value) || value <= 0) {
-    throw new ArcPayError({
-      type: "validation_error",
-      code,
-      message,
-      retryable: false,
-    });
-  }
-  return value;
-};
-
-const normalizeMaxRetries = (value: number | undefined): number => {
-  if (value === undefined) return DEFAULT_MAX_NETWORK_RETRIES;
-  if (!Number.isInteger(value) || value < 0) {
-    throw new ArcPayError({
-      type: "validation_error",
-      code: "invalid_retry_options",
-      message: "maxNetworkRetries must be a non-negative integer",
-      retryable: false,
-    });
-  }
-  return value;
-};
-
-const defaultRetryDelayMs = (attempt: number): number => {
-  const baseMs = Math.min(100 * 2 ** Math.max(0, attempt - 1), 1_000);
-  return baseMs + Math.floor(Math.random() * baseMs);
-};
-
-const resolveRetryDelayMs = (
-  retryDelayMs: ArcPayClientOptions["retryDelayMs"],
-  attempt: number,
-  error: ArcPayError,
-): number => {
-  const value = typeof retryDelayMs === "function" ? retryDelayMs(attempt, error) : retryDelayMs;
-  if (value === undefined) {
-    const retryAfterMs =
-      error.retryAfterSeconds === undefined ? undefined : error.retryAfterSeconds * 1_000;
-    const delayMs = defaultRetryDelayMs(attempt);
-    return retryAfterMs === undefined ? delayMs : Math.max(delayMs, retryAfterMs);
-  }
-  if (!Number.isFinite(value) || value < 0) {
-    throw new ArcPayError({
-      type: "validation_error",
-      code: "invalid_retry_options",
-      message: "retryDelayMs must be a non-negative finite number",
-      retryable: false,
-    });
-  }
-  return value;
-};
-
-interface APIErrorBody {
-  error?: {
-    type?: string;
-    code?: string;
-    message?: string;
-    param?: string;
-    request_id?: string;
-    decline_code?: string;
-  };
-}
-
-const isPublicErrorType = (value: unknown): value is ArcPayErrorType =>
-  value === "validation_error" ||
-  value === "authentication_error" ||
-  value === "authorization_error" ||
-  value === "state_error" ||
-  value === "rate_limit_error" ||
-  value === "api_error";
-
-const isRetryableError = (type: ArcPayErrorType, status: number, code?: string): boolean => {
-  if (type === "rate_limit_error") return true;
-  if (code === "timeout") return false;
-  return type === "api_error" && status >= 500;
-};
-
-const parseRetryAfterSeconds = (value: string | null): number | undefined => {
-  if (!value) return undefined;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds);
-  const dateMs = Date.parse(value);
-  if (Number.isFinite(dateMs)) {
-    return Math.max(0, Math.ceil((dateMs - Date.now()) / 1000));
-  }
-  return undefined;
-};
-
-const parseErrorResponse = async (res: Response): Promise<ArcPayError> => {
-  let body: APIErrorBody = {};
-  try {
-    body = (await res.json()) as APIErrorBody;
-  } catch {
-    /* keep default error below */
-  }
-  const detail = body.error ?? {};
-  const type = isPublicErrorType(detail.type)
-    ? detail.type
-    : res.status >= 500
-      ? "api_error"
-      : "validation_error";
-  return new ArcPayError({
-    type,
-    code: detail.code,
-    message: detail.message ?? `Request failed with status ${res.status}`,
-    param: detail.param,
-    requestId: detail.request_id ?? res.headers.get("x-request-id") ?? undefined,
-    declineCode: detail.decline_code,
-    retryable: isRetryableError(type, res.status, detail.code),
-    retryAfterSeconds: parseRetryAfterSeconds(res.headers.get("retry-after")),
-  });
-};
-
-const parseSuccessResponse = async <T>(res: Response): Promise<T> => {
-  if (res.status === 204 || res.headers.get("content-length") === "0") {
-    return undefined as T;
-  }
-  const contentType = res.headers.get("content-type") ?? "";
-  if (!contentType.toLowerCase().includes("application/json")) {
-    return undefined as T;
-  }
-  return (await res.json()) as T;
-};
 
 export class ArcPayClient {
   private readonly secretKey: string;
@@ -672,13 +138,7 @@ export class ArcPayClient {
 
   async createPayment(body: CreatePaymentRequest, opts: IdempotencyOptions): Promise<Payment>;
   async createPayment(body: CreatePaymentRequest, opts: RequestOptionsInput): Promise<Payment> {
-    return this.request<Payment>(
-      "POST",
-      "/payments",
-      normalizeAmountRequest(body),
-      opts,
-      true,
-    );
+    return this.request<Payment>("POST", "/payments", normalizeAmountRequest(body), opts, true);
   }
 
   async createCardSetup(body: CreateCardSetupRequest, opts: IdempotencyOptions): Promise<Payment>;
@@ -713,37 +173,7 @@ export class ArcPayClient {
     paymentId: string,
     opts: WaitForPaymentOptions = {},
   ): Promise<WaitForPaymentTerminalResult> {
-    const intervalMs = normalizePollMs(opts.intervalMs, DEFAULT_POLL_INTERVAL_MS);
-    const timeoutMs = normalizePollMs(opts.timeoutMs, DEFAULT_POLL_TIMEOUT_MS);
-    const terminalStatuses = new Set(opts.terminalStatuses ?? DEFAULT_TERMINAL_PAYMENT_STATUSES);
-    const startedAt = Date.now();
-    let attempts = 0;
-
-    for (;;) {
-      const payment = await this.getPayment(paymentId, { signal: opts.signal });
-      attempts += 1;
-      const elapsedMs = Date.now() - startedAt;
-      if (terminalStatuses.has(payment.status as TerminalPaymentStatus)) {
-        return {
-          status: "terminal",
-          payment,
-          payment_status: payment.status as TerminalPaymentStatus,
-          attempts,
-          elapsed_ms: elapsedMs,
-        };
-      }
-      if (elapsedMs >= timeoutMs) {
-        return {
-          status: "non_terminal",
-          payment,
-          payment_status: payment.status,
-          attempts,
-          elapsed_ms: elapsedMs,
-          reason: "timeout",
-        };
-      }
-      await sleep(intervalMs, opts.signal);
-    }
+    return pollPayment(() => this.getPayment(paymentId, { signal: opts.signal }), opts);
   }
 
   async capturePayment(
@@ -787,7 +217,10 @@ export class ArcPayClient {
       "POST",
       `/payments/${encodeURIComponent(paymentId)}/cancel`,
       body,
-      { ...requestOpts, timeoutMs: requestOpts.timeoutMs ?? Math.max(this.timeoutMs, CANCEL_MIN_TIMEOUT_MS) },
+      {
+        ...requestOpts,
+        timeoutMs: requestOpts.timeoutMs ?? Math.max(this.timeoutMs, CANCEL_MIN_TIMEOUT_MS),
+      },
       true,
     );
   }
@@ -937,7 +370,7 @@ export class ArcPayClient {
     return this.request<CheckoutSession>(
       "POST",
       "/checkout/sessions",
-      withMethodWireModes(normalizeAmountRequest(body)),
+      normalizeAmountRequest(body),
       opts,
       true,
     );
@@ -972,6 +405,23 @@ export class ArcPayClient {
     opts: RequestOptionsInput,
   ): Promise<CustomerDisbursement> {
     return this.request("POST", "/customer-disbursements", body, opts, true);
+  }
+
+  /** SBP transfer to a phone number; take `recipient_bank_member_id` from `listCustomerSbpBanks`. */
+  async createCustomerSbpDisbursement(
+    body: CreateCustomerSbpDisbursementRequest,
+    opts: IdempotencyOptions,
+  ): Promise<CustomerDisbursement>;
+  async createCustomerSbpDisbursement(
+    body: CreateCustomerSbpDisbursementRequest,
+    opts: RequestOptionsInput,
+  ): Promise<CustomerDisbursement> {
+    return this.request("POST", "/customer-disbursements/sbp", body, opts, true);
+  }
+
+  /** Banks the SBP payout route of your account can pay to. */
+  async listCustomerSbpBanks(opts?: RequestOptions): Promise<CustomerSbpBankList> {
+    return this.request("GET", "/customer-disbursements/sbp/banks", undefined, opts);
   }
 
   async getCustomerDisbursement(id: string, opts?: RequestOptions): Promise<CustomerDisbursement> {
@@ -1019,7 +469,7 @@ export class ArcPayClient {
     opts?: RequestOptions,
   ): Promise<CustomerDisbursementList> {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(query))
+    for (const [key, value] of Object.entries<string | number | undefined>(query))
       if (value !== undefined) params.set(key, String(value));
     return this.request(
       "GET",
@@ -1039,7 +489,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      "/subscriptions-v2",
+      "/subscriptions",
       normalizeCreateSubscriptionRequest(body),
       opts,
       true,
@@ -1049,7 +499,7 @@ export class ArcPayClient {
   async getSubscription(subscriptionId: string, opts: RequestOptions = {}): Promise<Subscription> {
     return this.request<Subscription>(
       "GET",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}`,
       undefined,
       opts,
     );
@@ -1062,7 +512,7 @@ export class ArcPayClient {
     requireNonBlankFilter(query.external_id, "external_id");
     return this.request<SubscriptionList>(
       "GET",
-      appendQuery("/subscriptions-v2", query),
+      appendQuery("/subscriptions", query),
       undefined,
       opts,
     );
@@ -1076,7 +526,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/cancel`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`,
       body,
       opts,
     );
@@ -1089,7 +539,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/uncancel`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/uncancel`,
       undefined,
       opts,
     );
@@ -1102,7 +552,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/pause`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/pause`,
       body,
       opts,
     );
@@ -1114,7 +564,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/resume`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/resume`,
       undefined,
       opts,
     );
@@ -1131,7 +581,7 @@ export class ArcPayClient {
   ): Promise<BillingCycle> {
     return this.request<BillingCycle>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/retry`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/retry`,
       undefined,
       opts,
       true,
@@ -1151,7 +601,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/billing-hold`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/billing-hold`,
       body,
       opts,
       true,
@@ -1171,7 +621,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/billing-hold/payment`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/billing-hold/payment`,
       body,
       opts,
       true,
@@ -1190,12 +640,9 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "DELETE",
-      appendQuery(
-        `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/billing-hold`,
-        {
-          hold_id: holdId,
-        },
-      ),
+      appendQuery(`/subscriptions/${encodeURIComponent(subscriptionId)}/billing-hold`, {
+        hold_id: holdId,
+      }),
       undefined,
       opts,
       true,
@@ -1215,7 +662,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/pay`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/pay`,
       body,
       opts,
       true,
@@ -1235,7 +682,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "POST",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/update`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/update`,
       body,
       opts,
       true,
@@ -1252,7 +699,7 @@ export class ArcPayClient {
   ): Promise<Subscription> {
     return this.request<Subscription>(
       "DELETE",
-      `/subscriptions-v2/${encodeURIComponent(subscriptionId)}/pending-update`,
+      `/subscriptions/${encodeURIComponent(subscriptionId)}/pending-update`,
       undefined,
       opts,
       true,
@@ -1266,7 +713,7 @@ export class ArcPayClient {
   ): Promise<BillingCycleList> {
     return this.request<BillingCycleList>(
       "GET",
-      appendQuery(`/subscriptions-v2/${encodeURIComponent(subscriptionId)}/billing-cycles`, query),
+      appendQuery(`/subscriptions/${encodeURIComponent(subscriptionId)}/billing-cycles`, query),
       undefined,
       opts,
     );
@@ -1284,7 +731,7 @@ export class ArcPayClient {
     opts: RequestOptions = {},
   ): Promise<void> {
     requireCardOwner(query.customer_id, "customer_id");
-    return this.request<void>(
+    return this.request(
       "DELETE",
       appendQuery(`/cards/${encodeURIComponent(cardTokenId)}`, query),
       undefined,
@@ -1407,37 +854,13 @@ export class ArcPayClient {
         "invalid_timeout_options",
         "timeoutMs must be a positive finite number",
       );
-      const timeoutController = new AbortController();
-      const timeout = setTimeout(() => timeoutController.abort(), timeoutMs);
-      const signal = requestOpts.signal
-        ? AbortSignal.any([requestOpts.signal, timeoutController.signal])
-        : timeoutController.signal;
-
-      let error: ArcPayError | undefined;
-      try {
-        const res = await this.fetchImpl(url, {
-          method,
-          headers,
-          body: bodyText,
-          signal,
-        });
-        clearTimeout(timeout);
-        if (res.ok) return parseSuccessResponse<T>(res);
-        error = await parseErrorResponse(res);
-      } catch (err) {
-        clearTimeout(timeout);
-        const timedOut = timeoutController.signal.aborted && !requestOpts.signal?.aborted;
-        error = new ArcPayError({
-          type: timedOut ? "api_error" : "network_error",
-          code: timedOut ? "request_timeout" : undefined,
-          message: timedOut
-            ? `Request timed out after ${timeoutMs}ms`
-            : err instanceof Error
-              ? err.message
-              : "Network request failed",
-          retryable: timedOut ? true : !requestOpts.signal?.aborted,
-        });
-      }
+      const outcome = await sendAttempt(
+        (signal) => this.fetchImpl(url, { method, headers, body: bodyText, signal }),
+        timeoutMs,
+        requestOpts.signal,
+      );
+      if ("response" in outcome) return parseSuccessResponse<T>(outcome.response);
+      const { error } = outcome;
 
       if (!safeToRetry || !error.retryable || attempt > this.maxNetworkRetries) {
         throw error;

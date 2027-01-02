@@ -51,11 +51,14 @@ const SPLIT_FIELDS = [
   "cardCvv",
 ] as const satisfies readonly SplitFieldType[];
 
-const createChannelId = (): string => {
-  if (!globalThis.crypto?.randomUUID) {
+// Insecure contexts and old browsers have no crypto.randomUUID.
+const createChannelId = (
+  scope: { crypto?: Partial<Pick<Crypto, "randomUUID">> } = globalThis,
+): string => {
+  if (!scope.crypto?.randomUUID) {
     throw validationError("crypto_unavailable", "crypto.randomUUID is required for Hosted Fields");
   }
-  return globalThis.crypto.randomUUID();
+  return scope.crypto.randomUUID();
 };
 
 const assertNonEmptyTokenizeInput = (
@@ -63,7 +66,10 @@ const assertNonEmptyTokenizeInput = (
   value: unknown,
 ): void => {
   if (typeof value === "string" && value.trim().length > 0) return;
-  throw validationError(name === "paymentId" ? "missing_payment_id" : "missing_idempotency_key", `${name} must be a non-empty string`);
+  throw validationError(
+    name === "paymentId" ? "missing_payment_id" : "missing_idempotency_key",
+    `${name} must be a non-empty string`,
+  );
 };
 
 const resolveTokenizeTimeout = (options: TokenizeOptions): number => {
@@ -73,7 +79,10 @@ const resolveTokenizeTimeout = (options: TokenizeOptions): number => {
     timeoutMs < MIN_TOKENIZE_TIMEOUT_MS ||
     timeoutMs > MAX_TOKENIZE_TIMEOUT_MS
   ) {
-    throw validationError("invalid_tokenize_timeout", `timeoutMs must be an integer between ${MIN_TOKENIZE_TIMEOUT_MS} and ${MAX_TOKENIZE_TIMEOUT_MS}`);
+    throw validationError(
+      "invalid_tokenize_timeout",
+      `timeoutMs must be an integer between ${MIN_TOKENIZE_TIMEOUT_MS} and ${MAX_TOKENIZE_TIMEOUT_MS}`,
+    );
   }
   return timeoutMs;
 };
@@ -83,13 +92,8 @@ const bridgeError = (
   paymentId?: string,
 ): ArcPayError =>
   new ArcPayError({
-    type:
-      data.errorType === "validation_error" ||
-      data.errorType === "configuration_error" ||
-      data.errorType === "network_error" ||
-      data.errorType === "api_error"
-        ? data.errorType
-        : "api_error",
+    // parseIncoming admits only known error types.
+    type: data.errorType as ArcPayError["type"],
     code: data.code,
     message: data.message,
     retryable: false,
@@ -145,11 +149,15 @@ export class Elements {
   }
 
   create(field: FieldType, options: ElementOptions = {}): Element {
-    if (field === "card" && SPLIT_FIELDS.some((splitField) => this.elementMap.has(splitField))) {
-      throw validationError("mixed_hosted_fields_mode", "Use either the composite card Element or split cardNumber/cardExpiry/cardCvv Elements, not both.");
-    }
-    if (field !== "card" && this.elementMap.has("card")) {
-      throw validationError("mixed_hosted_fields_mode", "Use either the composite card Element or split cardNumber/cardExpiry/cardCvv Elements, not both.");
+    const mixed =
+      field === "card"
+        ? SPLIT_FIELDS.some((splitField) => this.elementMap.has(splitField))
+        : this.elementMap.has("card");
+    if (mixed) {
+      throw validationError(
+        "mixed_hosted_fields_mode",
+        "Use either the composite card Element or split cardNumber/cardExpiry/cardCvv Elements, not both.",
+      );
     }
     if (this.elementMap.has(field)) {
       throw validationError("duplicate_element", `Element for ${field} already created`);
@@ -189,7 +197,7 @@ export class Elements {
       wasDone = event.isComplete && event.isValid;
       if (!wasDone || was || !element.autoAdvance || !focused) return;
       timer = setTimeout(() => {
-        const next = SPLIT_FIELDS[SPLIT_FIELDS.indexOf(field as SplitFieldType) + 1];
+        const next = SPLIT_FIELDS[SPLIT_FIELDS.indexOf(field) + 1];
         const nextElement = next ? this.elementMap.get(next) : undefined;
         if (nextElement?.isReady()) nextElement.focus();
       }, 300);
@@ -207,30 +215,40 @@ export class Elements {
 
     // C2: concurrent-call guard — only one tokenize() may be in-flight at a time.
     if (this.tokenizeInFlight) {
-      throw validationError("tokenize_in_progress", "A tokenize() call is already in progress for this Elements instance");
+      throw validationError(
+        "tokenize_in_progress",
+        "A tokenize() call is already in progress for this Elements instance",
+      );
     }
 
     const card = this.elementMap.get("card");
-    const splitCardNumber = this.elementMap.get("cardNumber");
-
-    if (!card && !splitCardNumber) {
-      throw validationError("incomplete_elements", "Create either a secure card Element or split cardNumber/cardExpiry/cardCvv Elements before tokenize()");
-    }
-    const tokenizeElement = card ?? splitCardNumber;
+    const tokenizeElement = card ?? this.elementMap.get("cardNumber");
     if (!tokenizeElement) {
-      throw validationError("incomplete_elements", "Create either a secure card Element or split cardNumber/cardExpiry/cardCvv Elements before tokenize()");
+      throw validationError(
+        "incomplete_elements",
+        "Create either a secure card Element or split cardNumber/cardExpiry/cardCvv Elements before tokenize()",
+      );
     }
     if (card && !tokenizeElement.isReady()) {
-      throw validationError("elements_not_ready", "Wait for all secure card fields to fire 'ready' before tokenize()");
+      throw validationError(
+        "elements_not_ready",
+        "Wait for all secure card fields to fire 'ready' before tokenize()",
+      );
     }
     if (!card) {
       for (const splitField of SPLIT_FIELDS) {
         const element = this.elementMap.get(splitField);
         if (!element) {
-          throw validationError("incomplete_elements", "Split Hosted Fields require cardNumber, cardExpiry, and cardCvv before tokenize()");
+          throw validationError(
+            "incomplete_elements",
+            "Split Hosted Fields require cardNumber, cardExpiry, and cardCvv before tokenize()",
+          );
         }
         if (!element.isReady()) {
-          throw validationError("elements_not_ready", "Wait for all secure card fields to fire 'ready' before tokenize()");
+          throw validationError(
+            "elements_not_ready",
+            "Wait for all secure card fields to fire 'ready' before tokenize()",
+          );
         }
       }
     }
@@ -280,7 +298,7 @@ export class Elements {
 
       const onMessage = (event: MessageEvent) => {
         // C4: use parseIncoming for origin + arcpay: prefix guard.
-        const data = parseIncoming<IframeToParent>(event, iframeOrigin);
+        const data = parseIncoming(event, iframeOrigin);
         if (!data) return;
         const channelId = "channelId" in data ? data.channelId : undefined;
         if (typeof channelId !== "string" || channelId !== this.channelId) return;
@@ -325,17 +343,33 @@ export class Elements {
     }
     const timeoutMs = resolveTokenizeTimeout(options);
     if (this.tokenizeInFlight) {
-      throw validationError("tokenize_in_progress", "A tokenize() call is already in progress for this Elements instance");
+      throw validationError(
+        "tokenize_in_progress",
+        "A tokenize() call is already in progress for this Elements instance",
+      );
     }
-    if (this.elementMap.has("card") || this.elementMap.has("cardExpiry") || this.elementMap.has("cardCvv")) {
-      throw validationError("mixed_hosted_fields_mode", "tokenizeRecipientCard() uses only the cardNumber Element; do not create card, cardExpiry or cardCvv Elements on this instance.");
+    if (
+      this.elementMap.has("card") ||
+      this.elementMap.has("cardExpiry") ||
+      this.elementMap.has("cardCvv")
+    ) {
+      throw validationError(
+        "mixed_hosted_fields_mode",
+        "tokenizeRecipientCard() uses only the cardNumber Element; do not create card, cardExpiry or cardCvv Elements on this instance.",
+      );
     }
     const cardNumber = this.elementMap.get("cardNumber");
     if (!cardNumber) {
-      throw validationError("incomplete_elements", "Create a cardNumber Element before tokenizeRecipientCard()");
+      throw validationError(
+        "incomplete_elements",
+        "Create a cardNumber Element before tokenizeRecipientCard()",
+      );
     }
     if (!cardNumber.isReady()) {
-      throw validationError("elements_not_ready", "Wait for the cardNumber Element to fire 'ready' before tokenizeRecipientCard()");
+      throw validationError(
+        "elements_not_ready",
+        "Wait for the cardNumber Element to fire 'ready' before tokenizeRecipientCard()",
+      );
     }
 
     this.tokenizeInFlight = true;
@@ -355,7 +389,10 @@ export class Elements {
     const iframeWindow = cardNumber.getIframeContentWindow();
     if (!iframeWindow) {
       return Promise.reject(
-        validationError("iframe_not_loaded", "tokenizeRecipientCard() cannot start because the cardNumber iframe is not loaded"),
+        validationError(
+          "iframe_not_loaded",
+          "tokenizeRecipientCard() cannot start because the cardNumber iframe is not loaded",
+        ),
       );
     }
 
@@ -366,7 +403,7 @@ export class Elements {
       }, timeoutMs);
 
       const onMessage = (event: MessageEvent) => {
-        const data = parseIncoming<IframeToParent>(event, iframeOrigin);
+        const data = parseIncoming(event, iframeOrigin);
         if (!data) return;
         const channelId = "channelId" in data ? data.channelId : undefined;
         if (typeof channelId !== "string" || channelId !== this.channelId) return;
@@ -396,7 +433,8 @@ export class Elements {
       } catch (error) {
         clearTimeout(timer);
         window.removeEventListener("message", onMessage);
-        reject(error);
+        // Thrown inside the executor: rejects with the same value.
+        throw error;
       }
     });
   }

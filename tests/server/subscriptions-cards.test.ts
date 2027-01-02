@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { createArcPayClient } from "../../src/server";
 import type { ArcPayClient, RequestOptions } from "../../src/server/client";
 
@@ -13,18 +13,21 @@ const ok = (body: unknown, status = 200): Response =>
 
 type Loose = Record<string, (...args: unknown[]) => Promise<unknown>>;
 
-describe("server ArcPayClient subscriptions and cards", () => {
-  let fetchMock: ReturnType<typeof vi.fn>;
-  let client: ArcPayClient;
-  let windowDescriptor: PropertyDescriptor | undefined;
-  let documentDescriptor: PropertyDescriptor | undefined;
+// Typed as fetch, so that async implementations are not reported as void callbacks.
+let fetchMock: Mock<(url: string, init: RequestInit) => Promise<Response>>;
+let client: ArcPayClient;
+let windowDescriptor: PropertyDescriptor | undefined;
+let documentDescriptor: PropertyDescriptor | undefined;
 
+const useSubscriptionsClient = (): void => {
   beforeEach(() => {
     windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
     documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, "document");
     Object.defineProperty(globalThis, "window", { configurable: true, value: undefined });
     Object.defineProperty(globalThis, "document", { configurable: true, value: undefined });
-    fetchMock = vi.fn().mockImplementation(async () => ok({ id: "sub_1" }));
+    fetchMock = vi
+      .fn<(url: string, init: RequestInit) => Promise<Response>>()
+      .mockImplementation(async () => ok({ id: "sub_1" }));
     client = createArcPayClient({
       secretKey: "sk_test_fixture",
       apiBase: API,
@@ -46,16 +49,23 @@ describe("server ArcPayClient subscriptions and cards", () => {
       delete (globalThis as { document?: unknown }).document;
     }
   });
+};
 
-  const sent = (call = 0) => {
-    const [url, init] = fetchMock.mock.calls[call]!;
-    return {
-      url: String(url),
-      method: init.method as string,
-      headers: init.headers as Record<string, string>,
-      body: init.body === undefined ? undefined : JSON.parse(init.body),
-    };
+const sent = (call = 0) => {
+  const [url, init] = fetchMock.mock.calls[call];
+  return {
+    url: String(url),
+    method: init.method as string,
+    headers: init.headers as Record<string, string>,
+    body:
+      typeof init.body === "string"
+        ? (JSON.parse(init.body) as Record<string, unknown>)
+        : undefined,
   };
+};
+
+describe("server ArcPayClient subscriptions and cards", () => {
+  useSubscriptionsClient();
 
   it("creates a direct subscription with idempotency, retry schedule and receipt items", async () => {
     const body = {
@@ -77,7 +87,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
 
     await client.createSubscription(body, { idempotencyKey: IDEMPOTENCY_KEY });
 
-    expect(sent()).toMatchObject({ url: `${API}/subscriptions-v2`, method: "POST" });
+    expect(sent()).toMatchObject({ url: `${API}/subscriptions`, method: "POST" });
     expect(sent().headers["Idempotency-Key"]).toBe(IDEMPOTENCY_KEY);
     expect(sent().body).toEqual(body);
   });
@@ -126,7 +136,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
   it("gets a subscription by encoded id", async () => {
     await client.getSubscription("sub/1");
 
-    expect(sent()).toMatchObject({ url: `${API}/subscriptions-v2/sub%2F1`, method: "GET" });
+    expect(sent()).toMatchObject({ url: `${API}/subscriptions/sub%2F1`, method: "GET" });
     expect(sent().body).toBeUndefined();
   });
 
@@ -140,7 +150,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
     });
 
     const url = new URL(sent().url);
-    expect(url.pathname).toBe("/v1/subscriptions-v2");
+    expect(url.pathname).toBe("/v1/subscriptions");
     expect(Object.fromEntries(url.searchParams)).toEqual({
       external_id: "plan 1&a",
       status: "active",
@@ -153,7 +163,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
   it("lists subscriptions without a query", async () => {
     await client.listSubscriptions();
 
-    expect(sent().url).toBe(`${API}/subscriptions-v2`);
+    expect(sent().url).toBe(`${API}/subscriptions`);
   });
 
   it.each(["", "   "])(
@@ -173,7 +183,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
     async (owner) => {
       const saved = { customer_id: owner } as unknown as { customer_id: string };
       const payout = { customer_reference: owner } as unknown as { customer_reference: string };
-      const calls: Array<[string, () => Promise<unknown>]> = [
+      const calls: [string, () => Promise<unknown>][] = [
         ["customer_id", () => client.listSavedCards(saved)],
         ["customer_id", () => client.deleteSavedCard("tok_1", saved)],
         ["customer_reference", () => client.listCustomerTransferCards(payout)],
@@ -185,11 +195,15 @@ describe("server ArcPayClient subscriptions and cards", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("server ArcPayClient subscriptions and cards", () => {
+  useSubscriptionsClient();
 
   it("cancels at once with an empty body by default", async () => {
     await client.cancelSubscription("sub_1");
 
-    expect(sent()).toMatchObject({ url: `${API}/subscriptions-v2/sub_1/cancel`, method: "POST" });
+    expect(sent()).toMatchObject({ url: `${API}/subscriptions/sub_1/cancel`, method: "POST" });
     expect(sent().body).toEqual({});
     expect(sent().headers).not.toHaveProperty("Idempotency-Key");
   });
@@ -229,7 +243,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(sent()).toMatchObject({
-      url: `${API}/subscriptions-v2/sub_1/${action}`,
+      url: `${API}/subscriptions/sub_1/${action}`,
       method: "POST",
     });
     expect(sent().body).toEqual(body);
@@ -254,7 +268,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     for (const call of [0, 1]) {
       expect(sent(call)).toMatchObject({
-        url: `${API}/subscriptions-v2/sub_1/retry`,
+        url: `${API}/subscriptions/sub_1/retry`,
         method: "POST",
       });
       expect(sent(call).headers["Idempotency-Key"]).toBe(IDEMPOTENCY_KEY);
@@ -266,7 +280,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
     await client.listSubscriptionBillingCycles("sub_1", { limit: 5, cursor: "next" });
 
     expect(sent()).toMatchObject({
-      url: `${API}/subscriptions-v2/sub_1/billing-cycles?limit=5&cursor=next`,
+      url: `${API}/subscriptions/sub_1/billing-cycles?limit=5&cursor=next`,
       method: "GET",
     });
   });
@@ -320,12 +334,16 @@ describe("server ArcPayClient subscriptions and cards", () => {
       method: "GET",
     });
   });
+});
+
+describe("server ArcPayClient subscriptions and cards", () => {
+  useSubscriptionsClient();
 
   describe("attach payment, billing hold and terms update", () => {
     const SUB = "22222222-2222-7222-8222-222222222222";
     const HOLD = "33333333-3333-7333-8333-333333333333";
     const PAY = "44444444-4444-7444-8444-444444444444";
-    const base = `${API}/subscriptions-v2/${SUB}`;
+    const base = `${API}/subscriptions/${SUB}`;
 
     it("sends save_card on create payment and initial_payment_id on create subscription", async () => {
       await client.createPayment(
@@ -341,7 +359,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
         { idempotencyKey: IDEMPOTENCY_KEY },
       );
       expect(sent(0).url).toBe(`${API}/payments`);
-      expect(sent(0).body.save_card).toBe(true);
+      expect(sent(0).body?.save_card).toBe(true);
 
       await client.createSubscription(
         {
@@ -355,12 +373,10 @@ describe("server ArcPayClient subscriptions and cards", () => {
         },
         { idempotencyKey: IDEMPOTENCY_KEY },
       );
-      expect(sent(1).body.initial_payment_id).toBe(PAY);
+      expect(sent(1).body?.initial_payment_id).toBe(PAY);
     });
 
-    const cases: Array<
-      [string, () => Promise<unknown>, string, string, unknown]
-    > = [];
+    const cases: [string, () => Promise<unknown>, string, string, unknown][] = [];
     const opts = { idempotencyKey: IDEMPOTENCY_KEY };
     const add = (
       name: string,
@@ -378,12 +394,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
     );
     add(
       "bindBillingHoldPayment",
-      () =>
-        client.bindBillingHoldPayment(
-          SUB,
-          { hold_id: HOLD, payment_id: PAY },
-          opts,
-        ),
+      () => client.bindBillingHoldPayment(SUB, { hold_id: HOLD, payment_id: PAY }, opts),
       "POST",
       `${base}/billing-hold/payment`,
       { hold_id: HOLD, payment_id: PAY },
@@ -454,10 +465,7 @@ describe("server ArcPayClient subscriptions and cards", () => {
             payment_id: PAY,
           }),
       ],
-      [
-        "releaseBillingHold",
-        () => (client as unknown as Loose).releaseBillingHold(SUB, HOLD),
-      ],
+      ["releaseBillingHold", () => (client as unknown as Loose).releaseBillingHold(SUB, HOLD)],
       [
         "paySubscription",
         () => (client as unknown as Loose).paySubscription(SUB, { payment_id: PAY }),

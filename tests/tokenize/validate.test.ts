@@ -21,13 +21,11 @@ describe("validateTokenizeRequest", () => {
   });
 
   it("rejects PAN failing Luhn", () => {
-    expect(() => validateTokenizeRequest({ ...valid, pan: "4242424242424241" })).toThrowError(
-      /luhn/i,
-    );
+    expect(() => validateTokenizeRequest({ ...valid, pan: "4242424242424241" })).toThrow(/luhn/i);
   });
 
   it("rejects PAN with non-digits", () => {
-    expect(() => validateTokenizeRequest({ ...valid, pan: "4242-4242-4242-4242" })).toThrowError(
+    expect(() => validateTokenizeRequest({ ...valid, pan: "4242-4242-4242-4242" })).toThrow(
       ArcPayError,
     );
   });
@@ -38,7 +36,7 @@ describe("validateTokenizeRequest", () => {
   });
 
   it("rejects 4-digit CVV for Visa (3 expected)", () => {
-    expect(() => validateTokenizeRequest({ ...valid, cvv: "1234" })).toThrowError(/cvv/i);
+    expect(() => validateTokenizeRequest({ ...valid, cvv: "1234" })).toThrow(/cvv/i);
   });
 
   it("accepts 4-digit CVV for Amex BIN", () => {
@@ -50,7 +48,7 @@ describe("validateTokenizeRequest", () => {
   it("rejects expired card", () => {
     expect(() =>
       validateTokenizeRequest({ ...valid, expiryMonth: "04", expiryYear: "2026" }),
-    ).toThrowError(/expir/i);
+    ).toThrow(/expir/i);
   });
 
   it("accepts current month", () => {
@@ -60,7 +58,7 @@ describe("validateTokenizeRequest", () => {
   });
 
   it("rejects expiryYear too far in future (>20yr)", () => {
-    expect(() => validateTokenizeRequest({ ...valid, expiryYear: "2099" })).toThrowError(/expir/i);
+    expect(() => validateTokenizeRequest({ ...valid, expiryYear: "2099" })).toThrow(/expir/i);
   });
 
   it("rejects month out of range", () => {

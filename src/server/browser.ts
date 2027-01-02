@@ -10,11 +10,15 @@ const browserServerSDKError = (): ArcPayError =>
     retryable: false,
   });
 
+const refuseBrowserRuntime = (): never => {
+  throw browserServerSDKError();
+};
+
 export class ArcPayClient {
-  constructor(options: ArcPayClientOptions) {
-    void options;
-    throw browserServerSDKError();
-  }
+  /** Initialized during construction, so `new ArcPayClient()` always throws. */
+  readonly unavailable: never = refuseBrowserRuntime();
+
+  constructor(_options: ArcPayClientOptions) {}
 }
 
 export const createArcPayClient = (options: ArcPayClientOptions): ArcPayClient =>
@@ -26,7 +30,6 @@ export type {
   KnownPaymentMethod,
   PaymentMethod,
   CaptureMode,
-  PaymentFlowMode,
   Locale,
   PaymentStatus,
   PaymentOperationType,
@@ -63,6 +66,8 @@ export type {
   BankCardRouteExecutePaymentRequest,
   CardExecutePaymentRequest,
   WalletExecutePaymentRequest,
+  WalletTokenExecutePaymentRequest,
+  WalletTokenPaymentMethod,
   ExecutePaymentRequest,
   ExecutePaymentResponse,
   PaymentNextAction,

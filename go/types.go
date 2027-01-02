@@ -28,8 +28,8 @@ const (
 	AlfaPay   PaymentMethod = "alfapay"
 	Dolyami   PaymentMethod = "dolyami"
 	MirPay    PaymentMethod = "mirpay"
-	ApplePay  PaymentMethod = "applepay"
-	GooglePay PaymentMethod = "googlepay"
+	ApplePay  PaymentMethod = "apple_pay"
+	GooglePay PaymentMethod = "google_pay"
 	BNPL      PaymentMethod = "bnpl"
 )
 
@@ -38,19 +38,6 @@ type CaptureMode string
 const (
 	OneStage CaptureMode = "one_stage"
 	TwoStage CaptureMode = "two_stage"
-)
-
-// PaymentFlowMode is the value of the deprecated payment_mode field.
-//
-// Deprecated: payment modes no longer exist. Responses always carry H2H.
-type PaymentFlowMode string
-
-const (
-	// Deprecated: leave PaymentMode empty in requests.
-	H2H PaymentFlowMode = "h2h"
-	// Deprecated: payment link and checkout session requests ignore it and
-	// ExecutePayment refuses it.
-	Redirect PaymentFlowMode = "redirect"
 )
 
 type PaymentStatus string
@@ -151,6 +138,8 @@ type Payment struct {
 	NextAction *PaymentNextAction `json:"next_action,omitempty"`
 	// PendingAction is the payer step still open for a pending payment.
 	PendingAction *PaymentPendingAction `json:"pending_action,omitempty"`
+	// PayerAsset is the token and network of a crypto payment; nil when the payer pays in the order currency.
+	PayerAsset *PaymentPayerAsset `json:"payer_asset,omitempty"`
 	// Cancellation is returned by CancelPayment and single-payment reads, not by lists.
 	Cancellation *PaymentCancellation `json:"cancellation,omitempty"`
 	// NewAttemptAllowed comes with Cancellation. Create another payment for the same
@@ -164,9 +153,7 @@ type Payment struct {
 	// BankPageURL is a read-only, informational bank-hosted page of the unpaid order,
 	// present only when the bank returned one while the payment was executed. Never
 	// present for direct card payments and never a 3-D Secure page.
-	BankPageURL string `json:"bank_page_url,omitempty"`
-	// Deprecated: always H2H once the payment has been executed.
-	PaymentMode PaymentFlowMode           `json:"payment_mode,omitempty"`
+	BankPageURL string                    `json:"bank_page_url,omitempty"`
 	CaptureMode CaptureMode               `json:"capture_mode,omitempty"`
 	CreatedAt   string                    `json:"created_at"`
 	UpdatedAt   string                    `json:"updated_at"`
@@ -185,14 +172,84 @@ type PaymentPreparationError struct {
 	Currency   Currency `json:"currency"`
 }
 
+// PaymentBankTransferInstructions are the payee details of a pending bank transfer.
+// Show them to the payer; do not log them.
+type PaymentBankTransferInstructions struct {
+	AccountNumber string `json:"account_number"`
+	AccountName   string `json:"account_name,omitempty"`
+	BankName      string `json:"bank_name,omitempty"`
+	// Amount is in minor units of Currency, with AmountExponent.
+	Amount         *int64 `json:"amount,omitempty"`
+	AmountExponent *int32 `json:"amount_exponent,omitempty"`
+	// AmountDisplay is the provider's own text of the amount.
+	AmountDisplay string `json:"amount_display,omitempty"`
+	Currency      string `json:"currency,omitempty"`
+	// ExpiresAt is an RFC 3339 deadline; empty when the provider gave none.
+	ExpiresAt string `json:"expires_at,omitempty"`
+}
+
+// PaymentQRInstructions is a payment QR code: one of QRURL, ImageBase64 (with ContentType)
+// or RawData is present.
+type PaymentQRInstructions struct {
+	QRURL       string `json:"qr_url,omitempty"`
+	ImageBase64 string `json:"image_base64,omitempty"`
+	ContentType string `json:"content_type,omitempty"`
+	RawData     string `json:"raw_data,omitempty"`
+	// CopyCode is text the payer may paste into a banking app instead of scanning.
+	CopyCode  string `json:"copy_code,omitempty"`
+	ExpiresAt string `json:"expires_at,omitempty"`
+}
+
+// PaymentCryptoTransferInstructions say where the payer sends the crypto asset of a crypto
+// payment. Send exactly the quoted PayerAsset.PayerAmount on that network.
+type PaymentCryptoTransferInstructions struct {
+	// Address is the deposit address on the network of the payer asset.
+	Address string `json:"address"`
+	// Tag is a memo or destination tag when the network needs one; send it with the transfer.
+	Tag string `json:"tag,omitempty"`
+	// PaymentURI is a payment URI (for example a wallet deep link) when the provider gave one.
+	PaymentURI string `json:"payment_uri,omitempty"`
+	ExpiresAt  string `json:"expires_at,omitempty"`
+}
+
+// PaymentPayerAsset is the token and network the payer pays with in a crypto payment.
+// It is descriptive only, never money and never added to an amount. PayerAmount and Rate are
+// the provider's quote as decimal strings for display: do not parse them into minor units.
+type PaymentPayerAsset struct {
+	// Code is the token code, for example USDT.
+	Code string `json:"code"`
+	// Network is the token network, for example tron; empty when none was chosen.
+	Network string `json:"network,omitempty"`
+	// PayerAmount is the amount the payer pays; empty until the provider has quoted it.
+	PayerAmount string `json:"payer_amount,omitempty"`
+	// Rate is tokens per 1 unit of the order currency (display only); empty when none was quoted.
+	Rate string `json:"rate,omitempty"`
+}
+
+// PayerAssetRequest is the payer_asset of a create-payment request. It is accepted only for
+// payment_method crypto.
+type PayerAssetRequest struct {
+	// Code is the token code, for example USDT.
+	Code string `json:"code"`
+	// Network is the token network, for example tron; omit when the terminal has one network for the token.
+	Network string `json:"network,omitempty"`
+}
+
 // PaymentPendingAction recovers the payer step when the execute response was lost.
 type PaymentPendingAction struct {
-	// Type is redirect, phone_push or a wallet action name; unknown values can appear later.
+	// Type is redirect, phone_push, bank_transfer, qr, crypto_transfer or a wallet action
+	// name (deeplink, sdk); unknown values can appear later (wait for the webhook).
 	Type string `json:"type"`
 	// RedirectURL is a secret payer link: give it to the payer only, never log it.
 	RedirectURL string `json:"redirect_url,omitempty"`
 	Provider    string `json:"provider,omitempty"`
 	Hint        string `json:"hint,omitempty"`
+	// BankTransfer is set for a bank_transfer action.
+	BankTransfer *PaymentBankTransferInstructions `json:"bank_transfer,omitempty"`
+	// QR is set for a qr action.
+	QR *PaymentQRInstructions `json:"qr,omitempty"`
+	// CryptoTransfer is set for a crypto_transfer action; read it with the payment's PayerAsset.
+	CryptoTransfer *PaymentCryptoTransferInstructions `json:"crypto_transfer,omitempty"`
 }
 
 type PaymentCancellationReason string
@@ -293,10 +350,13 @@ type CreatePaymentRequest struct {
 	CustomerPhone string `json:"customer_phone,omitempty"`
 	// PayerCountry is the payer country (ISO 3166-1 alpha-2, upper case). Send it when known:
 	// country-restricted payment methods are routed only for an allowed country.
-	PayerCountry string            `json:"payer_country,omitempty"`
-	MerchantINN  string            `json:"merchant_inn,omitempty"`
-	Metadata     map[string]string `json:"metadata,omitempty"`
-	FiscalItems  []FiscalItem      `json:"fiscal_items,omitempty"`
+	PayerCountry string `json:"payer_country,omitempty"`
+	// PayerAsset is the crypto token and network the payer pays with. It is accepted only for
+	// payment_method crypto and is descriptive: Currency stays the fiat order currency.
+	PayerAsset  *PayerAssetRequest `json:"payer_asset,omitempty"`
+	MerchantINN string             `json:"merchant_inn,omitempty"`
+	Metadata    map[string]string  `json:"metadata,omitempty"`
+	FiscalItems []FiscalItem       `json:"fiscal_items,omitempty"`
 	// SplitExecutionMode is auto (default), platform or bank_native.
 	SplitExecutionMode string `json:"split_execution_mode,omitempty"`
 	// SplitTemplateID and SplitRules are mutually exclusive.
@@ -356,13 +416,21 @@ type CardBrowserInfo struct {
 	TimezoneOffsetMinutes int    `json:"timezone_offset_minutes,omitempty"`
 	JavaEnabled           *bool  `json:"java_enabled,omitempty"`
 	UserAgent             string `json:"user_agent,omitempty"`
-	WindowSize            string `json:"window_size,omitempty"`
+	// IPAddress is the payer's public address. Only a server that sends the card
+	// itself (SubmitPaymentCard) reports it; it is ignored from everyone else.
+	IPAddress  string `json:"ip_address,omitempty"`
+	WindowSize string `json:"window_size,omitempty"`
 }
 
+// WalletInteraction is the merchant's choice for a wallet/APM execution. Every field is
+// optional: an empty one is not sent and the server applies its default (Provider =
+// payment_method, Surface "merchant_web", Action "redirect"); a sent Provider must match
+// payment_method. A provider wallet method whose route needs a merchant choice is refused
+// by the server with invalid_request when the field it needs is missing.
 type WalletInteraction struct {
-	Provider    PaymentMethod `json:"provider"`
-	Surface     string        `json:"surface"`
-	Action      string        `json:"action"`
+	Provider    PaymentMethod `json:"provider,omitempty"`
+	Surface     string        `json:"surface,omitempty"`
+	Action      string        `json:"action,omitempty"`
 	BackURL     string        `json:"back_url,omitempty"`
 	AppDeepLink string        `json:"app_deep_link,omitempty"`
 	Phone       string        `json:"phone,omitempty"`
@@ -403,23 +471,21 @@ type CardBillingAddress struct {
 	Country string `json:"country"`
 }
 
-// CardExecutePaymentRequest executes bank_card or a card payment method of a payment
-// provider (for example card_direct_az) with a card token. It never carries
-// wallet_interaction; a provider card method usually answers pending with RedirectURL.
+// CardExecutePaymentRequest executes bank_card with a card token. Provider card routes are
+// routes of bank_card, not separate methods. It never carries wallet_interaction; a provider
+// card route can answer pending with RedirectURL.
 type CardExecutePaymentRequest struct {
 	PaymentMethod PaymentMethod `json:"payment_method"`
 	CardTokenID   string        `json:"card_token_id"`
-	// Deprecated: leave empty; the only accepted value is H2H.
-	PaymentMode PaymentFlowMode `json:"payment_mode,omitempty"`
 	// BrowserInfo is optional; nil omits the field and Arc Pay uses its defaults.
 	BrowserInfo *CardBrowserInfo `json:"browser_info,omitempty"`
 	// PayerCountry replaces the payment's own payer country (upper-case ISO alpha-2).
 	PayerCountry string `json:"payer_country,omitempty"`
-	// CustomerName is the cardholder name, for a provider card method that requires it.
+	// CustomerName is the cardholder name, for a provider card route that requires it.
 	CustomerName string `json:"customer_name,omitempty"`
-	// CustomerPhone overrides the payment's customer phone; provider card methods only.
+	// CustomerPhone overrides the payment's customer phone; provider card routes only.
 	CustomerPhone string `json:"customer_phone,omitempty"`
-	// Billing is the cardholder address, for a provider card method that requires it.
+	// Billing is the cardholder address, for a provider card route that requires it.
 	Billing *CardBillingAddress `json:"billing,omitempty"`
 }
 
@@ -432,8 +498,6 @@ func (CardExecutePaymentRequest) executePaymentRequest() {}
 // resolved route needs them (payment_missing_buyer_field). PaymentMethod is always
 // bank_card; the field is not part of the struct.
 type BankCardRouteExecutePaymentRequest struct {
-	// Deprecated: leave empty; the only accepted value is H2H.
-	PaymentMode  PaymentFlowMode  `json:"payment_mode,omitempty"`
 	CardTokenID  string           `json:"card_token_id,omitempty"`
 	BrowserInfo  *CardBrowserInfo `json:"browser_info,omitempty"`
 	PayerCountry string           `json:"payer_country,omitempty"`
@@ -455,26 +519,81 @@ func (r BankCardRouteExecutePaymentRequest) MarshalJSON() ([]byte, error) {
 	}{PaymentMethod: BankCard, plain: plain(r)})
 }
 
+// WalletExecutePaymentRequest executes a wallet or APM method. WalletInteraction is
+// optional: a zero value is not sent, and whether the method's route needs one is the
+// server's decision (invalid_request names it).
 type WalletExecutePaymentRequest struct {
-	PaymentMethod PaymentMethod `json:"payment_method"`
-	// Deprecated: leave empty; the only accepted value is H2H.
-	PaymentMode       PaymentFlowMode   `json:"payment_mode,omitempty"`
-	WalletInteraction WalletInteraction `json:"wallet_interaction"`
+	PaymentMethod     PaymentMethod     `json:"payment_method"`
+	WalletInteraction WalletInteraction `json:"wallet_interaction,omitzero"`
 	// PayerCountry replaces the payment's own payer country (upper-case ISO alpha-2).
 	PayerCountry string `json:"payer_country,omitempty"`
 }
 
 func (WalletExecutePaymentRequest) executePaymentRequest() {}
 
+// Error codes of the wallet-token flow (Error.Code).
+const (
+	// ErrorCodeWalletTokenInvalid: the token cannot be verified or decrypted (HTTP 400).
+	ErrorCodeWalletTokenInvalid = "wallet_token_invalid"
+	// ErrorCodeWalletTokenExpired: the token expired or was already used (HTTP 409). Ask the
+	// payer to authorize again and request a new ticket.
+	ErrorCodeWalletTokenExpired = "wallet_token_expired"
+	// ErrorCodeWalletNotConfigured: the merchant has no wallet keys for the provider (HTTP 503).
+	ErrorCodeWalletNotConfigured = "wallet_not_configured"
+)
+
+// WalletTokenProvider names the wallet that produced a token in the card-entry request.
+type WalletTokenProvider string
+
+const (
+	WalletTokenProviderApplePay  WalletTokenProvider = "apple_pay"
+	WalletTokenProviderGooglePay WalletTokenProvider = "google_pay"
+)
+
+// CardEntryWalletTokenRequest is the body the payer's browser sends to the card-entry host
+// (POST /card-entry/wallet-token, header X-Card-Entry-Ticket). It is browser-only: a server
+// never receives or forwards a wallet token. The type documents the contract.
+type CardEntryWalletTokenRequest struct {
+	Provider WalletTokenProvider `json:"provider"`
+	// Token is the wallet's payment token as returned (a JSON object, or the JSON string
+	// Google Pay returns). Up to 16 KiB in total. Never log it.
+	Token json.RawMessage `json:"token"`
+}
+
+// CardEntryWalletTokenResponse is the answer of card-entry; pass WalletTokenID to
+// ExecutePayment in a WalletTokenExecutePaymentRequest.
+type CardEntryWalletTokenResponse struct {
+	WalletTokenID string `json:"wallet_token_id"`
+	CardMask      string `json:"card_mask"`
+	CardScheme    string `json:"card_scheme"`
+	CardBIN       string `json:"card_bin"`
+	ExpiresIn     int    `json:"expires_in"`
+	ExpiresAt     string `json:"expires_at"`
+}
+
+// WalletTokenExecutePaymentRequest executes apple_pay or google_pay. With the wallet_token_id the
+// payer's browser got from card-entry the payment runs on the wallet_token route; without it the
+// payment asks for a provider payment page (RedirectURL) or is refused with wallet_token_required.
+// It never carries card_token_id or wallet_interaction. The token is single-use and short-lived.
+type WalletTokenExecutePaymentRequest struct {
+	// PaymentMethod is apple_pay or google_pay.
+	PaymentMethod PaymentMethod `json:"payment_method"`
+	WalletTokenID string        `json:"wallet_token_id,omitempty"`
+	// PayerCountry replaces the payment's own payer country (upper-case ISO alpha-2).
+	PayerCountry string `json:"payer_country,omitempty"`
+	// CustomerName is the cardholder name from the payment sheet; the bank requires it.
+	CustomerName string `json:"customer_name,omitempty"`
+}
+
+func (WalletTokenExecutePaymentRequest) executePaymentRequest() {}
+
 type ExecutePaymentResponse struct {
 	PaymentID        string        `json:"payment_id"`
 	Status           PaymentStatus `json:"status"`
 	AuthorizedAmount *int64        `json:"authorized_amount,omitempty"`
 	PaymentMethod    PaymentMethod `json:"payment_method,omitempty"` // the executed method
-	// Deprecated: always H2H.
-	PaymentMode      PaymentFlowMode `json:"payment_mode,omitempty"`
-	LiabilityShifted *bool           `json:"liability_shifted,omitempty"`
-	CardTokenID      string          `json:"card_token_id,omitempty"`
+	LiabilityShifted *bool         `json:"liability_shifted,omitempty"`
+	CardTokenID      string        `json:"card_token_id,omitempty"`
 	// RedirectURL is the provider-hosted page to send the buyer to (same address as
 	// WalletAction.URL). Use it as returned, for this payment only.
 	RedirectURL string `json:"redirect_url,omitempty"`
@@ -515,10 +634,13 @@ type BrowserPostField struct {
 }
 
 type ChargeSavedCardRequest struct {
-	Amount        int64             `json:"amount"`
-	Currency      Currency          `json:"currency"`
-	CardTokenID   string            `json:"card_token_id"`
-	CustomerID    string            `json:"customer_id"`
+	Amount      int64    `json:"amount"`
+	Currency    Currency `json:"currency"`
+	CardTokenID string   `json:"card_token_id"`
+	CustomerID  string   `json:"customer_id"`
+	// CaptureMode is OneStage (default, debits at once) or TwoStage (only holds the
+	// amount until capture or void; an uncaptured hold is voided after 72 hours).
+	CaptureMode   CaptureMode       `json:"capture_mode,omitempty"`
 	ExternalID    string            `json:"external_id,omitempty"`
 	Description   string            `json:"description,omitempty"`
 	Metadata      map[string]string `json:"metadata,omitempty"`
@@ -544,13 +666,11 @@ type CompleteThreeDSMethodRequest struct {
 }
 
 type AvailablePaymentMethod struct {
-	Method PaymentMethod `json:"method"`
-	// Deprecated: always H2H.
-	PaymentMode       PaymentFlowMode `json:"payment_mode"`
-	DisplayName       string          `json:"display_name"`
-	IsActive          bool            `json:"is_active"`
-	UnavailableReason string          `json:"unavailable_reason,omitempty"`
-	IconURL           string          `json:"icon_url,omitempty"`
+	Method            PaymentMethod `json:"method"`
+	DisplayName       string        `json:"display_name"`
+	IsActive          bool          `json:"is_active"`
+	UnavailableReason string        `json:"unavailable_reason,omitempty"`
+	IconURL           string        `json:"icon_url,omitempty"`
 	// SupportedCurrencies are the currencies the method can be paid in right now
 	// (sorted), computed from the routes that can run at this moment. Empty when
 	// IsActive is false. A payment in another currency is refused with
@@ -607,7 +727,7 @@ type MethodCapabilities struct {
 	PartialCapture  string `json:"partial_capture,omitempty"`
 	SaveCard        string `json:"save_card,omitempty"`
 	SavedCardCharge string `json:"saved_card_charge,omitempty"`
-	// Interaction: card_entry, redirect, payer_input, instructions or qr_code.
+	// Interaction: card_entry, redirect, payer_input, instructions, qr_code, app_redirect or wallet_token.
 	Interaction string `json:"interaction,omitempty"`
 	// ThreeDS: embedded or redirect, for card_entry only.
 	ThreeDS string `json:"three_ds,omitempty"`
@@ -629,17 +749,21 @@ type CreateLinkRequest struct {
 	// Amount is in minor units. Zero lets the buyer of a one_time or reusable link
 	// enter it; an invoice link takes it from Items. A recurring link and an invoice
 	// link without items need a positive amount.
-	Amount             int64               `json:"amount"`
-	Currency           Currency            `json:"currency"`
-	Description        string              `json:"description,omitempty"`
-	Environment        string              `json:"environment,omitempty"`
-	MaxUses            *int                `json:"max_uses,omitempty"`
-	ExpiresAt          string              `json:"expires_at,omitempty"`
-	CustomerName       string              `json:"customer_name,omitempty"`
-	CustomerID         string              `json:"customer_id,omitempty"`
-	CustomerEmail      string              `json:"customer_email,omitempty"`
-	DueDate            string              `json:"due_date,omitempty"`
-	RedirectURL        string              `json:"redirect_url,omitempty"`
+	Amount   int64    `json:"amount"`
+	Currency Currency `json:"currency"`
+	// Deprecated: the API refuses a non-blank value with invalid_request; Arc Pay writes the text.
+	Description   string `json:"description,omitempty"`
+	Environment   string `json:"environment,omitempty"`
+	MaxUses       *int   `json:"max_uses,omitempty"`
+	ExpiresAt     string `json:"expires_at,omitempty"`
+	CustomerName  string `json:"customer_name,omitempty"`
+	CustomerID    string `json:"customer_id,omitempty"`
+	CustomerEmail string `json:"customer_email,omitempty"`
+	DueDate       string `json:"due_date,omitempty"`
+	RedirectURL   string `json:"redirect_url,omitempty"`
+	// CallbackURL is the webhook endpoint of payments created from this link.
+	CallbackURL string `json:"callback_url,omitempty"`
+	// Deprecated: use CallbackURL. The API accepts both.
 	WebhookURL         string              `json:"webhook_url,omitempty"`
 	ExternalOrderID    string              `json:"external_order_id,omitempty"`
 	Metadata           map[string]string   `json:"metadata,omitempty"`
@@ -660,10 +784,8 @@ type BillingConfig struct {
 }
 
 type LinkPaymentMethod struct {
-	Method PaymentMethod `json:"method"`
-	// Deprecated: leave empty in requests (the API ignores it); responses carry H2H.
-	PaymentMode PaymentFlowMode `json:"payment_mode,omitempty"`
-	DisplayName string          `json:"display_name,omitempty"`
+	Method      PaymentMethod `json:"method"`
+	DisplayName string        `json:"display_name,omitempty"`
 }
 
 type LinkItem struct {
@@ -678,37 +800,39 @@ type LinkItem struct {
 }
 
 type Link struct {
-	ID                 string              `json:"id"`
-	TenantID           string              `json:"tenant_id,omitempty"`
-	OrganizationID     string              `json:"organization_id,omitempty"`
-	ShortCode          string              `json:"short_code"`
-	LinkType           string              `json:"link_type"`
-	Status             string              `json:"status"`
-	Environment        string              `json:"environment"`
-	Amount             int64               `json:"amount"`
-	Currency           Currency            `json:"currency"`
-	CreatedAt          string              `json:"created_at,omitempty"`
-	UpdatedAt          string              `json:"updated_at,omitempty"`
-	Description        string              `json:"description,omitempty"`
-	URL                string              `json:"url"`
-	MaxUses            *int                `json:"max_uses,omitempty"`
-	UsesCount          int                 `json:"uses_count,omitempty"`
-	ExpiresAt          string              `json:"expires_at,omitempty"`
-	CustomerName       string              `json:"customer_name,omitempty"`
-	CustomerID         string              `json:"customer_id,omitempty"`
-	CustomerEmail      string              `json:"customer_email,omitempty"`
-	DueDate            string              `json:"due_date,omitempty"`
-	ExternalOrderID    string              `json:"external_order_id,omitempty"`
-	PaymentMethods     []LinkPaymentMethod `json:"payment_methods"`
-	RedirectURL        string              `json:"redirect_url,omitempty"`
-	WebhookURL         string              `json:"webhook_url,omitempty"`
-	Items              []LinkItem          `json:"items,omitempty"`
-	TrialItems         []LinkItem          `json:"trial_items,omitempty"`
-	BillingConfig      *BillingConfig      `json:"billing_config,omitempty"`
-	Metadata           map[string]string   `json:"metadata,omitempty"`
-	CaptureMode        CaptureMode         `json:"capture_mode"`
-	AutocompletionDate string              `json:"autocompletion_date,omitempty"`
-	Locale             string              `json:"locale,omitempty"`
+	ID              string              `json:"id"`
+	TenantID        string              `json:"tenant_id,omitempty"`
+	OrganizationID  string              `json:"organization_id,omitempty"`
+	ShortCode       string              `json:"short_code"`
+	LinkType        string              `json:"link_type"`
+	Status          string              `json:"status"`
+	Environment     string              `json:"environment"`
+	Amount          int64               `json:"amount"`
+	Currency        Currency            `json:"currency"`
+	CreatedAt       string              `json:"created_at,omitempty"`
+	UpdatedAt       string              `json:"updated_at,omitempty"`
+	Description     string              `json:"description,omitempty"`
+	URL             string              `json:"url"`
+	MaxUses         *int                `json:"max_uses,omitempty"`
+	UsesCount       int                 `json:"uses_count,omitempty"`
+	ExpiresAt       string              `json:"expires_at,omitempty"`
+	CustomerName    string              `json:"customer_name,omitempty"`
+	CustomerID      string              `json:"customer_id,omitempty"`
+	CustomerEmail   string              `json:"customer_email,omitempty"`
+	DueDate         string              `json:"due_date,omitempty"`
+	ExternalOrderID string              `json:"external_order_id,omitempty"`
+	PaymentMethods  []LinkPaymentMethod `json:"payment_methods"`
+	RedirectURL     string              `json:"redirect_url,omitempty"`
+	CallbackURL     string              `json:"callback_url,omitempty"`
+	// Deprecated: use CallbackURL.
+	WebhookURL         string            `json:"webhook_url,omitempty"`
+	Items              []LinkItem        `json:"items,omitempty"`
+	TrialItems         []LinkItem        `json:"trial_items,omitempty"`
+	BillingConfig      *BillingConfig    `json:"billing_config,omitempty"`
+	Metadata           map[string]string `json:"metadata,omitempty"`
+	CaptureMode        CaptureMode       `json:"capture_mode"`
+	AutocompletionDate string            `json:"autocompletion_date,omitempty"`
+	Locale             string            `json:"locale,omitempty"`
 }
 
 type CreateCheckoutSessionRequest struct {
@@ -742,6 +866,18 @@ type CheckoutSession struct {
 // requires_3ds, completed, failed or canceled. Treat an unknown value as in progress.
 type CheckoutSessionStatus string
 
+// CheckoutSessionPayment is one payment of a hosted checkout session.
+type CheckoutSessionPayment struct {
+	ID string `json:"id"`
+	// Attempt is the attempt number within the session, from 1.
+	Attempt int           `json:"attempt,omitempty"`
+	Status  PaymentStatus `json:"status"`
+	// Amount is in minor units of Currency.
+	Amount    int64    `json:"amount"`
+	Currency  Currency `json:"currency"`
+	CreatedAt string   `json:"created_at"`
+}
+
 // CheckoutSessionDetails is the result of GET /checkout/sessions/{id}: what was sent when the
 // session was created plus its progress. A session lives 6 hours; after ExpiresAt the read
 // returns 404. The session status is not a payment status: confirm money with PaymentStatus
@@ -759,9 +895,11 @@ type CheckoutSessionDetails struct {
 	Locale        string                `json:"locale,omitempty"`
 	PaymentID     string                `json:"payment_id,omitempty"`
 	PaymentStatus PaymentStatus         `json:"payment_status,omitempty"`
-	Metadata      map[string]string     `json:"metadata,omitempty"`
-	CreatedAt     string                `json:"created_at"`
-	ExpiresAt     string                `json:"expires_at"`
+	// Payments is every payment of the session, oldest first; nil when the list could not be read.
+	Payments  []CheckoutSessionPayment `json:"payments,omitempty"`
+	Metadata  map[string]string        `json:"metadata,omitempty"`
+	CreatedAt string                   `json:"created_at"`
+	ExpiresAt string                   `json:"expires_at"`
 }
 
 // ListPaymentsQuery is the query of GET /payments. Every filter takes a single value;
@@ -797,12 +935,10 @@ type ListAvailablePaymentMethodsQuery struct {
 
 // PaymentMethodsSummaryMethod is one payment method inside the summary.
 type PaymentMethodsSummaryMethod struct {
-	Method PaymentMethod `json:"method"`
-	// Deprecated: always H2H.
-	PaymentMode PaymentFlowMode `json:"payment_mode"`
-	DisplayName string          `json:"display_name"`
-	IsActive    bool            `json:"is_active"`
-	Interaction string          `json:"interaction,omitempty"`
+	Method      PaymentMethod `json:"method"`
+	DisplayName string        `json:"display_name"`
+	IsActive    bool          `json:"is_active"`
+	Interaction string        `json:"interaction,omitempty"`
 }
 
 // PaymentMethodsSummaryCountry lists the methods of one payer country.

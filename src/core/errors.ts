@@ -62,5 +62,8 @@ export const isNetworkError = (e: unknown): e is ArcPayError =>
 export const isChallengeAborted = (e: unknown): e is ArcPayError =>
   e instanceof ArcPayError && e.type === "challenge_aborted";
 
+/** `String()` of input that JavaScript callers may pass outside its declared type. */
+export const describeInput = (value: unknown): string => String(value);
+
 export const validationError = (code: string, message: string): ArcPayError =>
   new ArcPayError({ type: "validation_error", code, message, retryable: false });

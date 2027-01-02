@@ -11,7 +11,7 @@ export type CustomerTransferStatus =
   | "outcome_unknown"
   | "returned";
 /** Hosted session lifecycle state. Unknown future values remain assignable. */
-export type CustomerTransferSessionStatus =
+type CustomerTransferSessionStatus =
   | "created"
   | "destination_attached"
   | "submitted"
@@ -24,24 +24,18 @@ export type CustomerTransferSessionStatus =
   | "canceled"
   | "failed"
   | (string & {});
-export type CustomerTransferSessionOtpStatus =
-  | "not_required"
-  | "pending"
-  | "verified"
-  | "locked"
-  | (string & {});
-export type CustomerTransferSessionReservationStatus =
-  | "pending"
-  | "reserved"
-  | "consumed"
-  | "released"
-  | "failed"
-  | (string & {});
+type CustomerTransferSessionOtpStatus =
+  "not_required" | "pending" | "verified" | "locked" | (string & {});
+type CustomerTransferSessionReservationStatus =
+  "pending" | "reserved" | "consumed" | "released" | "failed" | (string & {});
 export type CustomerTransferEnvironment = "sandbox" | "live";
 export interface CreateCustomerTransferSessionRequest {
   amount: number;
   currency: string;
-  external_reference: string;
+  /** Your order reference. Send it or `external_reference`. */
+  external_id?: string;
+  /** @deprecated Use `external_id`; the API accepts both. */
+  external_reference?: string;
   /** Optional; not used by pricing, routing or banks. */
   purpose_code?: string;
   customer_reference?: string;
@@ -69,6 +63,8 @@ export interface CustomerTransferSession {
   environment: CustomerTransferEnvironment;
   expires_at: string;
   hosted_url?: string;
+  external_id?: string;
+  /** @deprecated Use `external_id`. */
   external_reference?: string;
   customer_reference?: string;
   disbursement_id?: string;
@@ -92,7 +88,7 @@ export interface CustomerTransferSession {
   updated_at?: string;
   version?: number;
   /** Safe indicators only; merchant-bound values are never returned. */
-  bound_recipient_fields?: Array<"first_name" | "last_name" | "middle_name" | "email">;
+  bound_recipient_fields?: ("first_name" | "last_name" | "middle_name" | "email")[];
   card?: {
     card_mask?: string;
     card_scheme?: string;
@@ -125,6 +121,8 @@ export interface CreateCustomerDisbursementRequest {
   /** Optional; not used by pricing, routing or banks. */
   purpose_code?: string;
   card_token_id: string;
+  external_id?: string;
+  /** @deprecated Use `external_id`; the API accepts both. */
   external_reference?: string;
   customer_reference?: string;
   description?: string;
@@ -133,6 +131,48 @@ export interface CreateCustomerDisbursementRequest {
   recipient_phone?: string;
   recipient_profile?: PayoutPartyProfile;
   sender_profile?: PayoutPartyProfile;
+}
+
+/** Direct API SBP transfer to a phone number. The route, source and payer authority are server-owned. */
+export interface CreateCustomerSbpDisbursementRequest {
+  /** Positive amount in kopecks (minor units of RUB). */
+  amount: number;
+  currency: "RUB";
+  /** The `member_id` of `listCustomerSbpBanks`, sent as returned. */
+  recipient_bank_member_id: string;
+  /** E.164: a leading `+` and 10 to 15 digits. */
+  recipient_phone: string;
+  /**
+   * Masked recipient name as the bank shows it. Optional: a transfer is paid without it. When sent it is
+   * checked against the mask the bank returns for the phone, and a mismatch refuses the transfer before
+   * any money moves. The transfer carries the bank's mask as `recipient_pam`, for information.
+   */
+  recipient_pam?: string;
+  /** Optional; stored and returned on reads, not sent to the bank. */
+  purpose_code?: string;
+  external_id?: string;
+  /** @deprecated Use `external_id`; the API accepts both. */
+  external_reference?: string;
+  customer_reference?: string;
+  /** Payment purpose text for the bank, when the bank takes one. */
+  description?: string;
+  recipient_profile?: PayoutPartyProfile;
+}
+
+/** A bank the SBP payout route of your account can pay to. */
+export interface CustomerSbpBank {
+  /** Pass it as `recipient_bank_member_id`. */
+  member_id: string;
+  member_name: string;
+  member_name_rus?: string;
+  bic?: string;
+  effective_date?: string;
+  scenarios?: string[];
+}
+
+export interface CustomerSbpBankList {
+  banks: CustomerSbpBank[];
+  last_updated?: string;
 }
 
 export interface TokenizeCustomerDisbursementCardResponse {
@@ -152,7 +192,9 @@ export interface CustomerDisbursement {
   disbursement_id: string;
   /** Current version to supply as expected_version when canceling. */
   version?: number;
-  /** Merchant-owned order or transfer reference. */
+  /** Your order or transfer reference. */
+  external_id?: string;
+  /** @deprecated Use `external_id`. */
   external_reference?: string;
   customer_reference?: string;
   /** Merchant or provider reference for the selected recipient destination. */
@@ -168,6 +210,15 @@ export interface CustomerDisbursement {
   rail: CustomerTransferRail;
   provider_operation_id?: string;
   failed_reason?: string;
+  /**
+   * Machine-readable reason of a `failed` or `returned` transfer, from the payment `decline_code`
+   * vocabulary. Treat an unknown value as a generic refusal.
+   */
+  decline_code?: string;
+  /** Set on a `canceled` transfer that a session replaced: the payout continues in that transfer. */
+  replaced_by_disbursement_id?: string;
+  /** `bank_backref` sent when the transfer was created. */
+  bank_backref?: string;
   retry_policy?:
     "do_not_retry" | "retry_later" | "change_details" | "contact_support" | "reconcile_first";
   manual_reconciliation_required?: boolean;
@@ -177,6 +228,10 @@ export interface CustomerDisbursement {
   bank_auth_code?: string;
   /** Masked recipient card (first six and last four digits) for card rails. */
   card_mask?: string;
+  /** Recipient name mask the bank returned for an SBP transfer, when it returns one. */
+  recipient_pam?: string;
+  /** Masked recipient phone, wallet or account of a non-card rail; only the last digits are visible. */
+  recipient_destination_mask?: string;
   created_at: string;
   updated_at: string;
   completed_at?: string;

@@ -14,10 +14,10 @@ describe("env", () => {
     expect(() => validatePublishableKey("pk_live_x")).not.toThrow();
   });
   it("validatePublishableKey rejects sk_ keys (server-only)", () => {
-    expect(() => validatePublishableKey("sk_test_x")).toThrowError(ArcPayError);
+    expect(() => validatePublishableKey("sk_test_x")).toThrow(ArcPayError);
   });
   it("validatePublishableKey rejects empty / non-string", () => {
-    expect(() => validatePublishableKey("")).toThrowError(ArcPayError);
-    expect(() => validatePublishableKey(undefined as unknown as string)).toThrowError(ArcPayError);
+    expect(() => validatePublishableKey("")).toThrow(ArcPayError);
+    expect(() => validatePublishableKey(undefined as unknown as string)).toThrow(ArcPayError);
   });
 });

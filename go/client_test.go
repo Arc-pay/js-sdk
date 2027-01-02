@@ -3,6 +3,7 @@ package arcpay
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -323,27 +324,8 @@ func TestCreatePaymentDoesNotRetryArcPayTimeoutResponse(t *testing.T) {
 	}
 }
 
-func TestExecutePaymentRefusesNonH2HMode(t *testing.T) {
-	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = client.ExecutePayment(context.Background(), "pay_1", CardExecutePaymentRequest{
-		PaymentMethod: BankCard,
-		CardTokenID:   "tok_1",
-		PaymentMode:   Redirect,
-	}, IdempotencyOptions{IdempotencyKey: testIdempotencyKey})
-	var apiErr *Error
-	if !AsError(err, &apiErr) {
-		t.Fatalf("expected *Error, got %T", err)
-	}
-	if apiErr.Code != "invalid_payment_mode" {
-		t.Fatalf("code = %q", apiErr.Code)
-	}
-}
-
-func TestOmittedPaymentModeIsSentAsH2H(t *testing.T) {
-	client, requests := recordingClient(t, http.StatusOK, `{"payment_id":"pay_1","status":"pending","payment_mode":"h2h","bank_page_url":"https://bank.example/page"}`)
+func TestPaymentModeIsNeverSent(t *testing.T) {
+	client, requests := recordingClient(t, http.StatusOK, `{"payment_id":"pay_1","status":"pending","bank_page_url":"https://bank.example/page"}`)
 	key := IdempotencyOptions{IdempotencyKey: testIdempotencyKey}
 	response, err := client.ExecutePayment(context.Background(), "pay_1", CardExecutePaymentRequest{PaymentMethod: BankCard, CardTokenID: "tok_1"}, key)
 	if err != nil {
@@ -352,27 +334,24 @@ func TestOmittedPaymentModeIsSentAsH2H(t *testing.T) {
 	if response.BankPageURL != "https://bank.example/page" {
 		t.Fatalf("bank_page_url = %q", response.BankPageURL)
 	}
-	methods := []LinkPaymentMethod{{Method: BankCard}, {Method: SBP, PaymentMode: Redirect}}
+	methods := []LinkPaymentMethod{{Method: BankCard}, {Method: SBP}}
 	if _, err = client.CreateCheckoutSession(context.Background(), CreateCheckoutSessionRequest{Amount: 100, Currency: RUB, CaptureMode: OneStage, PaymentMethods: methods}, key); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = client.CreateLink(context.Background(), CreateLinkRequest{LinkType: "one_time", Amount: 100, Currency: RUB, CaptureMode: OneStage, PaymentMethods: methods}, key); err != nil {
 		t.Fatal(err)
 	}
-	assertJSONBody(t, (*requests)[0].body, `{"payment_method":"bank_card","card_token_id":"tok_1","payment_mode":"h2h"}`)
-	const sentMethods = `"payment_methods":[{"method":"bank_card","payment_mode":"h2h"},{"method":"sbp","payment_mode":"redirect"}]`
+	assertJSONBody(t, (*requests)[0].body, `{"payment_method":"bank_card","card_token_id":"tok_1"}`)
+	const sentMethods = `"payment_methods":[{"method":"bank_card"},{"method":"sbp"}]`
 	for _, request := range (*requests)[1:] {
 		if !strings.Contains(request.body, sentMethods) {
 			t.Fatalf("body = %s, want %s", request.body, sentMethods)
 		}
 	}
-	if methods[0].PaymentMode != "" {
-		t.Fatalf("caller's slice was modified: %+v", methods)
-	}
 }
 
 func TestCardExecutePaymentRequestBrowserInfoIsOptional(t *testing.T) {
-	omitted, err := json.Marshal(CardExecutePaymentRequest{PaymentMethod: BankCard, CardTokenID: "tok_1", PaymentMode: H2H})
+	omitted, err := json.Marshal(CardExecutePaymentRequest{PaymentMethod: BankCard, CardTokenID: "tok_1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -380,7 +359,7 @@ func TestCardExecutePaymentRequestBrowserInfoIsOptional(t *testing.T) {
 		t.Fatalf("nil BrowserInfo must be omitted, got %s", omitted)
 	}
 	set, err := json.Marshal(CardExecutePaymentRequest{
-		PaymentMethod: BankCard, CardTokenID: "tok_1", PaymentMode: H2H,
+		PaymentMethod: BankCard, CardTokenID: "tok_1",
 		BrowserInfo: &CardBrowserInfo{Language: "ru-RU", ScreenWidth: 1920},
 	})
 	if err != nil {
@@ -397,7 +376,7 @@ func TestExecutePaymentDecodesTypedWalletAction(t *testing.T) {
 		_, _ = w.Write([]byte(`{
 			"payment_id":"pay_1",
 			"status":"pending",
-			"payment_mode":"h2h",
+			
 			"wallet_action":{
 				"provider":"sberpay",
 				"action":"qr",
@@ -414,7 +393,6 @@ func TestExecutePaymentDecodesTypedWalletAction(t *testing.T) {
 	}
 	result, err := client.ExecutePayment(context.Background(), "pay_1", WalletExecutePaymentRequest{
 		PaymentMethod: SberPay,
-		PaymentMode:   H2H,
 		WalletInteraction: WalletInteraction{
 			Provider: SberPay,
 			Surface:  "merchant_web",
@@ -435,13 +413,13 @@ func TestExecutePaymentDecodesTypedWalletAction(t *testing.T) {
 	}
 }
 
-func TestExecutePaymentSendsProviderCardMethodWithCardData(t *testing.T) {
+func TestExecutePaymentSendsProviderCardRouteWithCardData(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Fatal(err)
 		}
-		if body["payment_method"] != "card_direct_az" || body["card_token_id"] != "tok_1" || body["payer_country"] != "AZ" {
+		if body["payment_method"] != "bank_card" || body["card_token_id"] != "tok_1" || body["payer_country"] != "AZ" {
 			t.Fatalf("unexpected body %#v", body)
 		}
 		if _, ok := body["wallet_interaction"]; ok {
@@ -451,7 +429,7 @@ func TestExecutePaymentSendsProviderCardMethodWithCardData(t *testing.T) {
 			t.Fatalf("buyer fields missing: %#v", body)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"payment_id":"pay_az","status":"pending","redirect_url":"https://provider.example/3ds","wallet_action":{"provider":"card_direct_az","action":"redirect","url":"https://provider.example/3ds"}}`))
+		_, _ = w.Write([]byte(`{"payment_id":"pay_az","status":"pending","redirect_url":"https://provider.example/3ds","wallet_action":{"provider":"bank_card","action":"redirect","url":"https://provider.example/3ds"}}`))
 	}))
 	defer server.Close()
 
@@ -460,9 +438,8 @@ func TestExecutePaymentSendsProviderCardMethodWithCardData(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := client.ExecutePayment(context.Background(), "pay_az", CardExecutePaymentRequest{
-		PaymentMethod: "card_direct_az",
+		PaymentMethod: "bank_card",
 		CardTokenID:   "tok_1",
-		PaymentMode:   H2H,
 		PayerCountry:  "AZ",
 		CustomerName:  "Aysel Mammadova",
 		CustomerPhone: "+994501234567",
@@ -483,7 +460,7 @@ func TestListAvailablePaymentMethodsSendsCurrencyAndPayerCountry(t *testing.T) {
 			t.Fatalf("unexpected request %s", r.URL.String())
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[{"method":"airtel_gh","payment_mode":"h2h","display_name":"Airtel","is_active":true,"supported_currencies":["GHS"],"supported_countries":["GH"],"any_country":false,"payer_input":{"customer_action":"direct","fields":[{"name":"phone","type":"phone","required":true}]}}]`))
+		_, _ = w.Write([]byte(`[{"method":"airtel_gh","display_name":"Airtel","is_active":true,"supported_currencies":["GHS"],"supported_countries":["GH"],"any_country":false,"payer_input":{"customer_action":"direct","fields":[{"name":"phone","type":"phone","required":true}]}}]`))
 	}))
 	defer server.Close()
 
@@ -634,7 +611,7 @@ func TestCreateLinkDecodesFullLinkShape(t *testing.T) {
 			"customer_email":"ivan@example.test",
 			"due_date":"2026-06-15",
 			"external_order_id":"order_1",
-			"payment_methods":[{"method":"bank_card","payment_mode":"h2h","display_name":"Card"}],
+			"payment_methods":[{"method":"bank_card","display_name":"Card"}],
 			"redirect_url":"https://merchant.example/return",
 			"webhook_url":"https://merchant.example/webhook",
 			"items":[{"name":"Plan","quantity":"1","unit_price":10000,"vat_rate":20}],
@@ -657,7 +634,7 @@ func TestCreateLinkDecodesFullLinkShape(t *testing.T) {
 		Currency:    RUB,
 		CaptureMode: OneStage,
 		PaymentMethods: []LinkPaymentMethod{
-			{Method: BankCard, PaymentMode: H2H},
+			{Method: BankCard},
 		},
 		BillingConfig: &BillingConfig{IntervalType: "month", IntervalCount: 1},
 	}, IdempotencyOptions{IdempotencyKey: testIdempotencyKey})
@@ -738,6 +715,37 @@ func TestChargeSavedCardSendsStoredCredentialFields(t *testing.T) {
 	}
 }
 
+func TestChargeSavedCardSendsCaptureModeAndOmitsItByDefault(t *testing.T) {
+	var seen map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&seen); err != nil {
+			t.Fatal(err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"payment_id":"11111111-1111-1111-1111-111111111111","status":"authorized"}`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123", APIBase: server.URL + "/v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := ChargeSavedCardRequest{Amount: 10000, Currency: RUB, CardTokenID: "22222222-2222-2222-2222-222222222222", CustomerID: "customer-1"}
+	if _, err = client.ChargeSavedCard(context.Background(), req, IdempotencyOptions{IdempotencyKey: testIdempotencyKey}); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := seen["capture_mode"]; present {
+		t.Fatalf("capture_mode must be omitted by default: %#v", seen)
+	}
+	req.CaptureMode = TwoStage
+	if _, err = client.ChargeSavedCard(context.Background(), req, IdempotencyOptions{IdempotencyKey: testIdempotencyKey}); err != nil {
+		t.Fatal(err)
+	}
+	if seen["capture_mode"] != "two_stage" {
+		t.Fatalf("capture_mode was not serialized: %#v", seen)
+	}
+}
+
 func TestChargeSavedCardOmitsStoredCredentialFieldsByDefault(t *testing.T) {
 	raw, err := json.Marshal(ChargeSavedCardRequest{Amount: 1, Currency: RUB, CardTokenID: "t", CustomerID: "c"})
 	if err != nil {
@@ -768,7 +776,7 @@ func TestWalletActionDecodesParams(t *testing.T) {
 
 func TestAvailablePaymentMethodDecodesCapabilities(t *testing.T) {
 	var m AvailablePaymentMethod
-	body := `{"method":"bank_card","payment_mode":"h2h","display_name":"Card","is_active":true,"capabilities":{"refund":"all","two_stage":"none","interaction":"card_entry","interactions":["card_entry","redirect"],"payer_fields":"some","required_payer_fields":["customer_name","billing.line1"],"three_ds":"redirect","return_url_policy":"required"}}`
+	body := `{"method":"bank_card","display_name":"Card","is_active":true,"capabilities":{"refund":"all","two_stage":"none","interaction":"card_entry","interactions":["card_entry","redirect"],"payer_fields":"some","required_payer_fields":["customer_name","billing.line1"],"three_ds":"redirect","return_url_policy":"required"}}`
 	if err := json.Unmarshal([]byte(body), &m); err != nil {
 		t.Fatal(err)
 	}
@@ -779,7 +787,7 @@ func TestAvailablePaymentMethodDecodesCapabilities(t *testing.T) {
 }
 
 func TestBankCardRouteExecutePaymentRequestTokenIsOptional(t *testing.T) {
-	raw, err := json.Marshal(BankCardRouteExecutePaymentRequest{PaymentMode: H2H, CustomerName: "A B"})
+	raw, err := json.Marshal(BankCardRouteExecutePaymentRequest{CustomerName: "A B"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -787,27 +795,17 @@ func TestBankCardRouteExecutePaymentRequestTokenIsOptional(t *testing.T) {
 	if err = json.Unmarshal(raw, &got); err != nil {
 		t.Fatal(err)
 	}
-	if got["payment_method"] != "bank_card" || got["payment_mode"] != "h2h" || got["customer_name"] != "A B" {
+	if got["payment_method"] != "bank_card" || got["payment_mode"] != nil || got["customer_name"] != "A B" {
 		t.Fatalf("unexpected body %s", raw)
 	}
 	if _, ok := got["card_token_id"]; ok {
 		t.Fatalf("tokenless request must omit card_token_id: %s", raw)
-	}
-	client, err := NewClient(ClientOptions{SecretKey: "sk_test_123"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = client.ExecutePayment(context.Background(), "pay_1", BankCardRouteExecutePaymentRequest{PaymentMode: Redirect}, IdempotencyOptions{IdempotencyKey: testIdempotencyKey})
-	var apiErr *Error
-	if !AsError(err, &apiErr) || apiErr.Code != "invalid_payment_mode" {
-		t.Fatalf("expected invalid_payment_mode, got %v", err)
 	}
 }
 
 func TestWalletInteractionCarriesPaymentMethodData(t *testing.T) {
 	body, err := json.Marshal(WalletExecutePaymentRequest{
 		PaymentMethod: PaymentMethod("airtel_gh"),
-		PaymentMode:   H2H,
 		WalletInteraction: WalletInteraction{
 			Provider:          PaymentMethod("airtel_gh"),
 			Surface:           "merchant_web",
@@ -828,6 +826,36 @@ func TestWalletInteractionCarriesPaymentMethodData(t *testing.T) {
 	}
 	if decoded.WalletInteraction.PaymentMethodData["phone_number"] != "+233000000000" {
 		t.Fatalf("payment_method_data missing from request: %s", body)
+	}
+}
+
+// wallet_interaction is optional: the server decides whether the method's route needs it.
+// A zero WalletInteraction is not sent, empty fields are not sent, and only a sent
+// provider that differs from payment_method is refused locally.
+func TestWalletExecuteWalletInteractionIsOptional(t *testing.T) {
+	client, requests := recordingClient(t, http.StatusOK, `{"payment_id":"pay_1","status":"pending"}`)
+	key := IdempotencyOptions{IdempotencyKey: testIdempotencyKey}
+	ctx := context.Background()
+	if _, err := client.ExecutePayment(ctx, "pay_1", WalletExecutePaymentRequest{PaymentMethod: PaymentMethod("airtel_gh")}, key); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.ExecutePayment(ctx, "pay_1", WalletExecutePaymentRequest{PaymentMethod: SBP, WalletInteraction: WalletInteraction{Action: "qr"}}, key); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := (*requests)[0].body, `{"payment_method":"airtel_gh"}`; got != want {
+		t.Fatalf("body = %s, want %s", got, want)
+	}
+	if got, want := (*requests)[1].body, `{"payment_method":"sbp","wallet_interaction":{"action":"qr"}}`; got != want {
+		t.Fatalf("body = %s, want %s", got, want)
+	}
+
+	_, err := client.ExecutePayment(ctx, "pay_1", WalletExecutePaymentRequest{PaymentMethod: SBP, WalletInteraction: WalletInteraction{Provider: SberPay}}, key)
+	var apiErr *Error
+	if !errors.As(err, &apiErr) || apiErr.Code != "invalid_request" {
+		t.Fatalf("mismatched provider: err = %v, want invalid_request", err)
+	}
+	if len(*requests) != 2 {
+		t.Fatalf("mismatched provider was sent: %d requests", len(*requests))
 	}
 }
 

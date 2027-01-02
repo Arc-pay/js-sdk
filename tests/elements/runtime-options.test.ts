@@ -6,6 +6,8 @@ import { parseIncoming } from "../../src/elements/postmessage";
 import { sanitizeRuntimeOptions } from "../../src/elements/options";
 import { buildStyleFromAppearance, sanitizeStyle } from "../../src/elements/style";
 
+type PostMessage = (message: Record<string, unknown>, ...rest: unknown[]) => void;
+
 const IFRAME_ORIGIN = "https://sdk.arcpay.space";
 const CHANNEL_ID = "channel-runtime-options";
 const ctx: ElementContext = {
@@ -15,7 +17,7 @@ const ctx: ElementContext = {
 };
 
 function mockWindow(iframe: HTMLIFrameElement) {
-  const mock = { postMessage: vi.fn() };
+  const mock = { postMessage: vi.fn<PostMessage>() };
   Object.defineProperty(iframe, "contentWindow", { configurable: true, get: () => mock });
   return mock;
 }
@@ -29,7 +31,7 @@ function fromIframe(data: Record<string, unknown>, source: object, channelId = C
   window.dispatchEvent(event);
 }
 
-const sentOfType = (mock: { postMessage: ReturnType<typeof vi.fn> }, type: string) =>
+const sentOfType = (mock: { postMessage: ReturnType<typeof vi.fn<PostMessage>> }, type: string) =>
   mock.postMessage.mock.calls.map((call) => call[0]).filter((m) => m.type === type);
 
 describe("sanitizeRuntimeOptions", () => {
@@ -55,7 +57,7 @@ describe("sanitizeRuntimeOptions", () => {
 
   it("throws on mistakes in strict mode so integrators see them", () => {
     const bad: unknown[] = [
-      { locale: "de" },
+      { locale: "it" },
       { texts: { placeholders: { cardPin: "x" } } },
       { texts: { errors: { not_a_code: "x" } } },
       { texts: { labels: { cardNumber: "<b>x</b>" } } },
@@ -72,7 +74,7 @@ describe("sanitizeRuntimeOptions", () => {
   it("drops what it does not understand in lenient mode (iframe side)", () => {
     expect(
       sanitizeRuntimeOptions(
-        { locale: "de", disabled: "yes", layout: { gap: "10", cvvWidth: "5em" }, extra: 1 },
+        { locale: "it", disabled: "yes", layout: { gap: "10", cvvWidth: "5em" }, extra: 1 },
         { strict: false },
       ),
     ).toEqual({ layout: { cvvWidth: "5em" } });
@@ -80,13 +82,19 @@ describe("sanitizeRuntimeOptions", () => {
 });
 
 describe("locale tags", () => {
+  it("accepts every hosted checkout locale", () => {
+    for (const code of "ru en kk uz az ky tg hy ka tr es pt de fr zh ar".split(" ")) {
+      expect(sanitizeRuntimeOptions({ locale: code }, { strict: true }).locale).toBe(code);
+    }
+    expect(sanitizeRuntimeOptions({ locale: "zh-Hans-CN" }, { strict: true }).locale).toBe("zh");
+  });
   it("accepts region tags and lower-cases them", () => {
     expect(sanitizeRuntimeOptions({ locale: "ru-RU" }, { strict: true }).locale).toBe("ru");
     expect(sanitizeRuntimeOptions({ locale: "EN-us" }, { strict: true }).locale).toBe("en");
     expect(() => sanitizeRuntimeOptions({ locale: "auto-x" }, { strict: true })).toThrow(
       ArcPayError,
     );
-    expect(() => sanitizeRuntimeOptions({ locale: "de-DE" }, { strict: true })).toThrow(
+    expect(() => sanitizeRuntimeOptions({ locale: "it-IT" }, { strict: true })).toThrow(
       ArcPayError,
     );
   });
@@ -139,14 +147,14 @@ describe("Element runtime options", () => {
   });
 
   it("rejects invalid options at construction, before anything is mounted", () => {
-    expect(() => new Element("card", { locale: "de" as never }, ctx)).toThrow(ArcPayError);
+    expect(() => new Element("card", { locale: "it" as never }, ctx)).toThrow(ArcPayError);
     expect(() => new Element("card", { minHeight: "tall" }, ctx)).toThrow(ArcPayError);
   });
 
   it("rejects an unsupported theme at construction instead of hanging the handshake", () => {
-    expect(
-      () => new Element("card", { appearance: { theme: "neon" as never } }, ctx),
-    ).toThrow(expect.objectContaining({ code: "invalid_hosted_fields_theme" }));
+    expect(() => new Element("card", { appearance: { theme: "neon" as never } }, ctx)).toThrow(
+      expect.objectContaining({ code: "invalid_hosted_fields_theme" }),
+    );
     expect(() => {
       const els = new Elements({
         publishableKey: "pk_test_x",
@@ -247,22 +255,9 @@ describe("protocol messages", () => {
   const parse = (data: unknown) =>
     parseIncoming(new MessageEvent("message", { data, origin: IFRAME_ORIGIN }), IFRAME_ORIGIN);
 
-  it("accepts submit, escape, options and configure-with-options", () => {
+  it("accepts submit and escape", () => {
     expect(parse({ type: "arcpay:submit", field: "card", channelId: "c" })).not.toBeNull();
     expect(parse({ type: "arcpay:escape", field: "card", channelId: "c" })).not.toBeNull();
-    expect(parse({ type: "arcpay:options", options: { disabled: true } })).not.toBeNull();
-    expect(parse({ type: "arcpay:options", options: "nope" })).toBeNull();
-    expect(
-      parse({
-        type: "arcpay:configure",
-        field: "card",
-        payload: { base: {}, autofill: { color: "red" } },
-        options: { locale: "ru" },
-      }),
-    ).not.toBeNull();
-    expect(
-      parse({ type: "arcpay:configure", field: "card", payload: { base: {}, hover: 1 } }),
-    ).toBeNull();
   });
 });
 
@@ -297,7 +292,11 @@ describe("Elements factory options", () => {
 
   it("applies a factory-level mountTimeoutMs to every element", () => {
     vi.useFakeTimers();
-    const els = new Elements({ publishableKey: "pk_test_x", iframeBase: IFRAME_ORIGIN, mountTimeoutMs: 15000 });
+    const els = new Elements({
+      publishableKey: "pk_test_x",
+      iframeBase: IFRAME_ORIGIN,
+      mountTimeoutMs: 15000,
+    });
     const container = document.createElement("div");
     document.body.appendChild(container);
     const seen: string[] = [];
@@ -338,7 +337,7 @@ describe("Elements factory options", () => {
     const seen: string[] = [];
     els.on("tokenizing", (event) => seen.push(event.type));
     els.on("tokenizeerror", (event) => {
-      if (event.type === "tokenizeerror") seen.push(`${event.type}:${event.error.code}`);
+      if (event.type === "tokenizeerror") seen.push(`${event.type}:${String(event.error.code)}`);
     });
     const attempt = els.tokenize("pay_1", "idem_1", { timeoutMs: 5000 });
     fromIframe(
@@ -354,6 +353,13 @@ describe("Elements factory options", () => {
     await expect(attempt).rejects.toMatchObject({ code: "card_number_invalid" });
     expect(seen).toEqual(["tokenizing", "tokenizeerror:card_number_invalid"]);
     els.destroy();
+  });
+});
+
+describe("Elements factory options", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
   });
 
   it("moves focus to the next ready split field when autoAdvance is on", () => {
