@@ -11,6 +11,7 @@ regexTarget = "secret"
 paths = [
   '''(?:^|/)(?:tests|src)/.*\.test\.ts$''',
   '''^go/client_test\.go$''',
+  '''^go/wallet_token_test\.go$''',
   '''^README\.md$''',
   # Type-level tests use synthetic UUID fixtures (for example card_token_id).
   '''^tests/types/.*\.ts$''',
